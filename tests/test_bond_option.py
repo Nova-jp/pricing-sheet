@@ -181,6 +181,47 @@ class ItmBuyWriteTest(unittest.TestCase):
         self.assertEqual(pricer.itm_buy_write_strike(self.F, 100.0, 0.0, self.T), 100.0)
 
 
+class RangeForwardTest(unittest.TestCase):
+    """プットを買いコールを売る組。ネットの受け取り C(Kc) − P(Kp) = 目標 になるストライクを解く。"""
+    F, T = 100.2, 63 / 252
+    CV, PV = 3.0, 3.3  # 脚ごとの価格ボラ(スキュー)
+
+    def _net(self, kc, kp):
+        return pricer.black_premium("Call", self.F, kc, self.CV, self.T) - pricer.black_premium(
+            "Put", self.F, kp, self.PV, self.T)
+
+    def test_solve_call_is_zero_cost(self):
+        kp = 99.5
+        kc = pricer.range_forward_strike("Call", kp, self.F, self.CV, self.PV, self.T)
+        self.assertEqual(kc, truncate3(kc))
+        # 切り捨て前の解は kc と kc+0.001 の間(Cは単調減少なので、kcでは受け取り ≥ 0、kc+0.001では < 0)
+        self.assertGreaterEqual(self._net(kc, kp), 0)
+        self.assertLess(self._net(kc + 0.001, kp), 0)
+
+    def test_solve_put_is_zero_cost(self):
+        kc = 100.9
+        kp = pricer.range_forward_strike("Put", kc, self.F, self.CV, self.PV, self.T)
+        self.assertLess(kp, self.F)
+        self.assertGreaterEqual(self._net(kc, kp), 0)
+        self.assertLess(self._net(kc, kp + 0.001), 0)
+
+    def test_target_net_received(self):
+        kp = pricer.range_forward_strike("Put", 100.9, self.F, self.CV, self.PV, self.T, 0.05)
+        self.assertGreaterEqual(self._net(100.9, kp), 0.05)
+        self.assertLess(self._net(100.9, kp + 0.001), 0.05)
+
+    def test_solve_back_and_forth(self):
+        kc = pricer.range_forward_strike("Call", 99.5, self.F, self.CV, self.PV, self.T)
+        self.assertAlmostEqual(pricer.range_forward_strike("Put", kc, self.F, self.CV, self.PV, self.T), 99.5,
+                               delta=0.0015)
+
+    def test_no_solution(self):
+        with self.assertRaisesRegex(ValueError, "ストライクがありません"):
+            pricer.range_forward_strike("Put", 100.9, self.F, self.CV, self.PV, self.T, 1.0)  # 受け取りが大きすぎ
+        with self.assertRaisesRegex(ValueError, "Call/Put"):
+            pricer.range_forward_strike("", 99.5, self.F, self.CV, self.PV, self.T)
+
+
 class VolTest(unittest.TestCase):
     T0 = date(2026, 10, 16)
     ROWS = [
@@ -359,6 +400,18 @@ class TableUdfTest(unittest.TestCase):
         self.assertEqual(rows[1], ["", ""])
         self.assertEqual(rows[2][0], "")  # キャリーが負 → その行だけエラー
         self.assertIn("ITMBW", rows[2][1])
+
+    def test_range_forward_table(self):
+        t = 63 / 252
+        rows = bo_udf.RangeForwardTable(
+            ["JB380", "", "JB380", "JB380"], ["Call", "Put", "Put", ""], [99.5, 100.9, 100.9, 99.5],
+            [100.2, 100.2, 100.2, 100.2], [3.0] * 4, [3.3] * 4, [t] * 4, ["", "", 0.05, ""],
+        )
+        self.assertEqual(rows[0], [pricer.range_forward_strike("Call", 99.5, 100.2, 3.0, 3.3, t), ""])
+        self.assertEqual(rows[1], ["", ""])  # 銘柄が空欄の行
+        self.assertEqual(rows[2], [pricer.range_forward_strike("Put", 100.9, 100.2, 3.0, 3.3, t, 0.05), ""])
+        self.assertEqual(rows[3][0], "")  # 解く脚が空欄 → その行だけエラー
+        self.assertIn("Call/Put", rows[3][1])
 
     def test_premium_table(self):
         rows = bo_udf.PremiumTable(
