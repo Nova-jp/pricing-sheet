@@ -55,6 +55,9 @@
      asw_quotes に保存する(ASWシートが読む)。カーブと引け値のそろう日だけで、入力(その日のカーブの入力ハッシュ・
      引け値・銘柄情報・計算方法)が前回と同じ日は計算し直さない。計算していない日の行は消す(以前Neonから取得した
      値も残さない)。
+     続けて、②のカーブ・⑤の清算値・④の引け値・TONA実績(レポの階段)から、長期国債先物の限月ごとのCTDの
+     インボイススプレッドの材料(先物インプライド複利・フォワードMMS、engine/common/invoice_spread.py)を計算し、
+     fut_invoice に保存する(FutBasisシート・ASWPricerの引けの欄が読む)。入力が前回と同じ日は計算し直さない。
 
   ⑩ LSEG(engine/common/do_spread_source.py)から TraditionのDTIBOR vs TONAのスプレッド(DO spread、1M/3M/6M DTIBOR)の
      各日の15:00 JST以前の最後のミッドを取得し、do_spreads に保存する(PositionシートのDO moveの基準)。
@@ -76,7 +79,9 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 import openpyxl
 import QuantLib as ql
 
-from engine.common import asw, do_spread_source, futures_source, jgb_futures, jgb_source, swaption_source
+from engine.common import (
+    asw, do_spread_source, futures_source, invoice_spread, jgb_futures, jgb_source, swaption_source,
+)
 from engine.common.conventions import CALENDAR
 from engine.common.curve import get_curve_builder
 from engine.common.historical_store import GRID_DAYS, HistoricalStore, discount_grid
@@ -529,6 +534,7 @@ def _run(
     build_vols(store, rebuild, log)
     swaption_forward.build(store, swaption_source.labels(), rebuild, log)
     asw.build(store, rebuild, log)
+    invoice_spread.build(store, rebuild, log)
     return summary
 
 

@@ -150,3 +150,59 @@ def basis_on(
     quotes = [BondQuote(code, *data.bonds[code], y) for code, (y, _) in latest.items() if code in data.bonds]
     table = jf.basis_table(contract, futures_price, as_of, quotes, repo)
     return DayBasis(futures_price, repo, [(r, latest[r.code][1]) for r in table])
+
+
+# ── インボイススプレッド(朝バッチの fut_invoice を読むだけ。定義は engine/common/invoice_spread.py) ────
+
+class InvoicePoint(NamedTuple):
+    futures_price: float
+    repo: float
+    ctd: str
+    implied_yield: float  # %
+    mms_pa: float  # %
+    mms_sa: float  # %
+
+    def spread(self, convention: str) -> float:
+        """インボイススプレッド(%)。"""
+        return self.implied_yield - (self.mms_pa if convention == "PA" else self.mms_sa)
+
+
+InvoiceData = Dict[Contract, Dict[date, InvoicePoint]]
+
+
+def load_invoice(store, until: date) -> InvoiceData:
+    raw = store.fut_invoice(until)
+    if not raw:
+        raise ValueError("インボイススプレッドがDBにありません。python -m engine.common.morning_batch で計算してください")
+    return {Contract.parse(c): {d: InvoicePoint(*v) for d, v in points.items()} for c, points in raw.items()}
+
+
+class InvoiceFrontDay(NamedTuple):
+    as_of: date
+    contract: Contract
+    rolled: bool
+    point: InvoicePoint
+
+
+def invoice_front(data: InvoiceData) -> List[InvoiceFrontDay]:
+    """期近のつなぎ足(取引最終日の翌日に乗り換え。jgb_futures.front_contract)のインボイススプレッド。"""
+    out: List[InvoiceFrontDay] = []
+    for d in sorted({d for points in data.values() for d in points}):
+        c = jf.front_contract(d)
+        point = data.get(c, {}).get(d)
+        if point is None:
+            continue
+        out.append(InvoiceFrontDay(d, c, bool(out) and out[-1].contract != c, point))
+    return out
+
+
+def invoice_overlay(data: InvoiceData, contracts: Sequence[Contract], convention: str) -> Dict[Contract, Dict[int, float]]:
+    """限月ごとの {取引最終日までの営業日数: インボイススプレッド(%)}。"""
+    out: Dict[Contract, Dict[int, float]] = {}
+    for c in contracts:
+        last = jf.last_trade_date(c)
+        out[c] = {
+            business_days_to(d, last): p.spread(convention)
+            for d, p in data.get(c, {}).items() if d <= last
+        }
+    return out

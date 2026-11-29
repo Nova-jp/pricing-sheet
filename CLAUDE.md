@@ -31,7 +31,7 @@ Python/QuantLib + LSEG Workspace(データの供給元、詳細は`docs/decision
   - `engine/vol/` — SwapAnalysis.xlsm固有のIV vs HV(hv/udf。FwdのHVはDBのカーブから)
   - `engine/boj/` — SwapAnalysis.xlsm固有のBOJ会合スワップとスポットのずれ(meeting_curve/udf)
   - `engine/fwd/` — SwapAnalysis.xlsm固有のFwdの監視(FwdMonitor。history/udf)
-  - `engine/fut/` — SwapAnalysis.xlsm固有の長期国債先物のベーシス(FutBasis。history/udf)。先物の規約は`engine/common/jgb_futures.py`
+  - `engine/fut/` — SwapAnalysis.xlsm固有の長期国債先物のベーシス・インボイススプレッド(FutBasis・FutInvoice。history/udf)。先物の規約は`engine/common/jgb_futures.py`
   - 分析ブック(`pca/`・`vol/`・`boj/`・`fwd/`・`fut/`)は`swap_pricing/`に依存させず、`common/`だけを使う
     (ブック同士を参照させない。PricingSheetのUDFが必要なら`common/`の部品で組む)
   - `engine/bond_option/` — BondOption.xlsm固有の現物オプション(table/udf)。計算の部品は`engine/common/option/bond/`(pricer/vol/hv、PositionSheetも使う)、JGBの規約は`engine/common/bond.py`

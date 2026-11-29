@@ -2,7 +2,8 @@
 ASWシート用のUDF(JGB銘柄別ASWスプレッドのヒストリカル推移)と、ASWPricerシート用のUDF
 (AswPricingTable。リアルタイムのカーブと引け値+スライドでASWを計算する。本体は table.py・pricer.py。
 AswUnwindTable。約定済みのMMSのアンワインドPV。本体は unwind.py。
-AswCloseTable。引け時点の複利とMMS。ライブのレートに依存させない。本体は close.py)。
+AswCloseTable。引け時点の複利とMMS。ライブのレートに依存させない。本体は close.py。
+AswInvoiceTable。上の欄の長期国債先物のインボイススプレッド。本体は invoice.py)。
 
 ASWはスワップのROLLING/FIXEDのような「基準日からの平行移動」が無く、銘柄コード
 (bond_code)ごとに日付→値が決まっているだけ(Act/365、PA/SAの2コンベンション)。
@@ -20,7 +21,7 @@ import xlwings as xw
 
 from engine.common import udf_common
 from engine.common.historical_store import AswRate
-from engine.swap_pricing.asw import close, table, unwind
+from engine.swap_pricing.asw import close, invoice, table, unwind
 
 _CONVENTIONS = ("PA", "SA")
 _MAX_LEGS = 3
@@ -153,3 +154,26 @@ def AswCloseTable(close_table, valuation_date=None) -> List[list]:
     """
     with udf_common._historical_store() as store:
         return close.price_table(close_table, udf_common._required_date(valuation_date), store)
+
+
+@xw.func
+@xw.arg("invoice_table", ndim=2)
+@xw.arg("real_time_range", ndim=2)
+def AswInvoiceTable(invoice_table, real_time_range, valuation_date=None) -> List[list]:
+    """
+    ASWPricerの上の欄の、長期国債先物のインボイススプレッドの材料を1回で返す(1行目は見出し、以降は入力の行と同じ並び。
+    計算は contract が入っている行だけ。定義は engine/common/invoice_spread.py、流れは asw/invoice.py)。
+      contract month・delivery(受渡日)・ctd・coupon・maturity・cf・invoice price(先物価格×CF)・
+      implied yield(CTDの先物インプライド複利、%)・swap start・swap end・mms pa・mms sa(フォワードMMS、%)・
+      repo(CTDの選択に使ったレポ、%)・net basis(CTDのネットベーシス、円)・
+      close date・close settle・close ctd・close implied yield・close mms pa・close mms sa(朝バッチのDBの引け)・message
+    インボイススプレッド(bp)= (implied yield − mms)×100 と引けとの差はシートの式で計算する。
+
+    invoice_table: 見出し行から最終行まで、入力の列だけ(出力の列を含めると循環参照になる)。列は見出し名で探す
+        (contract, futures price, lseg delivery, ctd override, repo override)。contract は C1・C2(評価日の期近・期先)
+        か限月(2026-12)。futures price は必須(フィードのミッド等をシートの式で入れる)。
+    real_time_range: AswPricingTableと同じ(そのシートの TAKE(カーブ用の範囲#,,3))。
+    """
+    curves = udf_common._market(real_time_range, valuation_date)
+    with udf_common._historical_store() as store:
+        return invoice.price_table(invoice_table, curves.base, store)

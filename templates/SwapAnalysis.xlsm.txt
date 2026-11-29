@@ -8,7 +8,22 @@ sheet VolLevel
 sheet BOJ
 sheet FwdMonitor
 sheet FutBasis
+sheet FutInvoice
 # 定義名
+name FINV_ChDate = ANCHORARRAY(FutInvoice!$U$4)
+name FINV_ChSpread = ANCHORARRAY(FutInvoice!$V$4)
+name FINV_Conv = FutInvoice!$B$4
+name FINV_From = FutInvoice!$B$5
+name FINV_H = ANCHORARRAY(FutInvoice!$J$3)
+name FINV_HD = DROP(INDEX(FINV_H,,1),1)
+name FINV_Ov1 = ANCHORARRAY(FutInvoice!$AH$4)
+name FINV_Ov2 = ANCHORARRAY(FutInvoice!$AI$4)
+name FINV_Ov3 = ANCHORARRAY(FutInvoice!$AJ$4)
+name FINV_Ov4 = ANCHORARRAY(FutInvoice!$AK$4)
+name FINV_Ov5 = ANCHORARRAY(FutInvoice!$AL$4)
+name FINV_Ov6 = ANCHORARRAY(FutInvoice!$AM$4)
+name FINV_OvBD = ANCHORARRAY(FutInvoice!$AG$4)
+name FINV_Overlay = FutInvoice!$B$6:$G$6
 name FUT_AdjDate = FutBasis!$Z$15:$Z$54
 name FUT_AdjNet = FutBasis!$AB$15:$AB$54
 name FUT_AdjSettle = FutBasis!$AA$15:$AA$54
@@ -2469,3 +2484,46 @@ FutBasis!A15:O40 format expression: $L15=1
 FutBasis chart "Front-month futures (settle / roll-adjusted)": [0]!FUT_ChDate | [0]!FUT_ChSettle | [0]!FUT_ChDate | [0]!FUT_ChSettleAdj
 FutBasis chart "CTD net basis (sen / step-adjusted)": [0]!FUT_ChDate | [0]!FUT_ChNet | [0]!FUT_ChDate | [0]!FUT_ChNetAdj
 FutBasis chart "Overlay by business days to the last trading day": FutBasis!$BP$3 | [0]!FUT_OvBD | [0]!FUT_Ov1 | FutBasis!$BQ$3 | [0]!FUT_OvBD | [0]!FUT_Ov2 | FutBasis!$BR$3 | [0]!FUT_OvBD | [0]!FUT_Ov3 | FutBasis!$BS$3 | [0]!FUT_OvBD | [0]!FUT_Ov4 | FutBasis!$BT$3 | [0]!FUT_OvBD | [0]!FUT_Ov5 | FutBasis!$BU$3 | [0]!FUT_OvBD | [0]!FUT_Ov6
+# FutInvoice
+FutInvoice!A1 : "FutInvoice (JGB 10y futures invoice spread = CTD futures-implied compound yield - forward MMS)"
+FutInvoice!A2 : "History from the DB (morning batch, fut_invoice). Implied yield: compound yield of the CTD delivered at futures x CF on the delivery date. MMS: delivery date to CTD maturity (BWD, Act/365, PA/SA). CTD = smallest net basis with the automatic repo steps. Spread in bp."
+FutInvoice!J2 : "FutInvoiceHistory (front month; rolls the day after the last trading day; %)"
+FutInvoice!U2 : "History chart (bp, from Chart from)"
+FutInvoice!Y2 : "FutInvoiceOverlay (by business days to the last trading day; %)"
+FutInvoice!AG2 : "Overlay chart (bp)"
+FutInvoice!A3 : "Settings"
+FutInvoice!J3 = FutInvoiceHistory(FINV_Conv,TradeDate)
+FutInvoice!U3 : "Date"
+FutInvoice!V3 : "Spread (bp)"
+FutInvoice!Y3 = FutInvoiceOverlay(FINV_Overlay,FINV_Conv,TradeDate)
+FutInvoice!AG3 : "BD"
+FutInvoice!AH3 = INDEX(ANCHORARRAY($Y$3),1,2)
+FutInvoice!AI3 = INDEX(ANCHORARRAY($Y$3),1,3)
+FutInvoice!AJ3 = INDEX(ANCHORARRAY($Y$3),1,4)
+FutInvoice!AK3 = INDEX(ANCHORARRAY($Y$3),1,5)
+FutInvoice!AL3 = INDEX(ANCHORARRAY($Y$3),1,6)
+FutInvoice!AM3 = INDEX(ANCHORARRAY($Y$3),1,7)
+FutInvoice!A4 : "Convention"
+FutInvoice!B4 : "PA"
+FutInvoice!D4 : "PA / SA (MMS frequency)"
+FutInvoice!U4 = FILTER(FINV_HD,FINV_HD>=N(FINV_From))
+FutInvoice!V4 = FILTER(DROP(INDEX(FINV_H,,10),1)*100,FINV_HD>=N(FINV_From))
+FutInvoice!AG4 = DROP(INDEX(ANCHORARRAY($Y$3),,1),1)
+FutInvoice!AH4 = LET(x,DROP(INDEX(ANCHORARRAY($Y$3),,2),1),IF(x="",NA(),x*100))
+FutInvoice!AI4 = LET(x,DROP(INDEX(ANCHORARRAY($Y$3),,3),1),IF(x="",NA(),x*100))
+FutInvoice!AJ4 = LET(x,DROP(INDEX(ANCHORARRAY($Y$3),,4),1),IF(x="",NA(),x*100))
+FutInvoice!AK4 = LET(x,DROP(INDEX(ANCHORARRAY($Y$3),,5),1),IF(x="",NA(),x*100))
+FutInvoice!AL4 = LET(x,DROP(INDEX(ANCHORARRAY($Y$3),,6),1),IF(x="",NA(),x*100))
+FutInvoice!AM4 = LET(x,DROP(INDEX(ANCHORARRAY($Y$3),,7),1),IF(x="",NA(),x*100))
+FutInvoice!A5 : "Chart from"
+FutInvoice!D5 : "Start of the history chart (blank = all)"
+FutInvoice!A6 : "Overlay contracts"
+FutInvoice!B6 : "2025-12"
+FutInvoice!C6 : "2026-03"
+FutInvoice!D6 : "2026-06"
+FutInvoice!E6 : "2026-09"
+FutInvoice!F6 : "2026-12"
+FutInvoice!G6 : "2027-03"
+FutInvoice!B4 validation list: "PA,SA"
+FutInvoice chart "Invoice spread, front month (bp)": [0]!FINV_ChDate | [0]!FINV_ChSpread
+FutInvoice chart "Invoice spread by business days to the last trading day (bp)": FutInvoice!$AH$3 | [0]!FINV_OvBD | [0]!FINV_Ov1 | FutInvoice!$AI$3 | [0]!FINV_OvBD | [0]!FINV_Ov2 | FutInvoice!$AJ$3 | [0]!FINV_OvBD | [0]!FINV_Ov3 | FutInvoice!$AK$3 | [0]!FINV_OvBD | [0]!FINV_Ov4 | FutInvoice!$AL$3 | [0]!FINV_OvBD | [0]!FINV_Ov5 | FutInvoice!$AM$3 | [0]!FINV_OvBD | [0]!FINV_Ov6

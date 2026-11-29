@@ -299,6 +299,16 @@ rows = [
     ["40Y", "JPYSB6DTO40YS=TRDT"],
 ]
 
+# 長期国債先物のつなぎ足(期近・期先。LSEGのcNは取引最終日の翌日に次の限月へ移る)。行は
+# [Ticker, BID, ASK, CF_LAST, DELIV_DATE]。ASWPricerのインボイススプレッドの欄が読む
+[[datasets]]
+name = "fut"
+kind = "fut"
+rows = [
+    ["C1", "JGBc1"],
+    ["C2", "JGBc2"],
+]
+
 [[datasets]]
 name = "vol"
 kind = "vol"

@@ -1,7 +1,7 @@
 # 分析ブック(`SwapAnalysis.xlsm`)
 
 pricingとは切り分けた分析用のブック(ユーザー指示)。スワップとボラのPCA、IV vs HV、ボラとFwdの水準、Fwdの監視、
-長期国債先物のベーシス、BOJ会合スワップとスポットのずれ。横断的な方針は[decisions.md](decisions.md)。
+長期国債先物のベーシスとインボイススプレッド、BOJ会合スワップとスポットのずれ。横断的な方針は[decisions.md](decisions.md)。
 
 - `SwapAnalysis.py`は`engine/pca/`・`engine/vol/`・`engine/boj/`・`engine/fwd/`・`engine/fut/`の`udf.py`の再エクスポートだけ。
   これらは`engine/common/`だけを使い、`engine/swap_pricing/`は使わない(PricingSheetを参照しない)。
@@ -194,6 +194,27 @@ pricingとは切り分けた分析用のブック(ユーザー指示)。スワ�
 - シート(名前は`FUT_…`): Settings A4:B10、銘柄ごとの表A14〜(CTDの行は色付き)、入力の表(Q14自動の段、T15:U34手入力の段、
   W15:X34単利の上書き、Z15:AB54段差の手入力)、グラフ43行目〜、計算領域AE:BU。`VSTACK(NA(),…)`は全体が`#N/A`になるので、
   前日の値の列は`VSTACK("",…)`で作る。
+
+## 長期国債先物のインボイススプレッド(`FutInvoice`シート、`engine/fut/`)
+
+インボイススプレッドのヒストリカル。リアルタイムはPricingSheetのASWPricerの上の欄([pricing.md](pricing.md))。
+定義と日次の値の計算は`engine/common/invoice_spread.py`のdocstring。
+
+- **インボイススプレッド = CTDの先物インプライド複利 − フォワードMMS**(ユーザー決定 2026-11-29。ASW = 複利 − MMSを受渡日に移したもの)。
+  - 先物インプライド複利: CTDを受渡日に先物×CF(受渡価格)で受け渡すときの利含み単価に一致する半年複利(受渡日起点)。
+    ASWの複利と違い小数3桁で切り捨てない(外の参照値に合わせる必要が無く、0.1bpの段がリアルタイムの動き・日々の変化に混ざるため)。
+  - フォワードMMS: 起算日=受渡日、満期日=CTDの償還日。規約はASWのMMSと同じ(BWD、Act/365、PA/SAはシートで選ぶ)。
+  - スポット起算のMMSにしない(起算日のずれの分のフォワードが混ざる。ユーザーの選択)。
+  - インボイススプレッドそのものは先物価格・CF・カーブで決まる。現物の利回り・レポはCTDの選び方にだけ効く。
+- **日次の値は朝バッチで計算してDB(`fut_invoice`)に置く**(ユーザー決定。ASWの`asw_quotes`と同じ位置づけ)。その日のカーブ・清算値・
+  引け値で、限月ごと(取引最終日まで)のCTD・先物インプライド複利・フォワードMMS(PA/SA)を保存する。CTDの選択のレポは
+  TONA実績から自動で作った段(`jgb_futures.repo_steps`、FutBasisの既定と同じ)。FutBasisで段を手で上書きしても、ここのCTDは変わらない
+  (段の差でCTDが入れ替わる日だけ食い違う)。段の無い日(TONA実績のある2024-10-28より前)は計算しない。
+- UDF(`engine/fut/udf.py`、DBを読むだけ): `FutInvoiceHistory(convention, trade_date)`(期近のつなぎ足。取引最終日の翌日に乗り換え、
+  Rollの列で限月の変わった日が分かる。Spread = Implied yield − MMS、%)、`FutInvoiceOverlay(contracts, convention, trade_date)`
+  (限月ごとに取引最終日までの営業日数に並べる。FutOverlayと同じ形)。評価日以前の値だけ。bpへの換算・グラフの系列はシートの式。
+- シート(名前は`FINV_…`): 設定 A3:G6(Convention B4・Chart from B5・Overlay contracts B6:G6)、グラフ2枚(8行目・30行目)、
+  計算領域 J3(`FutInvoiceHistory`)・U3(グラフ用、bp)・Y3(`FutInvoiceOverlay`)・AG3(重ね合わせのグラフ用、bp・空欄は`NA()`)。
 
 ## BOJ会合スワップとスポットのずれ(`BOJ`シート、`engine/boj/`)
 
