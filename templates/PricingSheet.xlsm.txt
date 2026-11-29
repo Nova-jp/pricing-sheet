@@ -193,39 +193,39 @@ pricing!AD4:AD45 format dataBar
 HistChart!A1 : "Rates"
 HistChart!B1 : "Live"
 HistChart!C1 : "Updated"
-HistChart!D1 = LiveInfo(LiveSwap,ANCHORARRAY($AJ$3))
+HistChart!D1 = LiveInfo(LiveSwap,ANCHORARRAY($AM$3))
 HistChart!E1 : "Live: reads the latest rates on every Shift+F9. Fixed: keeps the rates last read on this sheet (e.g. to price new rows on the same rates). Updated = when the rates last changed in LiveFeed."
 HistChart!A2 : "ヒストリカルチャート(最大3系列の比較: アウトライト / カーブ / フライ)"
 HistChart!AD2 : "ヘッジ(系列1に重ねる)"
-HistChart!AJ2 : "Live rates (Ticker / Value / Start / End)"
-HistChart!AO2 : "カーブ用(採否/Ticker/値/起算日/満期日。採否・TickerはMainシート)"
+HistChart!AM2 : "Live rates (Ticker / Value / Start / End)"
+HistChart!AR2 : "カーブ用(採否/Ticker/値/起算日/満期日。採否・TickerはMainシート)"
 HistChart!AD3 : "縦のグリッドにヘッジのデルタ(百万円/bp)を、フロー(RiskGrid)と同じ符号=ヘッジで再現するリスクで入力する"
-HistChart!AJ3 = IF($B$1="Fixed",LiveSnapshot(LiveSwap),LiveQuotes(LiveSwap))
-HistChart!AO3 = LET(q,ANCHORARRAY($AJ$3),t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))
+HistChart!AM3 = IF($B$1="Fixed",LiveSnapshot(LiveSwap),LiveQuotes(LiveSwap))
+HistChart!AR3 = LET(q,ANCHORARRAY($AM$3),t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))
 HistChart!A4 : "基準日(ROLLING)"
 HistChart!B4 = TradeDate
 HistChart!C4 : "Control!B4 (TradeDate)"
 HistChart!AD4 : "表示"
 HistChart!AE4 : "○"
-HistChart!AF4 : "○/×"
+HistChart!AG4 : "○/×"
 HistChart!A5 : "開始日(任意)"
 HistChart!AD5 : "モード"
 HistChart!AE5 = IF($F$10="","ROLLING",$F$10)
-HistChart!AF5 : "既定は系列1のモード(上書き可。戻すときはこのセルに数式を入れ直す)"
+HistChart!AG5 : "既定は系列1のモード(上書き可。戻すときはこのセルに数式を入れ直す)"
 HistChart!A6 : "終了日(任意)"
 HistChart!AD6 : "縮尺(百万円/bp)"
-HistChart!AE6 = IFERROR(LET(t,$H$10,leg,IF(t="アウトライト",1,IF(OR(t="カーブ",t="フライ"),2,NA())),r,INDEX($C$16:$C$17,leg),n,INDEX(pricing!$D:$D,r),pr,INDEX(pricing!$S:$S,r),c,INDEX($E$16:$K$17,leg,0),IF(OR(n="",n=0),NA(),SwapAnnuityDelta(INDEX(c,1),INDEX(c,2),INDEX(c,3),INDEX(c,4),INDEX(c,5),INDEX(c,6),INDEX(c,7),n,IF(pr="","PAY",pr),TAKE(ANCHORARRAY($AO$3),,3),TradeDate)/IF(t="フライ",2,1))),NA())
-HistChart!AF6 : "既定は系列1の行の取引条件・notional・pay/recから計算したアニュイティデルタ(アウトライト=行A、カーブ=行B、フライ=行Bの1/2。pay/rec空欄はPAYとみなす)。上書き可"
+HistChart!AE6 = IFERROR(LET(t,$H$10,leg,IF(t="アウトライト",1,IF(OR(t="カーブ",t="フライ"),2,NA())),r,INDEX($C$16:$C$17,leg),n,INDEX(pricing!$D:$D,r),pr,INDEX(pricing!$S:$S,r),c,INDEX($E$16:$K$17,leg,0),IF(OR(n="",n=0),NA(),SwapAnnuityDelta(INDEX(c,1),INDEX(c,2),INDEX(c,3),INDEX(c,4),INDEX(c,5),INDEX(c,6),INDEX(c,7),n,IF(pr="","PAY",pr),TAKE(ANCHORARRAY($AR$3),,3),TradeDate)/IF(t="フライ",2,1))),NA())
+HistChart!AG6 : "既定は系列1の行の取引条件・notional・pay/recから計算したアニュイティデルタ(アウトライト=行A、カーブ=行B、フライ=行Bの1/2。pay/rec空欄はPAYとみなす)。上書き可"
 HistChart!A7 : "単位"
 HistChart!B7 = IF(SUMPRODUCT(($B$10:$B$12<>"×")*(($H$10:$H$12="カーブ")+($H$10:$H$12="フライ")))>0,"bp","%")
 HistChart!C7 : "表示中の系列にカーブ/フライがあれば全系列bp、アウトライトだけなら%"
 HistChart!AD7 : "スタート日"
 HistChart!AE7 = IFERROR(LET(d,HistChart_Date,ok,ISNUMBER(HistChart_S1)*ISNUMBER(ANCHORARRAY(U30)),MIN(FILTER(d,ok))),"")
-HistChart!AF7 : "系列1とヘッジの両方に値がある最も古い日。この日に系列1と水準を合わせる"
+HistChart!AG7 : "系列1とヘッジの両方に値がある最も古い日。この日に系列1と水準を合わせる"
 HistChart!A8 : "倍率"
 HistChart!B8 = IF($B$7="bp",100,1)
 HistChart!AD8 : "状態"
-HistChart!AE8 = IF($AE$4="×","",IF(ISNUMBER($AE$6),IF($AE$6=0,"縮尺が0です(手入力してください)","OK"),"縮尺を計算できません(系列1の行のnotionalが空欄など。AE5に手入力してください)"))
+HistChart!AE8 = IF($AE$4="×","",IF(ISNUMBER($AE$6),IF($AE$6=0,"縮尺が0です(手入力してください)","OK"),"縮尺を計算できません(系列1の行のnotionalが空欄など。AE6に手入力してください)"))
 HistChart!A9 : "系列"
 HistChart!B9 : "表示"
 HistChart!C9 : "行A"
@@ -237,17 +237,20 @@ HistChart!H9 : "種類"
 HistChart!I9 : "凡例名"
 HistChart!AD9 : "Ticker"
 HistChart!AE9 : "フロー(RiskGrid)"
-HistChart!AF9 : "ヘッジ入力"
-HistChart!AG9 : "残差(フロー−入力)"
+HistChart!AG9 : "ヘッジ入力"
+HistChart!AI9 : "残差(フロー−入力)"
 HistChart!A10 : 1
 HistChart!B10 : "○"
 HistChart!C10:C12 : 4
 HistChart!F10:F12 : "FIXED"
 HistChart!H10:H12 = IF(C10="","",IF(D10="",IF(E10="","アウトライト","入力エラー"),IF(E10="","カーブ","フライ")))
 HistChart!I10:I12 = IF(OR(H10="",B10="×"),"",IF(G10<>"",G10,IF(H10="アウトライト","行"&C10,IF(H10="カーブ","行"&D10&"−行"&C10,IF(H10="フライ","2×行"&D10&"−行"&C10&"−行"&E10,"入力エラー")))&" ("&F10&")"))
-HistChart!AD10 = TAKE(DROP(ANCHORARRAY($AO$3),1,1),33,1)
+HistChart!AD10 = TAKE(DROP(ANCHORARRAY($AR$3),1,1),33,1)
 HistChart!AE10 = IFERROR(XLOOKUP(ANCHORARRAY(AD10),INDEX(ANCHORARRAY(pricing!$AB$3),0,1),INDEX(ANCHORARRAY(pricing!$AB$3),0,2),""),"")
-HistChart!AG10 = LET(f,ANCHORARRAY(AE10),h,AF10:AF42,IF(ISNUMBER(f)+ISNUMBER(h),IF(ISNUMBER(f),f,0)-IF(ISNUMBER(h),h,0),""))
+HistChart!AF10 = ANCHORARRAY(AE10)
+HistChart!AH10:AH42 = IF(ISNUMBER(AG10),AG10,"")
+HistChart!AI10 = LET(f,ANCHORARRAY(AE10),h,AG10:AG42,IF(ISNUMBER(f)+ISNUMBER(h),IF(ISNUMBER(f),f,0)-IF(ISNUMBER(h),h,0),""))
+HistChart!AJ10 = ANCHORARRAY(AI10)
 HistChart!A11 : 2
 HistChart!B11:B12 : "×"
 HistChart!D11:D12 : 5
@@ -299,30 +302,31 @@ HistChart!A28 : "系列1"
 HistChart!F28 : "系列2"
 HistChart!K28 : "系列3"
 HistChart!P28 : "グラフ用"
-HistChart!A29 = LET(r,HistoricalRates(E16:K18,$F$10,$B$4,$B$5,$B$6,TAKE(ANCHORARRAY($AO$3),,3)),d,DROP(r,1),VSTACK(TAKE(r,1),SORTBY(d,INDEX(d,,1),-1)))
-HistChart!F29 = LET(r,HistoricalRates(E19:K21,$F$11,$B$4,$B$5,$B$6,TAKE(ANCHORARRAY($AO$3),,3)),d,DROP(r,1),VSTACK(TAKE(r,1),SORTBY(d,INDEX(d,,1),-1)))
-HistChart!K29 = LET(r,HistoricalRates(E22:K24,$F$12,$B$4,$B$5,$B$6,TAKE(ANCHORARRAY($AO$3),,3)),d,DROP(r,1),VSTACK(TAKE(r,1),SORTBY(d,INDEX(d,,1),-1)))
-HistChart!P29 = LET(r,INDEX(HistoricalRates("","ROLLING",$B$4,$B$5,$B$6,TAKE(ANCHORARRAY($AO$3),,3)),0,1),VSTACK(TAKE(r,1),SORT(DROP(r,1),,-1)))
+HistChart!A29 = LET(r,HistoricalRates(E16:K18,$F$10,$B$4,$B$5,$B$6,TAKE(ANCHORARRAY($AR$3),,3)),d,DROP(r,1),VSTACK(TAKE(r,1),SORTBY(d,INDEX(d,,1),-1)))
+HistChart!F29 = LET(r,HistoricalRates(E19:K21,$F$11,$B$4,$B$5,$B$6,TAKE(ANCHORARRAY($AR$3),,3)),d,DROP(r,1),VSTACK(TAKE(r,1),SORTBY(d,INDEX(d,,1),-1)))
+HistChart!K29 = LET(r,HistoricalRates(E22:K24,$F$12,$B$4,$B$5,$B$6,TAKE(ANCHORARRAY($AR$3),,3)),d,DROP(r,1),VSTACK(TAKE(r,1),SORTBY(d,INDEX(d,,1),-1)))
+HistChart!P29 = LET(r,INDEX(HistoricalRates("","ROLLING",$B$4,$B$5,$B$6,TAKE(ANCHORARRAY($AR$3),,3)),0,1),VSTACK(TAKE(r,1),SORT(DROP(r,1),,-1)))
 HistChart!Q29 = $I$10
 HistChart!R29 = $I$11
 HistChart!S29 = $I$12
 HistChart!T29 = IF(COUNT(HistChart_H)=0,"","ヘッジ("&$AE$5&")")
 HistChart!U29 : "仮想金利(百万円×%)"
-HistChart!AF29 : 1
+HistChart!AG29 : 1
 HistChart!Q30 = IFERROR(LET(d,DROP(ANCHORARRAY(A29),1),a,INDEX(d,,2),b,INDEX(d,,3),c,INDEX(d,,4),t,$H$10,v,IF(t="アウトライト",a,IF(t="カーブ",b-a,IF(t="フライ",2*b-a-c,NA()))),IF(ISNUMBER(v),v*$B$8,NA())),NA())
 HistChart!R30 = IFERROR(LET(d,DROP(ANCHORARRAY(F29),1),a,INDEX(d,,2),b,INDEX(d,,3),c,INDEX(d,,4),t,$H$11,v,IF(t="アウトライト",a,IF(t="カーブ",b-a,IF(t="フライ",2*b-a-c,NA()))),IF(ISNUMBER(v),v*$B$8,NA())),NA())
 HistChart!S30 = IFERROR(LET(d,DROP(ANCHORARRAY(K29),1),a,INDEX(d,,2),b,INDEX(d,,3),c,INDEX(d,,4),t,$H$12,v,IF(t="アウトライト",a,IF(t="カーブ",b-a,IF(t="フライ",2*b-a-c,NA()))),IF(ISNUMBER(v),v*$B$8,NA())),NA())
 HistChart!T30 = IFERROR(LET(d,HistChart_Date,v,ANCHORARRAY(U30),s,HistChart_S1,t0,$AE$7,v0,XLOOKUP(t0,d,v),s0,XLOOKUP(t0,d,s),x,s0+(v-v0)*$B$8/$AE$6,IF(ISNUMBER(x),x,NA())),NA())
-HistChart!U30 = IF($AE$4="×",NA(),IFERROR(LET(h,$AF$10:$AF$42,k,ISNUMBER(h)*(h<>0),tk,FILTER($AD$10:$AD$42,k),w,FILTER(h,k),r,HedgeHistoricalRates(tk,$AE$5,HistChart_Date,$B$4,TAKE(ANCHORARRAY($AO$3),,3)),BYROW(r,LAMBDA(x,IF(COUNT(x)<COLUMNS(x),NA(),SUM(x*TRANSPOSE(w)))))),NA()))
-HistChart!AF34 : 1
+HistChart!U30 = IF($AE$4="×",NA(),IFERROR(LET(h,$AG$10:$AG$42,k,ISNUMBER(h)*(h<>0),tk,FILTER($AD$10:$AD$42,k),w,FILTER(h,k),r,HedgeHistoricalRates(tk,$AE$5,HistChart_Date,$B$4,TAKE(ANCHORARRAY($AR$3),,3)),BYROW(r,LAMBDA(x,IF(COUNT(x)<COLUMNS(x),NA(),SUM(x*TRANSPOSE(w)))))),NA()))
+HistChart!AG34 : 1
 HistChart!AD43 : "合計"
 HistChart!AE43 = SUM(ANCHORARRAY(AE10))
-HistChart!AF43 = SUM(AF10:AF42)
-HistChart!AG43 = SUM(ANCHORARRAY(AG10))
+HistChart!AG43 = SUM(AG10:AG42)
+HistChart!AI43 = SUM(ANCHORARRAY(AI10))
 HistChart!AD45 : "残差は百万円/bp。O/N・会合スワップはヘッジに使わない(スポットのテナーだけ)"
 HistChart!AE4 B10:B12 validation list: "○,×"
 HistChart!AE5 F10:F12 validation list: "ROLLING,FIXED"
 HistChart!B1 validation list: "Live,Fixed"
+HistChart!AF10:AF42 AH10:AH42 AJ10:AJ42 format dataBar
 HistChart chart "ヒストリカル比較": HistChart!$Q$29 | [0]!HistChart_Date | [0]!HistChart_S1 | HistChart!$R$29 | [0]!HistChart_Date | [0]!HistChart_S2 | HistChart!$S$29 | [0]!HistChart_Date | [0]!HistChart_S3 | HistChart!$T$29 | [0]!HistChart_Date | [0]!HistChart_H | HistChart!$B$7
 # ASW
 ASW!A1 : "ASWヒストリカル(JGB銘柄別、最大3系列の比較: アウトライト / カーブ / フライ)"
