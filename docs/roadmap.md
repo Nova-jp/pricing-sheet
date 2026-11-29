@@ -160,3 +160,10 @@ SwapAnalysisでは、UDFの日付の引数を必須(空欄はエラー)にし、
   全ブックで必須になった(空欄はエラー)。残りは評価日ではない任意の日付(ASW・HistChartの終了日の空欄は評価日まで、
   `PosBusinessDays`の終了日の空欄=今日)と、PricingSheet・BondOption・PositionSheetの`IFERROR`。ブックごとに相談する。
 - 直下のDBは引け値・カーブとも2026-10-27で止まっている(朝バッチを流す)。
+
+## 25. TIBORのDO spreadの引けを会社の値にする(会社のシートの取り込みのとき、ユーザー指示 2026-11-29)
+
+- 今はPositionのDO moveの基準(`PosCloseDoSpreads`、DBの`do_spreads`)を、TraditionのDTIBOR vs TONAのスプレッドの
+  15:00 JSTの値で代えている([decisions.md](decisions.md)の「データの供給元」)。会社のTIBORの引け値は会社が独自に管理しているので、
+  朝バッチで会社のシートを取り込む形にしたときに、その値で`do_spreads`を作る(TRDTの取得の⑩は外すか、ライブとの差の確認用に残すかを相談)。
+- 会社のTIBORのデルタがDO spreadの1bpかTIBORのレートの1bpか(未確認。[position.md](position.md)の「前提・未確認」)。

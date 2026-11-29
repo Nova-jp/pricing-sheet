@@ -1,7 +1,7 @@
 # リアルタイムのフィード(python -m engine.common.live_feed)の設定。
 # 変更したらフィードを再起動する(Ctrl+Cで止めて起動し直す)。ブック側(xlwingsのUDFサーバ)の再起動は要らない。
 # フィードはLSEG Workspaceのデスクトップセッションでここに並べたRICを購読し続け、data/live.db に書く。
-# ブックはShift+F9のたびに LiveQuotes("swap") / LiveQuotes("swap_lch") / LiveQuotes("vol") でそれを読むだけ(docs/architecture.md)。
+# ブックはShift+F9のたびに LiveQuotes("swap") / LiveQuotes("swap_lch") / LiveQuotes("vol") / LiveQuotes("do_3m") 等でそれを読むだけ(docs/architecture.md)。
 
 [timing]
 # 値が変わったとき data/live.db に書く間隔(秒)。読む値の遅れは最大でほぼこれだけ
@@ -217,6 +217,86 @@ rows = [
     ["30Y", "JPY30YOISL=TKFX"],
     ["35Y", "JPY35YOISL=TKFX"],
     ["40Y", "JPY40YOISL=TKFX"],
+]
+
+# ── TIBOR(DTIBOR vs TONAのスプレッド、DO spread) ─────────────────────────────────
+# PositionシートのDO move(今 − 基準日の引け)に使う。Traditionの JPYSB{n}DTO{テナー}S=TRDT(bp、BID・ASKのミッド)。
+# Tickerは PositionのピラーのPillar列(Setup)と同じ表記(12M/24M/36Mは1Y/2Y/3YのRIC)。1年未満は補わない。
+# 引けの側(朝バッチの do_spreads)は同じRICの15:00 JST以前の最後のミッド(engine/common/do_spread_source.py)
+
+[[datasets]]
+name = "do_1m"
+kind = "ois"
+rows = [
+    ["12M", "JPYSB1DTO1YS=TRDT"],
+    ["18M", "JPYSB1DTO18MS=TRDT"],
+    ["24M", "JPYSB1DTO2YS=TRDT"],
+    ["36M", "JPYSB1DTO3YS=TRDT"],
+    ["4Y", "JPYSB1DTO4YS=TRDT"],
+    ["5Y", "JPYSB1DTO5YS=TRDT"],
+    ["6Y", "JPYSB1DTO6YS=TRDT"],
+    ["7Y", "JPYSB1DTO7YS=TRDT"],
+    ["8Y", "JPYSB1DTO8YS=TRDT"],
+    ["9Y", "JPYSB1DTO9YS=TRDT"],
+    ["10Y", "JPYSB1DTO10YS=TRDT"],
+    ["11Y", "JPYSB1DTO11YS=TRDT"],
+    ["12Y", "JPYSB1DTO12YS=TRDT"],
+    ["15Y", "JPYSB1DTO15YS=TRDT"],
+    ["20Y", "JPYSB1DTO20YS=TRDT"],
+    ["25Y", "JPYSB1DTO25YS=TRDT"],
+    ["30Y", "JPYSB1DTO30YS=TRDT"],
+    ["35Y", "JPYSB1DTO35YS=TRDT"],
+    ["40Y", "JPYSB1DTO40YS=TRDT"],
+]
+
+[[datasets]]
+name = "do_3m"
+kind = "ois"
+rows = [
+    ["12M", "JPYSB3DTO1YS=TRDT"],
+    ["18M", "JPYSB3DTO18MS=TRDT"],
+    ["24M", "JPYSB3DTO2YS=TRDT"],
+    ["36M", "JPYSB3DTO3YS=TRDT"],
+    ["4Y", "JPYSB3DTO4YS=TRDT"],
+    ["5Y", "JPYSB3DTO5YS=TRDT"],
+    ["6Y", "JPYSB3DTO6YS=TRDT"],
+    ["7Y", "JPYSB3DTO7YS=TRDT"],
+    ["8Y", "JPYSB3DTO8YS=TRDT"],
+    ["9Y", "JPYSB3DTO9YS=TRDT"],
+    ["10Y", "JPYSB3DTO10YS=TRDT"],
+    ["11Y", "JPYSB3DTO11YS=TRDT"],
+    ["12Y", "JPYSB3DTO12YS=TRDT"],
+    ["15Y", "JPYSB3DTO15YS=TRDT"],
+    ["20Y", "JPYSB3DTO20YS=TRDT"],
+    ["25Y", "JPYSB3DTO25YS=TRDT"],
+    ["30Y", "JPYSB3DTO30YS=TRDT"],
+    ["35Y", "JPYSB3DTO35YS=TRDT"],
+    ["40Y", "JPYSB3DTO40YS=TRDT"],
+]
+
+[[datasets]]
+name = "do_6m"
+kind = "ois"
+rows = [
+    ["12M", "JPYSB6DTO1YS=TRDT"],
+    ["18M", "JPYSB6DTO18MS=TRDT"],
+    ["24M", "JPYSB6DTO2YS=TRDT"],
+    ["36M", "JPYSB6DTO3YS=TRDT"],
+    ["4Y", "JPYSB6DTO4YS=TRDT"],
+    ["5Y", "JPYSB6DTO5YS=TRDT"],
+    ["6Y", "JPYSB6DTO6YS=TRDT"],
+    ["7Y", "JPYSB6DTO7YS=TRDT"],
+    ["8Y", "JPYSB6DTO8YS=TRDT"],
+    ["9Y", "JPYSB6DTO9YS=TRDT"],
+    ["10Y", "JPYSB6DTO10YS=TRDT"],
+    ["11Y", "JPYSB6DTO11YS=TRDT"],
+    ["12Y", "JPYSB6DTO12YS=TRDT"],
+    ["15Y", "JPYSB6DTO15YS=TRDT"],
+    ["20Y", "JPYSB6DTO20YS=TRDT"],
+    ["25Y", "JPYSB6DTO25YS=TRDT"],
+    ["30Y", "JPYSB6DTO30YS=TRDT"],
+    ["35Y", "JPYSB6DTO35YS=TRDT"],
+    ["40Y", "JPYSB6DTO40YS=TRDT"],
 ]
 
 [[datasets]]

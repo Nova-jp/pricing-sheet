@@ -56,6 +56,11 @@
      引け値・銘柄情報・計算方法)が前回と同じ日は計算し直さない。計算していない日の行は消す(以前Neonから取得した
      値も残さない)。
 
+  ⑩ LSEG(engine/common/do_spread_source.py)から TraditionのDTIBOR vs TONAのスプレッド(DO spread、1M/3M/6M DTIBOR)の
+     各日の15:00 JST以前の最後のミッドを取得し、do_spreads に保存する(PositionシートのDO moveの基準)。
+     TraditionのTIBORには15時の確定値が無いための代わりで、会社のTIBORの引けを取り込む形にしたら置き換える。
+     LSEGの日中の履歴は約半年分しか無いので、初回は DO_FIRST_DAYS 日前から、以降は保存済みの最終日の
+     DO_OVERLAP_DAYS 日前から取る(設定の開始日は使わない)。失敗してもここだけスキップする。--skip-do で行わない。
 カーブの引き方は curve.CURVE_BUILDERS から名前で選ぶだけで、このバッチは引き方に依存しない。
 """
 
@@ -71,7 +76,7 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 import openpyxl
 import QuantLib as ql
 
-from engine.common import asw, futures_source, jgb_futures, jgb_source, swaption_source
+from engine.common import asw, do_spread_source, futures_source, jgb_futures, jgb_source, swaption_source
 from engine.common.conventions import CALENDAR
 from engine.common.curve import get_curve_builder
 from engine.common.historical_store import GRID_DAYS, HistoricalStore, discount_grid
@@ -90,6 +95,9 @@ JGB_COVERAGE = "jgb_closes/" + ",".join(source for source, _ in jgb_source.HISTO
 SWAPTION_COVERAGE = "swaption_premiums"
 # プレミアムの差分取得で、前回の最終日より何日前から取り直すか(LSEG側の修正を拾うため)
 PREMIUM_OVERLAP_DAYS = 10
+# DO spread(⑩)を初回に何日前から取るか・毎朝保存済みの最終日の何日前から取り直すか
+DO_FIRST_DAYS = 31
+DO_OVERLAP_DAYS = 3
 # JGBの引け値を毎朝、昨日から何日前まで取り直すか
 CLOSE_LOOKBACK_DAYS = 10
 # volの計算方法の名前(式・営業日の数え方を変えたら変える。全日付を計算し直す)
@@ -335,6 +343,25 @@ def sync_swaption_premiums(
     return None
 
 
+def sync_do_spreads(store: HistoricalStore, log=print, today: Optional[date] = None) -> Optional[str]:
+    """LSEGからDO spreadの15:00 JSTの引け(仮、do_spread_source)を昨日まで取得して保存する。失敗してもバッチ全体は
+    止めず、失敗の内容を返す(成功なら None)。"""
+    until = last_close_date(today)
+    last = store.do_spreads_last_date()
+    start = until - timedelta(days=DO_FIRST_DAYS) if last is None else min(until, last - timedelta(days=DO_OVERLAP_DAYS))
+    try:
+        rows = do_spread_source.fetch_closes(start, until)
+    except Exception as e:
+        log(f"DO spreadの取得: 失敗のためスキップ ({e})")
+        return f"DO spreadの取得: {e}"
+    rows = [r for r in rows if r.as_of_date <= until]
+    store.save_do_spreads(rows)
+    dates = sorted({r.as_of_date for r in rows})
+    span = f"{dates[0]}〜{dates[-1]}" if dates else "なし"
+    log(f"DO spreadの取得(15:00 JST): {len(rows)}件 / {len(dates)}日分({span})")
+    return None
+
+
 def vol_input_hash(curve_hash: str, premiums: Dict[str, float]) -> str:
     payload = json.dumps({"method": VOL_METHOD, "curve": curve_hash, "premiums": sorted(premiums.items())})
     return hashlib.sha256(payload.encode()).hexdigest()
@@ -391,6 +418,7 @@ def run(
     today: Optional[date] = None,
     settings_path: Path = DEFAULT_SETTINGS,
     clock=datetime.now,
+    skip_do: bool = False,
 ) -> BatchSummary:
     """朝バッチの本体。終わったら(例外で止まったときも)DBの batch_runs に実行を記録する。各ブックのControlシートの
     DataStatus は、データの日付ではなくこの記録の時刻で「今日の実行があるか・評価日を入れた後に実行したか」を判定する
@@ -399,7 +427,7 @@ def run(
     store = HistoricalStore(db_path)
     try:
         summary = _run(
-            store, xlsx_path, config_path, rebuild, log, skip_jgb, skip_vol, today, settings_path,
+            store, xlsx_path, config_path, rebuild, log, skip_jgb, skip_vol, today, settings_path, skip_do,
         )
     except BaseException as e:
         store.record_batch_run(clock(), False, f"{type(e).__name__}: {e}")
@@ -411,6 +439,8 @@ def run(
         problems.append("JGB・先物の取得を省略")
     if skip_vol:
         problems.append("スワップションの取得を省略")
+    if skip_do:
+        problems.append("DO spreadの取得を省略")
     run_record = store.record_batch_run(clock(), not problems, " / ".join(problems))
     log(f"実行の記録: {run_record.finished_at} {'成功' if run_record.ok else '失敗(' + run_record.message + ')'}")
     return summary
@@ -426,6 +456,7 @@ def _run(
     skip_vol: bool,
     today: Optional[date],
     settings_path: Path,
+    skip_do: bool = False,
 ) -> BatchSummary:
     config = load_config(config_path)
     history = load_settings(settings_path).history
@@ -445,6 +476,8 @@ def _run(
         fetches.append(sync_futures(store, history.start_of("futures"), log, today))
     if not skip_vol:
         fetches.append(sync_swaption_premiums(store, history.start_of("swaption"), log, today))
+    if not skip_do:
+        fetches.append(sync_do_spreads(store, log, today))
 
     all_quotes = store.quotes()
     all_fixings = store.fixings()
@@ -511,10 +544,12 @@ def main(argv=None) -> int:
     parser.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS, help="全体の設定(既定 settings.toml)")
     parser.add_argument("--skip-vol", action="store_true",
                         help="LSEGからのスワップションのプレミアムの取得を行わない(保存済みのプレミアムからのボラ計算は行う)")
+    parser.add_argument("--skip-do", action="store_true",
+                        help="LSEGからのDO spread(DTIBOR vs TONA)の15時の値の取得を行わない")
     args = parser.parse_args(argv)
     summary = run(
         args.xlsx, args.config, args.db, args.rebuild, skip_jgb=args.skip_jgb, skip_vol=args.skip_vol,
-        settings_path=args.settings,
+        settings_path=args.settings, skip_do=args.skip_do,
     )
     return 1 if summary.failed else 0
 
