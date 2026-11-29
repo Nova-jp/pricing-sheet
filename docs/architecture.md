@@ -88,8 +88,8 @@ Shift+F9はそのシートだけを再計算し、他のシートの値は計算
 | シート | ライブのレート | カーブ用の範囲 |
 |---|---|---|
 | Main | H3 | M3 |
-| pricing | AF4 | AK4 |
-| pricing(LCH) | AX4(`"swap_lch"`) | BC4 |
+| pricing | AI4 | AN4 |
+| pricing(LCH) | BA4(`"swap_lch"`) | BF4 |
 | HistChart | AJ3 | AO3 |
 | ASWPricer | AO7 | AT7 |
 | PCA(SwapAnalysis) | CA4(Ticker/値を`CHOOSECOLS`で渡す) | なし |
@@ -297,7 +297,7 @@ GitHub Actions(`.github/workflows/templates.yml`)で走る。テストは`tests/
 ```
 name Broker = pricing!$F$1
 pricing!F1 : "Tradition"
-pricing!AF4 = IF($B$1="Fixed",LiveSnapshot(LiveSwap),LiveQuotes(LiveSwap))
+pricing!AI4 = IF($B$1="Fixed",LiveSnapshot(LiveSwap),LiveQuotes(LiveSwap))
 pricing!A4:A103 = …        ← 同じ数式をコピーしたセル(参照をR1C1で比べて同じもの)は1行にまとめる
 ASW!D6 {= …}               ← 旧式の配列数式(動的配列は普通の = で書く)
 pricing!F1 validation list: "Tradition,Totan"

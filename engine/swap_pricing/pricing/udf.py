@@ -33,13 +33,14 @@ def _params(
 @xw.arg("lch_range", ndim=2)
 def PricingTable(pricing_table, real_time_range, valuation_date=None, lch_range=None) -> List[list]:
     """
-    pricing表の全行のtarget fixrate・PV・delta(bump)・delta(annuity)・adj_notional・messageを1回で返す
+    pricing表の全行のtarget fixrate・PV・delta(bump)・delta(annuity)・adj_notional・message・upfrontを1回で返す
     (1行目は見出し、以降は入力の行と同じ並び。計算はtenorかendが入っている行だけ。詳細はpricing/table.py)。
 
     pricing_table: 見出し行から最終行まで。出力の列(target fixrate・adj_notional等)を含めると循環参照に
-        なるので、入力の列だけをHSTACKで渡す(例: HSTACK($A$3:$E$103,$G$3:$O$103,$S$3:$S$103))。
+        なるので、入力の列だけをHSTACKで渡す(例: HSTACK($B$3:$E$103,$G$3:$O$103,$S$3:$S$103,$W$3:$X$103))。
         列は見出し名で探す(notional, delta, start, tenor, end, fix rate, fix freq, fix dcf,
-        float freq, roll conv, pay/rec, index)。
+        float freq, roll conv, pay/rec, index, traded rate, coupon)。
+        upfront はリクーポンのアップフロント(円、受け取り=+、スポット日の受け渡し。measures.upfront)。
     real_time_range: JSCCのカーブ用の範囲(フラグ/Ticker/Value)。
     lch_range: LCHのカーブ用の範囲(同じ形、LiveQuotes("swap_lch"))。index列がLCHの行だけが使う。
         LCHは評価日が今日のときだけ(過去の評価日ではLCHの行がmessageのエラーになる)。
