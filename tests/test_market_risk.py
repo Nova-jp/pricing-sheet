@@ -59,8 +59,8 @@ def _pv(rates, params):
 
 
 def _run_batch(xlsx: Path, config: Path, db: Path) -> None:
-    """合成ブックから朝バッチでDBを作る。LSEGには接続しない(skip_jgb・skip_vol)。"""
-    morning_batch.run(xlsx, config, db, log=lambda *_: None, skip_jgb=True, skip_vol=True)
+    """合成ブックから朝バッチでDBを作る。LSEGには接続しない(skip_jgb・skip_vol・skip_do)。"""
+    morning_batch.run(xlsx, config, db, log=lambda *_: None, skip_jgb=True, skip_vol=True, skip_do=True)
 
 class CurveSetTest(unittest.TestCase):
     def setUp(self):

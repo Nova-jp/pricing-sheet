@@ -90,6 +90,7 @@ class CurveBatchTest(unittest.TestCase):
             (morning_batch.jgb_source, "fetch_close_history"),
             (morning_batch.futures_source, "fetch_settles"),
             (morning_batch.swaption_source, "fetch_premiums"),
+            (morning_batch.do_spread_source, "fetch_closes"),
         ]:
             patch = mock.patch.object(target, name, side_effect=offline)
             patch.start()
@@ -101,6 +102,7 @@ class CurveBatchTest(unittest.TestCase):
     def _run(self, **kwargs):
         kwargs.setdefault("skip_jgb", True)  # LSEGに接続しない(JGBの取得はモックで別に確かめる)
         kwargs.setdefault("skip_vol", True)  # 同じく(プレミアムの取得はモックで別に確かめる)
+        kwargs.setdefault("skip_do", True)  # 同じく(DO spreadの取得はモックで別に確かめる)
         kwargs.setdefault("settings_path", self.settings)
         return morning_batch.run(self.xlsx, self.config, self.db, log=lambda *_: None, **kwargs)
 
@@ -394,8 +396,9 @@ class CurveBatchTest(unittest.TestCase):
 
     def test_records_successful_run(self):
         """全部をやり遂げた実行だけを成功として、終わった時刻(秒まで)を記録する。"""
-        with mock.patch.object(morning_batch, "sync_jgbs", return_value=None),                 mock.patch.object(morning_batch, "sync_futures", return_value=None),                 mock.patch.object(morning_batch, "sync_swaption_premiums", return_value=None):
-            self._run(skip_jgb=False, skip_vol=False, clock=lambda: datetime(2026, 11, 19, 7, 30, 5, 123456))
+        with mock.patch.object(morning_batch, "sync_jgbs", return_value=None),                 mock.patch.object(morning_batch, "sync_futures", return_value=None),                 mock.patch.object(morning_batch, "sync_swaption_premiums", return_value=None),                 mock.patch.object(morning_batch, "sync_do_spreads", return_value=None):
+            self._run(skip_jgb=False, skip_vol=False, skip_do=False,
+                      clock=lambda: datetime(2026, 11, 19, 7, 30, 5, 123456))
         run = self._last_run()
         self.assertEqual(run.finished_at, "2026-11-19 07:30:05")
         self.assertTrue(run.ok)
@@ -407,11 +410,32 @@ class CurveBatchTest(unittest.TestCase):
         run = self._last_run()
         self.assertFalse(run.ok)
         self.assertIn("省略", run.message)
-        self._run(skip_jgb=False, skip_vol=False)  # setUpのモックでLSEGの取得はすべて失敗する
+        self._run(skip_jgb=False, skip_vol=False, skip_do=False)  # setUpのモックでLSEGの取得はすべて失敗する
         run = self._last_run()
         self.assertFalse(run.ok)
         self.assertIn("JGB取得", run.message)
         self.assertIn("スワップション", run.message)
+        self.assertIn("DO spread", run.message)
+
+    # --- DO spread(⑩) ---
+
+    def test_do_spreads_first_run_then_overlap_until_yesterday(self):
+        from engine.common.do_spread_source import DoSpreadQuote
+
+        today = date(2026, 11, 30)
+        rows = [DoSpreadQuote(date(2026, 11, 27), "3M", "10Y", 53.0),
+                DoSpreadQuote(today, "3M", "10Y", 54.0)]  # 今日の値は保存しない
+        with mock.patch.object(morning_batch.do_spread_source, "fetch_closes", return_value=rows) as fetch:
+            self._run(skip_do=False, today=today)
+        until = date(2026, 11, 29)
+        self.assertEqual(fetch.call_args.args, (until - timedelta(days=morning_batch.DO_FIRST_DAYS), until))
+        store = HistoricalStore(self.db)
+        self.assertEqual(store.do_spreads_on(date(2026, 11, 27)), {"3M": {"10Y": 53.0}})
+        self.assertEqual(store.do_spreads_on(today), {})
+        with mock.patch.object(morning_batch.do_spread_source, "fetch_closes", return_value=[]) as fetch:
+            self._run(skip_do=False, today=date(2026, 12, 1))
+        last = date(2026, 11, 27) - timedelta(days=morning_batch.DO_OVERLAP_DAYS)
+        self.assertEqual(fetch.call_args.args, (last, date(2026, 11, 30)))  # 保存済みの最終日の少し前から
 
     def test_exception_is_recorded_and_raised(self):
         with mock.patch.object(morning_batch, "read_historical_workbook", side_effect=OSError("locked")):

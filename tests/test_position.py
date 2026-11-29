@@ -207,6 +207,21 @@ class CloseRatesTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     udf.PosCloseRates(["10Y"], date(2026, 9, 28))  # その日の引けが無い
 
+    def test_close_do_spreads_by_pillar(self):
+        from engine.common.do_spread_source import DoSpreadQuote
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = HistoricalStore(Path(tmp) / "historical.db")
+            store.save_do_spreads([
+                DoSpreadQuote(FRIDAY, "3M", "1Y", 30.5), DoSpreadQuote(FRIDAY, "6M", "2Y", 40.0),
+                DoSpreadQuote(FRIDAY, "1M", "10Y", 50.25), DoSpreadQuote(FRIDAY, "6M", "6M", 20.0),
+            ])
+            with mock.patch.object(udf_common, "_historical_store", lambda: store):
+                out = udf.PosCloseDoSpreads(["6M", "12M", "15M", "24M", "10Y"], FRIDAY)
+                # 1年未満(6M)は補わない。12M→1Y・24M→2Y。15MはTraditionに無い
+                self.assertEqual(out, [["", "", ""], ["", 30.5, ""], ["", "", ""], ["", "", 40.0], [50.25, "", ""]])
+                with self.assertRaises(ValueError):
+                    udf.PosCloseDoSpreads(["10Y"], date(2026, 9, 28))  # その日の値が無い
 
     def test_close_vols_grid(self):
         with tempfile.TemporaryDirectory() as tmp:

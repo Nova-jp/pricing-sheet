@@ -34,6 +34,9 @@ LSEG由来のデータを含むためコミットしない(*.db は .gitignore �
               無い日は大和・JCLで補う。jgb_source.HISTORY_SOURCES)
   - fut_settles : 長期国債先物の限月ごとの清算値(日付×限月 "2026-12")。朝バッチが
               engine/common/futures_source.py で取得し、ベーシス・つなぎ足(engine/common/jgb_futures.py)が読む
+  - do_spreads : TraditionのDTIBOR vs TONAのスプレッド(DO spread、bp)の引け(日付×DTIBORの期間 1M/3M/6M×テナー)。
+              朝バッチが engine/common/do_spread_source.py で取得する(15:00 JST以前の最後のミッド。会社の引けを
+              取り込むまでの代わり)。PositionシートのDO moveの基準に使う
   - fetch_coverage : データ(jgb_closes 等)ごとに、LSEGから何日以降を取得済みか(first_date)。朝バッチが
               設定ファイル(settings.toml)の開始日と比べ、足りない過去分だけを取る。銘柄ごとに発行日が違う
               引け値は「DBの最初の日付」では取得済みの範囲が分からないため、取った範囲を記録する
@@ -158,6 +161,13 @@ CREATE TABLE IF NOT EXISTS fut_settles (
     contract TEXT NOT NULL,
     settle REAL NOT NULL,
     PRIMARY KEY (as_of_date, contract)
+);
+CREATE TABLE IF NOT EXISTS do_spreads (
+    as_of_date TEXT NOT NULL,
+    tibor TEXT NOT NULL,
+    tenor TEXT NOT NULL,
+    spread REAL NOT NULL,
+    PRIMARY KEY (as_of_date, tibor, tenor)
 );
 CREATE TABLE IF NOT EXISTS fetch_coverage (
     dataset TEXT PRIMARY KEY,
@@ -340,6 +350,30 @@ class HistoricalStore:
                 "ON CONFLICT(as_of_date, label) DO UPDATE SET premium=excluded.premium, atm_strike=excluded.atm_strike",
                 [(_iso(r.as_of_date), r.label, r.premium, r.atm_strike) for r in rows],
             )
+
+    def save_do_spreads(self, rows: Iterable) -> None:
+        """do_spread_source.DoSpreadQuote の並び。同じ日付・期間・テナーは置き換える。"""
+        with self._connect() as conn:
+            conn.executemany(
+                "INSERT INTO do_spreads (as_of_date, tibor, tenor, spread) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(as_of_date, tibor, tenor) DO UPDATE SET spread=excluded.spread",
+                [(_iso(r.as_of_date), r.index, r.tenor, r.spread) for r in rows],
+            )
+
+    def do_spreads_on(self, as_of_date: date) -> Dict[str, Dict[str, float]]:
+        """その日のDO spread {DTIBORの期間(1M/3M/6M): {テナー: bp}}。"""
+        result: Dict[str, Dict[str, float]] = {}
+        with self._connect() as conn:
+            for tibor, tenor, v in conn.execute(
+                "SELECT tibor, tenor, spread FROM do_spreads WHERE as_of_date = ?", (_iso(as_of_date),),
+            ):
+                result.setdefault(tibor, {})[tenor] = v
+        return result
+
+    def do_spreads_last_date(self) -> Optional[date]:
+        with self._connect() as conn:
+            (d,) = conn.execute("SELECT MAX(as_of_date) FROM do_spreads").fetchone()
+        return date.fromisoformat(d) if d else None
 
     def save_vols(self, as_of_date: date, vols: Dict[str, float], input_hash: str) -> None:
         """その日の vol_quotes を丸ごと置き換え、計算した入力のハッシュを記録する。"""

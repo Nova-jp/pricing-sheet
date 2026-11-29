@@ -22,7 +22,7 @@ from typing import List, Optional, Tuple
 import QuantLib as ql
 import xlwings as xw
 
-from engine.common import udf_common
+from engine.common import do_spread_source, udf_common
 from engine.common.conventions import CALENDAR
 from engine.common.curve import spot_date_for
 from engine.common.history import normalize_label
@@ -102,6 +102,26 @@ def PosCloseRates(pillars, as_of_date) -> List[list]:
         quotes["O/N"] = fixing
     return [[quotes.get(normalize_label(p), "")] for p in _labels(pillars)]
 
+
+
+@xw.func
+@xw.arg("pillars", ndim=1)
+def PosCloseDoSpreads(pillars, as_of_date) -> List[list]:
+    """DBのその日のDO spread(DTIBOR − TONA、bp)。行 = ピラーの並び、列 = 1M・3M・6M DTIBOR。1年未満・クオートの
+    無いピラーは空欄(1年未満のDOは補わない)。引けはTraditionの15:00 JST以前の最後のミッドで、会社のTIBORの引けを
+    取り込むまでの代わり(engine/common/do_spread_source.py)。PositionシートのDO move(今 − 基準日)の基準に使う。"""
+    d = _to_date(as_of_date)
+    if d is None:
+        raise ValueError("日付を入れてください(会社のリスクの基準日)")
+    with udf_common._historical_store() as store:
+        spreads = store.do_spreads_on(d)
+    if not spreads:
+        raise ValueError(f"{d}のDO spreadがDBにありません(朝バッチを流してください)")
+    rows = []
+    for p in _labels(pillars):
+        t = do_spread_source.tenor_of_pillar(p)
+        rows.append([spreads.get(i, {}).get(t, "") if t else "" for i in do_spread_source.INDICES])
+    return rows
 
 
 @xw.func
