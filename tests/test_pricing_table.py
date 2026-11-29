@@ -4,7 +4,9 @@ pricing表を1回で計算するUDF(PricingTable、engine/swap_pricing/pricing/t
 - 各行の結果が、1行用のUDFの組み立て(QuantLibの評価: price・パラレルデルタ・アニュイティ)と一致すること
 - tenorかendが入っている行だけ計算し、notional・deltaが空欄の行はその列だけ空欄にすること
 - 1行の入力の誤りは、その行の列を空欄にしてmessage列に理由を出すこと(表全体をエラーにしない)
-- 1行あたりの評価が3回(par・PV・パラレル)で済むこと
+- 1行あたりの評価が3回(par・PV・パラレル)で済むこと(upfrontを出す行も増えない)
+- リクーポンのupfrontが、QuantLibでcoupon・traded rateそれぞれの固定金利で組んだPVの差(符号を反転し、
+  スポット日のDFで割ったもの)と一致すること
 
 実行方法:
     python -m unittest tests.test_pricing_table -v
@@ -19,6 +21,8 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+import QuantLib as ql  # noqa: E402
+
 from engine.common import market, risk, udf_common  # noqa: E402
 from engine.common.conventions import forward_start_date  # noqa: E402
 from engine.common.risk import annuity_delta, parallel_delta, price, resolve_params, solve_notional_for_target_delta  # noqa: E402
@@ -28,14 +32,17 @@ from engine.swap_pricing.pricing import measures, table  # noqa: E402
 from tests.test_market_risk import NOTIONAL, _rt_range  # noqa: E402
 from tests.test_past_start import CONV  # noqa: E402
 
-# シートから渡す入力の列(出力の列を含めない。HSTACK(A:D, F:N, R))
+# シートから渡す入力の列(出力の列を含めない。HSTACK(B:E, G:O, S, W:X))
 _HEADER = ["risk_flag", "remarks", "notional", "delta", "start", "tenor", "end", "fix rate",
-           "fix freq", "fix dcf", "index", "float freq", "roll conv", "pay/rec"]
+           "fix freq", "fix dcf", "index", "float freq", "roll conv", "traded rate", "coupon", "pay/rec"]
+MESSAGE = table.OUTPUT_HEADER.index("message")
+UPFRONT = table.OUTPUT_HEADER.index("upfront")
 
 
-def _row(start="2bd", tenor="5y", notional=NOTIONAL, delta="", fix_rate="", pay_rec="PAY", end=None):
+def _row(start="2bd", tenor="5y", notional=NOTIONAL, delta="", fix_rate="", pay_rec="PAY", end=None,
+         traded_rate="", coupon=""):
     return [1, "", notional, delta, start, tenor, end, fix_rate, "PA", "act/365fixed", "JSCC", "PA",
-            "STD", pay_rec]
+            "STD", traded_rate, coupon, pay_rec]
 
 
 class PricingTableTest(unittest.TestCase):
@@ -102,7 +109,7 @@ class PricingTableTest(unittest.TestCase):
             _row(tenor="", end=date(2031, 11, 20)), _row(),
         ], self.rt, udf_common._today())
         for r in result[1:5]:
-            self.assertEqual(r, [""] * 6)
+            self.assertEqual(r, [""] * len(table.OUTPUT_HEADER))
         self.assertIsInstance(result[5][0], float)  # endだけの行
         self.assertIsInstance(result[6][0], float)
 
@@ -114,7 +121,7 @@ class PricingTableTest(unittest.TestCase):
     def test_blank_notional_and_delta_leave_their_columns_blank(self):
         result = udf.PricingTable([_HEADER, _row(notional="", delta="")], self.rt, udf_common._today())[1]
         self.assertIsInstance(result[0], float)
-        self.assertEqual(result[1:], ["", "", "", "", ""])
+        self.assertEqual(result[1:], [""] * (len(table.OUTPUT_HEADER) - 1))
 
     def test_row_error_goes_to_message_and_other_rows_are_priced(self):
         result = udf.PricingTable([
@@ -149,6 +156,72 @@ class PricingTableTest(unittest.TestCase):
         with mock.patch.object(measures, "price", wraps=measures.price) as spy,                 mock.patch.object(risk, "price", wraps=risk.price) as risk_spy:
             udf.PricingTable([_HEADER, _row(delta=1.0), _row(fix_rate=1.0)], self.rt, udf_common._today())
         self.assertEqual(spy.call_count + risk_spy.call_count, 6)
+
+    def test_upfront_does_not_add_evaluations(self):
+        row = _row(delta=1.0, traded_rate=1.0, coupon=1.25)
+        with mock.patch.object(measures, "price", wraps=measures.price) as spy,                 mock.patch.object(risk, "price", wraps=risk.price) as risk_spy:
+            udf.PricingTable([_HEADER, row], self.rt, udf_common._today())
+        self.assertEqual(spy.call_count + risk_spy.call_count, 3)
+
+
+class RecouponTest(unittest.TestCase):
+    """リクーポン(traded rate・coupon → upfront)。"""
+
+    def setUp(self):
+        market._cache.clear()
+        self.rt = _rt_range()
+        self.curves = udf_common._market(self.rt, udf_common._today())
+        spot = self.curves.spot_date
+        self.spot_df = self.curves.base.curve.discount(ql.Date(spot.day, spot.month, spot.year))
+
+    def _table(self, *rows):
+        return udf.PricingTable([_HEADER, *rows], self.rt, udf_common._today())[1:]
+
+    def _expected(self, start, tenor, notional, pay_rec, traded_rate, coupon):
+        """QuantLibでcoupon・traded rateそれぞれの固定金利で組んだPVの差。受け取りを+にしてスポット日へ。"""
+        terms = SwapTerms(start, CONV, tenor=tenor)
+        pv = lambda rate: price(self.curves.base, SwapParams(terms, float(notional), pay_rec, fix_rate=rate)).pv  # noqa: E731
+        return -(pv(coupon) - pv(traded_rate)) / self.spot_df
+
+    def test_upfront_matches_quantlib_pv_difference(self):
+        spot = self.curves.spot_date
+        cases = [
+            (_row(tenor="5y", traded_rate=0.9876, coupon=1.0), (spot, "5y", NOTIONAL, "PAY", 0.9876, 1.0)),
+            (_row(tenor="10y", pay_rec="REC", traded_rate=1.4321, coupon=1.25),
+             (spot, "10y", NOTIONAL, "REC", 1.4321, 1.25)),
+            (_row(start="1y", tenor="10y", notional=5_000_000_000, traded_rate=1.8, coupon=2.0),
+             (forward_start_date(spot, "1y"), "10y", 5_000_000_000, "PAY", 1.8, 2.0)),
+        ]
+        result = self._table(*(row for row, _ in cases))
+        for r, (_, args) in zip(result, cases):
+            self.assertEqual(r[MESSAGE], "")
+            self.assertAlmostEqual(r[UPFRONT], self._expected(*args), delta=0.01)  # 想定元本100億円で0.01円
+
+    def test_sign_follows_pay_rec(self):
+        """PAYでcoupon<traded rateなら支払い(−)、RECなら受け取り(+)。同じ額で符号だけが逆。"""
+        pay, rec = self._table(_row(traded_rate=1.0, coupon=0.5), _row(pay_rec="REC", traded_rate=1.0, coupon=0.5))
+        self.assertLess(pay[UPFRONT], 0)
+        self.assertAlmostEqual(rec[UPFRONT], -pay[UPFRONT], delta=1e-6)
+
+    def test_same_coupon_is_zero(self):
+        (r,) = self._table(_row(traded_rate=1.1, coupon=1.1))
+        self.assertEqual(r[UPFRONT], 0.0)
+
+    def test_upfront_does_not_change_other_columns(self):
+        with_recoupon, without = self._table(_row(delta=1.0, traded_rate=1.0, coupon=1.2), _row(delta=1.0))
+        self.assertEqual(with_recoupon[:UPFRONT], without[:UPFRONT])
+        self.assertEqual(without[UPFRONT], "")
+
+    def test_missing_input_is_row_message(self):
+        no_coupon, no_notional, bad_pay_rec = self._table(
+            _row(traded_rate=1.0), _row(notional="", traded_rate=1.0, coupon=1.0),
+            _row(pay_rec="XXX", traded_rate=1.0, coupon=1.0),
+        )
+        for r, word in ((no_coupon, "coupon"), (no_notional, "notional"), (bad_pay_rec, "upfront")):
+            self.assertEqual(r[UPFRONT], "")
+            self.assertIn("upfront", r[MESSAGE])
+            self.assertIn(word, r[MESSAGE])
+        self.assertIsInstance(no_coupon[1], float)  # 他の列は計算される
 
 
 if __name__ == "__main__":

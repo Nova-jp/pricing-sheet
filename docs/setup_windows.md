@@ -212,8 +212,8 @@ PricingSheet・SwapAnalysis・BondOptionはLSEGから直接取らず、各フロ
       Ctrl+Alt+F9でもレートが変わらず、Fixedのまま追加した行はそのレートで計算される
 - [ ] フィードをCtrl+Cで止めると、`Live`のシートのShift+F9でライブのレートのセルが「フィードは停止しています」の
       エラーになり、`Fixed`のシートはそのまま計算できる
-- [ ] `risk_flag`を1にした行があると、pricingシートY列のRiskGridに、Mainの
-      テナー行の並びでテナー別デルタの合計が入る。AC3(合計)がAC4(行ごとのdeltaの
+- [ ] `risk_flag`を1にした行があると、pricingシートAB列のRiskGridに、Mainの
+      テナー行の並びでテナー別デルタの合計が入る。AF3(合計)がAF4(行ごとのdeltaの
       risk_flag=1の合計)とほぼ一致する
       (先頭の1セルしか出ない場合は、数式の先頭に`@`が付いていないか確認)
 - [ ] MainシートのA11:B54(カーブのテナー)のB列(採否フラグ)を0にしてF9すると、
@@ -249,7 +249,7 @@ PricingSheet・SwapAnalysis・BondOptionはLSEGから直接取らず、各フロ
 - **コードを更新したのに結果が変わらない/新しいUDFが`#NAME?`** → 「Restart UDF Server」
   →「Import Functions」(上記6.)。
 - **pricingシートの再計算が遅い** → UDFのセル1つごとにExcel↔Pythonの往復(個人PCで約170ms)が
-  かかる。行ごとの結果は`PricingTable`(AQ3)が表全体を1回で計算する(100行で約1.3秒)。残りで重いのは
+  かかる。行ごとの結果は`PricingTable`(AT3)が表全体を1回で計算する(100行で約1.3秒)。残りで重いのは
   RiskGrid(risk_flag=1の行数×テナー数)。詳細は`docs/decisions.md`。
 - **すべてのブックでxlwingsが動かない(セルに「Could not load xlwings64-<版>.dll from either of the
   following folders」、Import Functionsも失敗)** → Windowsの**スマート アプリ コントロール**が、venvにある

@@ -17,7 +17,7 @@
 | `udf.py` | Excelから呼べるUDFの単一の窓口(`Ping`以外の実体は下のモジュール) |
 | `pricing/udf.py` | Main/pricingシートのUDF: `PricingTable`(pricing表全体)/`FairRate`/`SwapPV`/`SwapDelta`/`SwapAnnuityDelta`/`NotionalForDelta`(1行用)/`RiskGrid`/`MarketInfo`。どれも下の部品を組み合わせるだけ |
 | `pricing/row.py` | 1行分のセルの値→取引条件の型(`swap_terms`・`swap_params`)。start列のテナー・営業日数の読み替えもここ |
-| `pricing/measures.py` | 列ごとの計算: `par`(想定元本1・固定金利なしの評価)/`fair_rate`/`pv`/`parallel_delta_mm`/`annuity_delta_mm`/`notional_for_delta`。`par`の結果・PVを渡すと評価をやり直さない(PricingTableは1行3回の評価) |
+| `pricing/measures.py` | 列ごとの計算: `par`(想定元本1・固定金利なしの評価)/`fair_rate`/`pv`/`parallel_delta_mm`/`annuity_delta_mm`/`notional_for_delta`/`upfront`(リクーポン)。`par`の結果・PVを渡すと評価をやり直さない(PricingTableは1行3回の評価) |
 | `pricing/table.py` | PricingTableの本体: 見出し名で列を探し、tenorかendが入っている行だけ計算し、行ごとのエラーをmessageに閉じ込める |
 | `historical/pricer.py` | 保存済みの日次カーブから、任意コンベンションのヒストリカル・パーレート系列を計算(ブートストラップしない)。FIXED/ROLLING(下の「ヒストリカル」) |
 | `historical/udf.py` | HistChartシートのUDF: `HistoricalRate`/`HistoricalRates`/`HedgeHistoricalRates` |
@@ -51,7 +51,7 @@
   他のシートから参照しても問題ない)。
 - 各シートのカーブ用の範囲(`=LET(q,ライブ#,t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))`
   =採否/Ticker/値/起算日/満期日)がこの並びでライブのレートを引き当て、UDFには`TAKE(範囲#,,3)`を渡す。
-  ライブのレート・カーブ用の範囲のセル: Main H3/M3、pricing AF4/AK4(LCH: AX4/BC4)、HistChart AJ3/AO3、ASWPricer AO7/AT7。
+  ライブのレート・カーブ用の範囲のセル: Main H3/M3、pricing AI4/AN4(LCH: BA4/BF4)、HistChart AJ3/AO3、ASWPricer AO7/AT7。
 
 ## ブローカーの切り替え(pricing!F1)
 
@@ -67,17 +67,18 @@
 
 ## pricingシート
 
-列B-V: `risk_flag / remarks / notional / delta(target) / adj_notional / start / tenor / end / fix rate /
+列A-Y: `Client / risk_flag / remarks / notional / delta(target) / adj_notional / start / tenor / end / fix rate /
 fix freq / fix dcf / index / float freq / roll conv / target fixrate / spred / fly / pay/rec / PV / delta(bump) /
-delta(annuity)`。W列はmessage(その行を計算できなかった理由)。1行目は取得モード、2行目はシート見出し、3行目が表の見出し、
-取引は4〜103行目の100行。入力セル(B〜E・G〜O・S列)は薄黄色。A列は1・2行目の見出しだけで、表の部分は空ける。spred・flyは1行上/下のtarget fixrateのExcel数式。
+delta(annuity) / traded rate / coupon / upfront`。Z列はmessage(その行を計算できなかった理由)。1行目は取得モード、2行目はシート見出し、3行目が表の見出し、
+取引は4〜103行目の100行。入力セル(A〜E・G〜O・S・W・X列)は薄黄色。A列はClient(カウンターパーティーの名前、自由記入。BondOptionのOption!Aと同じ。UDFには渡さない)。spred・flyは1行上/下のtarget fixrateのExcel数式。
+- **表示形式(ユーザー指示)**: レートの入力(fix rate・traded rate・coupon)は`0.000"%"`(値は%の単位のままで、パーセント形式にすると100倍で表示されるため文字の%を付ける)。日付はブック全体で`yyyy/mm/dd`(Controlの評価日、start/end、各シートのライブのレート・カーブ用の範囲のStart/End、HistChart・ASW・ASWPricerの日付)。「Updated」(D1)の時刻は`m/d hh:mm:ss`のまま。
 float dcfの列は持たない(TONAの変動脚の日数計算はQuantLibが指標`ql.Tonar`に固定し、入力しても使われない)。
 
 - **表全体を1回のUDF`PricingTable`で計算する**。行ごとのUDFを並べると再計算がUDFのセル数で決まり、Liveでは
   Shift+F9のたびに約120セル(約20秒)かかっていた。Python側は100行で約1.3秒。
-  - 出力の列(F・P・T・U・V・W)は入力の列の間にあるので、右の計算領域AQ3
-    `=PricingTable(HSTACK($B$3:$E$103,$G$3:$O$103,$S$3:$S$103),TAKE($AK$4#,,3),評価日,TAKE($BC$4#,,3))`
-    (AQ:AV)にスピルさせ、左の列は`=AQ4`のように参照するだけ(ユーザーの案)。入力の列だけを`HSTACK`で渡す
+  - 出力の列(F・P・T・U・V・Y・Z)は入力の列の間にあるので、右の計算領域AT3
+    `=PricingTable(HSTACK($B$3:$E$103,$G$3:$O$103,$S$3:$S$103,$W$3:$X$103),TAKE($AN$4#,,3),評価日,TAKE($BF$4#,,3))`
+    (AT:AZ。upfrontはmessageの後ろの7列目)にスピルさせ、左の列は`=AT4`のように参照するだけ(ユーザーの案)。入力の列だけを`HSTACK`で渡す
     (出力の列を含む範囲を渡すと循環参照。`CHOOSECOLS`で除いても範囲全体を参照するので循環する)。列は見出し名で探す。
   - **計算はtenorかendが入っている行だけ**。flag列は持たない(表全体が1回のUDFなので、行を絞ってもUDFの呼び出し
     (1回約170ms)は減らず、省けるのは1行約13msのPython側の計算だけ。BondOptionと同じく入力のある行を計算する。ユーザー判断)。
@@ -87,7 +88,7 @@ float dcfの列は持たない(TONAの変動脚の日数計算はQuantLibが指�
 - **delta(annuity)・adj_notionalはアニュイティ(想定元本1あたり、正)にnotionalを掛けて出す**。delta(bump)・RiskGridは
   カーブのバンプ。フォワード物では両者が一致しない(どちらに揃えるかは[roadmap.md](roadmap.md)の15)。
 - **index列(M、`JSCC`/`LCH`、空欄=JSCC)で行ごとにカーブを選ぶ**(ユーザー指示)。`LCH`の行はTraditionのLCHの
-  アウトライト`JPY{テナー}OISL=TRDT`(フィードの`"swap_lch"`、AX4→BC4。Brokerが東短なら`"swap_lch_totan"`)で引いたカーブで計算する。
+  アウトライト`JPY{テナー}OISL=TRDT`(フィードの`"swap_lch"`、BA4→BF4。Brokerが東短なら`"swap_lch_totan"`)で引いたカーブで計算する。
   - LCHもJSCCも変動側は同じTONAで規約も同じなので、違うのは元のレートだけ。指標・スワップの組み方・デルタの計算は
     そのまま使い、同じ`bootstrap_curve`でもう1本引く(指標を引数に取る一般化はしない)。ベーシス(`JPYTOLJ{テナー}S=TKFX`)から
     足し算で作る案もあったが、アウトライトが取れるのでそれを使う(ユーザーの希望)。
@@ -103,14 +104,26 @@ float dcfの列は持たない(TONAの変動脚の日数計算はQuantLibが指�
 - **roll conv列(O)の既定は数式**で、startとendが両方IMMコードなら`IMM`、それ以外は`STD`。UDFは値にそのまま従う
   (UDF側で自動判定すると、STDで計算したいときに選べなくなる)。startだけIMMコード+tenorのとき、満期をIMM日へ寄せない
   (ユーザー判断)。上書きを戻すときは上下の行から数式をコピーする。
-- **リスクの合算`RiskGrid`(Y3)**: `=RiskGrid(pricing!$B$3:$S$103, TAKE($AK$4#,,3), 評価日, TAKE($BC$4#,,3))`が、risk_flag=1の
-  全行のテナー別デルタ(1bpあたり、百万円)の合計をMainのテナーの並びでTicker/Deltaの2列にスピルする。AC3が全テナーの合計、
-  AC4が参考としてdelta(bump)のrisk_flag=1の合計。数式の先頭に`@`を付けない(先頭の1セルしか出ない)。
+- **リスクの合算`RiskGrid`(AB3)**: `=RiskGrid(pricing!$B$3:$S$103, TAKE($AN$4#,,3), 評価日, TAKE($BF$4#,,3))`が、risk_flag=1の
+  全行のテナー別デルタ(1bpあたり、百万円)の合計をMainのテナーの並びでTicker/Deltaの2列にスピルする。AF3が全テナーの合計、
+  AF4が参考としてdelta(bump)のrisk_flag=1の合計。数式の先頭に`@`を付けない(先頭の1セルしか出ない)。
   - 行ごとのグリッドはやめて全行の合算を1つのUDFで出す(ユーザー指示)。マクロではなくUDFなのは、入力が変わったときだけ
     再計算され古い値が残らないため。重さはカーブの共有で解決する(副作用が要るときに改めてマクロを検討する)。
   - LCHの行はLCHのカーブのテナーを動かし、同じTickerの行に足す(同じTONAのレートの感応度なので清算機関で分けない)。
   - バンプするのはカーブに実際に使っているテナーだけ(ユーザー指示)。
   - 計算時間(33テナー×100行で約9〜10秒)は[roadmap.md](roadmap.md)の4。
+- **リクーポン(W:Y、約定後の処理)**: 約定レート(traded rate、%)で約定した取引をクーポン(coupon、%)で記帳するときの
+  アップフロント(upfront、円)。表の右端に置く(ユーザー指示)。計算はtraded rateかcouponが入っている行だけで、
+  notional・traded rate・couponの3つが要る(足りなければmessage)。規約・pay/rec・index(カーブ)はその行の列。
+  - **upfront = 符号×notional×アニュイティ×(coupon − traded rate)**(PAY=+、REC=−)。固定脚のPVは固定金利に比例し
+    変動脚はクーポンによらないので、QuantLibで「couponで組んだPV − traded rateで組んだPV」を出すのと厳密に一致する。
+    アニュイティはparの評価(fixedLegBPS)をそのまま使い、評価は増えない(`measures.upfront`)。
+  - **自分が受け取る側を+**(ユーザー判断)。PAYでcoupon < traded rateなら支払い(−)。
+  - **受け渡しはスポット日(T+2)**(ユーザー判断)。評価日の価値をスポット日のDFで割る。フォワードスタートでもスポット日。
+  - **約定レートは別の列**(ユーザー判断)。fix rate(J列)を流用しないので、PV・delta系の見え方は変わらない。
+    カーブの水準はtraded rateに入っていて、今のカーブが効くのはアニュイティだけ(2次の影響)。約定日の翌日以降に出すときは
+    評価日(`TradeDate`)を約定日にすると、その日のDBのカーブになる。
+  - **端数は丸めない**(UDFは丸めない値を返す。丸めるならExcelの`ROUND`)。
 
 ## ヒストリカル(HistChartシートのUDF)
 
@@ -183,7 +196,7 @@ pricingシートの行を指定して、最大3系列(アウトライト/カー�
 - **欠損日は穴埋めしない**。その日のカーブに使っていないテナー(DBの`used_tenors`)は空欄にし、入力したテナーのどれかが
   空欄の日は線を出さない。使えるのはスポットのテナー(1W〜40Y)だけ。
 - 配置: AD4〜AE8が設定(表示・モード・縮尺・スタート日・状態のメッセージ)、AD9〜AG43が縦のグリッド(Ticker・フロー
-  (`pricing!$Y$3#`)・ヘッジ入力AF10:AF42・残差・合計)。U30で0以外のテナーだけを`FILTER`して`HedgeHistoricalRates`を呼び、
+  (`pricing!$AB$3#`)・ヘッジ入力AF10:AF42・残差・合計)。U30で0以外のテナーだけを`FILTER`して`HedgeHistoricalRates`を呼び、
   `BYROW`でΣを計算する。T30(名前`HistChart_H`)がグラフ用。残差の線の見せ方は未決定。
 
 ## ASWシート

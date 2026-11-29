@@ -16,6 +16,8 @@ pricingシートの1行の計算結果(列)ごとの関数。1行用のUDF(FairR
 from dataclasses import replace
 from typing import Optional
 
+import QuantLib as ql
+
 from engine.common.risk import annuity_delta, parallel_delta, price, solve_notional_for_target_delta
 from engine.common.swap_pricer import SwapPricingResult
 from engine.common.terms import PAY, SwapParams, SwapTerms
@@ -58,6 +60,27 @@ def annuity_delta_mm(curves, params: SwapParams, par_result: Optional[SwapPricin
     """アニュイティデルタ(解析的近似、参考値、百万円)。"""
     annuity = (par_result or par(curves, params.terms)).annuity
     return annuity_delta(annuity, params.notional, params.pay_rec) / _MM
+
+
+def upfront(
+    curves, terms: SwapTerms, notional, pay_rec, traded_rate, coupon,
+    par_result: Optional[SwapPricingResult] = None,
+) -> float:
+    """リクーポンのアップフロント(円、自分が受け取る側を+、スポット日の受け渡し)。
+
+    約定レート traded_rate(%、その時点のパー)で約定した取引を、クーポン coupon(%)で記帳するときに
+    受け渡す額。固定脚のPVは固定金利に比例し変動脚はクーポンによらないので、
+    「coupon で組んだPV − traded_rate で組んだPV」(QuantLib)は、固定脚のアニュイティ(fixedLegBPS)を使った
+    符号×notional×アニュイティ×(traded_rate − coupon) と厳密に一致する。その価値を自分に戻すのがアップフロントなので、
+    受け取りは 符号×notional×アニュイティ×(coupon − traded_rate)(PAYで coupon < traded_rate なら支払い)。
+    アニュイティは評価日の価値なので、スポット日のDFで割ってスポット日の受け渡し額にする。端数は丸めない(Excel側)。
+    """
+    pay_rec = SwapParams(terms, 1.0, pay_rec).pay_rec  # PAY/RECの値の確認はSwapParamsに任せる
+    annuity = (par_result or par(curves, terms)).annuity
+    bp = (float(coupon) - float(traded_rate)) * 100.0
+    value_on_valuation_date = annuity_delta(annuity, float(notional), pay_rec, bump_bp=bp)
+    spot = curves.spot_date
+    return value_on_valuation_date / curves.base.curve.discount(ql.Date(spot.day, spot.month, spot.year))
 
 
 def notional_for_delta(

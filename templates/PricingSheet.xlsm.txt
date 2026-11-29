@@ -103,12 +103,13 @@ Main!B1 validation list: "Live,Fixed"
 pricing!A1 : "Rates"
 pricing!B1 : "Live"
 pricing!C1 : "Updated"
-pricing!D1 = LiveInfo(LiveSwap,ANCHORARRAY($AF$4))
+pricing!D1 = LiveInfo(LiveSwap,ANCHORARRAY($AI$4))
 pricing!E1 : "Broker"
 pricing!F1 : "Tradition"
 pricing!G1 : "Live: reads the latest rates on every Shift+F9. Fixed: keeps the rates last read on this sheet (e.g. to price new rows on the same rates). Updated = when the rates last changed in LiveFeed. Broker: the source of the live rates for this whole book (Shift+F9 on each sheet after changing it)."
 pricing!A2 : "Pricing"
-pricing!AQ2 : "Pricing results (PricingTable)"
+pricing!AT2 : "Pricing results (PricingTable)"
+pricing!A3 : "Client"
 pricing!B3 : "risk_flag"
 pricing!C3 : "remarks"
 pricing!D3 : "notional"
@@ -130,20 +131,23 @@ pricing!S3 : "pay/rec"
 pricing!T3 : "PV"
 pricing!U3 : "delta"
 pricing!V3 : "delta(annuity)"
-pricing!W3 : "message"
-pricing!Y3 = RiskGrid(pricing!$B$3:$S$103,TAKE(ANCHORARRAY($AK$4),,3),TradeDate,TAKE(ANCHORARRAY($BC$4),,3))
-pricing!AB3 : "合計(テナー別)"
-pricing!AC3 = SUM(INDEX(ANCHORARRAY(Y3),0,2))
-pricing!AF3 : "Live rates (Ticker / Value / Start / End)"
-pricing!AK3 : "カーブ用(採否/Ticker/値/起算日/満期日。採否・TickerはMainシート)"
-pricing!AQ3 = PricingTable(HSTACK($B$3:$E$103,$G$3:$O$103,$S$3:$S$103),TAKE(ANCHORARRAY($AK$4),,3),TradeDate,TAKE(ANCHORARRAY($BC$4),,3))
-pricing!AX3 : "LCH live rates (Ticker / Value / Start / End)"
-pricing!BC3 : "LCH curve (Flag / Ticker / Value / Start / End. Flag and Ticker from Main)"
+pricing!W3 : "traded rate"
+pricing!X3 : "coupon"
+pricing!Y3 : "upfront"
+pricing!Z3 : "message"
+pricing!AB3 = RiskGrid(pricing!$B$3:$S$103,TAKE(ANCHORARRAY($AN$4),,3),TradeDate,TAKE(ANCHORARRAY($BF$4),,3))
+pricing!AE3 : "合計(テナー別)"
+pricing!AF3 = SUM(INDEX(ANCHORARRAY(AB3),0,2))
+pricing!AI3 : "Live rates (Ticker / Value / Start / End)"
+pricing!AN3 : "カーブ用(採否/Ticker/値/起算日/満期日。採否・TickerはMainシート)"
+pricing!AT3 = PricingTable(HSTACK($B$3:$E$103,$G$3:$O$103,$S$3:$S$103,$W$3:$X$103),TAKE(ANCHORARRAY($AN$4),,3),TradeDate,TAKE(ANCHORARRAY($BF$4),,3))
+pricing!BA3 : "LCH live rates (Ticker / Value / Start / End)"
+pricing!BF3 : "LCH curve (Flag / Ticker / Value / Start / End. Flag and Ticker from Main)"
 pricing!B4:B5 : 1
 pricing!C4:C6 : "test"
 pricing!D4 : 10281366220.086935
 pricing!E4 : 1
-pricing!F4:F103 = AU4
+pricing!F4:F103 = AX4
 pricing!G4 : "Z27"
 pricing!I4 : "Z28"
 pricing!K4:K103 : "PA"
@@ -151,19 +155,20 @@ pricing!L4:L103 : "act/365fixed"
 pricing!M4:M103 : "JSCC"
 pricing!N4:N103 : "PA"
 pricing!O4:O103 = IF($G4="","",LET(isImm,LAMBDA(x,AND(ISTEXT(x),LEN(TRIM(x))=3,ISNUMBER(SEARCH(LEFT(TRIM(x),1),"HMUZ")),ISNUMBER(--MID(TRIM(x),2,1)),ISNUMBER(--MID(TRIM(x),3,1)))),IF(AND(isImm($G4),isImm($I4)),"IMM","STD")))
-pricing!P4:P103 = AQ4
+pricing!P4:P103 = AT4
 pricing!Q4:Q103 = IF(ISNUMBER(P3),(P4-P3)*100,"")
 pricing!R4:R103 = IF(AND(ISNUMBER(P3),ISNUMBER(P5)),(2*P4-P3-P5)*100,"")
 pricing!S4:S103 : "PAY"
-pricing!T4:V103 = AR4
-pricing!W4:W103 = AV4
-pricing!AA4:AA45 = Z4
-pricing!AB4 : "参考: delta(V列)合計"
-pricing!AC4 = SUMIFS(U4:U103,B4:B103,1)
-pricing!AF4 = IF($B$1="Fixed",LiveSnapshot(LiveSwap),LiveQuotes(LiveSwap))
-pricing!AK4 = LET(q,ANCHORARRAY($AF$4),t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))
-pricing!AX4 = IF($B$1="Fixed",LiveSnapshot(LiveSwapLCH),LiveQuotes(LiveSwapLCH))
-pricing!BC4 = LET(q,ANCHORARRAY($AX$4),t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))
+pricing!T4:V103 = AU4
+pricing!Y4:Y103 = AZ4
+pricing!Z4:Z103 = AY4
+pricing!AD4:AD45 = AC4
+pricing!AE4 : "参考: delta(V列)合計"
+pricing!AF4 = SUMIFS(U4:U103,B4:B103,1)
+pricing!AI4 = IF($B$1="Fixed",LiveSnapshot(LiveSwap),LiveQuotes(LiveSwap))
+pricing!AN4 = LET(q,ANCHORARRAY($AI$4),t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))
+pricing!BA4 = IF($B$1="Fixed",LiveSnapshot(LiveSwapLCH),LiveQuotes(LiveSwapLCH))
+pricing!BF4 = LET(q,ANCHORARRAY($BA$4),t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))
 pricing!D5 : -10746942492.923746
 pricing!E5 : -1
 pricing!G5 : "Z28"
@@ -182,8 +187,8 @@ pricing!L4:L103 validation list: "act/365fixed,30/360"
 pricing!M4:M103 validation list: "JSCC,LCH"
 pricing!O4:O103 validation list: "STD,EOM,IMM"
 pricing!S4:S103 validation list: "PAY,REC"
-pricing!AA4:AA45 format dataBar
-pricing!AA4:AA45 format dataBar
+pricing!AD4:AD45 format dataBar
+pricing!AD4:AD45 format dataBar
 # HistChart
 HistChart!A1 : "Rates"
 HistChart!B1 : "Live"
@@ -241,7 +246,7 @@ HistChart!F10:F12 : "FIXED"
 HistChart!H10:H12 = IF(C10="","",IF(D10="",IF(E10="","アウトライト","入力エラー"),IF(E10="","カーブ","フライ")))
 HistChart!I10:I12 = IF(OR(H10="",B10="×"),"",IF(G10<>"",G10,IF(H10="アウトライト","行"&C10,IF(H10="カーブ","行"&D10&"−行"&C10,IF(H10="フライ","2×行"&D10&"−行"&C10&"−行"&E10,"入力エラー")))&" ("&F10&")"))
 HistChart!AD10 = TAKE(DROP(ANCHORARRAY($AO$3),1,1),33,1)
-HistChart!AE10 = IFERROR(XLOOKUP(ANCHORARRAY(AD10),INDEX(ANCHORARRAY(pricing!$Y$3),0,1),INDEX(ANCHORARRAY(pricing!$Y$3),0,2),""),"")
+HistChart!AE10 = IFERROR(XLOOKUP(ANCHORARRAY(AD10),INDEX(ANCHORARRAY(pricing!$AB$3),0,1),INDEX(ANCHORARRAY(pricing!$AB$3),0,2),""),"")
 HistChart!AG10 = LET(f,ANCHORARRAY(AE10),h,AF10:AF42,IF(ISNUMBER(f)+ISNUMBER(h),IF(ISNUMBER(f),f,0)-IF(ISNUMBER(h),h,0),""))
 HistChart!A11 : 2
 HistChart!B11:B12 : "×"
