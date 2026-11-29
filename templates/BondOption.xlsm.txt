@@ -1,6 +1,7 @@
 # シートの並び
 sheet Control
 sheet Option
+sheet RangeFwd
 sheet Bonds
 sheet Holidays
 # 定義名
@@ -13,8 +14,19 @@ name JGB_PREV_COUPON = LAMBDA(d,m,LET(pd,EDATE(m,-6*SEQUENCE(INT((m-d)/181)+2,1,
 name JGB_PRICE = LAMBDA(c,y,a,m,LET(n,JGB_YEARS(a,m),ROUNDDOWN(ROUND(100*(c+100/n)/(y+100/n),9),3)))
 name JGB_YEARS = LAMBDA(a,m,LET(y,SEQUENCE(YEAR(m)-YEAR(a)+1,1,YEAR(a)),d,DATE(y,2,29),(m-a-SUM((MONTH(d)=2)*(d>a)*(d<=m)))/365))
 name JGB_YIELD = LAMBDA(c,p,a,m,LET(n,JGB_YEARS(a,m),ROUNDDOWN(ROUND((c+(100-p)/n)/p*100,9),3)))
+name OPT_BP_VOL = LAMBDA(base,nov,bov,pov,md,IF(pov<>"",pov*100/(SQRT(252)*md),IF(bov<>"",bov,IF(nov<>"",nov,base)/SQRT(VolDays))))
+name OPT_DELTA_MN = LAMBDA(d,dd,n,-d*dd*n/100)
+name OPT_GAMMA_MN = LAMBDA(g,d,dd,cx,n,(g*(dd/100)^2+d*cx/10000)*n)
+name OPT_NORMAL_VOL = LAMBDA(base,nov,bov,pov,bp,IF(OR(pov<>"",bov<>""),bp*SQRT(VolDays),IF(nov<>"",nov,base)))
+name OPT_PRICE_VOL = LAMBDA(pov,bp,md,IF(pov<>"",pov,bp*SQRT(252)*md/100))
+name OPT_RATIO = LAMBDA(ov,calc,IF(ov<>"",ov,IF(calc="",NA(),calc)))
+name OPT_REPO = LAMBDA(ov,side,label,IF(ov<>"",ov,LET(r,SWITCH(side,"Bid",IF(ISBLANK(RepoBid),"",RepoBid),"Offer",IF(ISBLANK(RepoOffer),"",RepoOffer),""),IF(side="","Error: set repo side for "&label,IF(r="","Error: enter repo "&LOWER(side),r)))))
+name OPT_STRIKE = LAMBDA(basis,inputs,c,m,se,spot,fwd,fwdy,atm,SWITCH(basis,"Spot +sen",ROUNDDOWN(ROUND(spot+INDEX(inputs,1)/100,9),3),"Fwd +sen",ROUNDDOWN(ROUND(fwd+INDEX(inputs,2)/100,9),3),"Fwd +bp",JGB_PRICE(c,fwdy+INDEX(inputs,3)/100,se,m),"Fwd price",INDEX(inputs,4),"ATM +bp",JGB_PRICE(c,atm+INDEX(inputs,5)/100,se,m),"Yield",JGB_PRICE(c,INDEX(inputs,6),se,m),NA()))
+name OPT_STRIKE_BASIS = LAMBDA(inputs,LET(n,COUNTA(inputs),IF(n=1,XLOOKUP(TRUE,inputs<>"",{"Spot +sen","Fwd +sen","Fwd +bp","Fwd price","ATM +bp","Yield"}),IF(n=0,"Error: enter one strike input","Error: enter only one strike input"))))
+name OPT_VEGA_MN = LAMBDA(v,md,n,v*SQRT(252/VolDays)*md*n/100)
 name RepoBid = Option!$F$3
 name RepoOffer = Option!$F$4
+name RfRepoSide = RangeFwd!$F$3
 name SchemeTable = Option!$H$2:$J$5
 name TradeDate = Control!$B$4
 name VolDays = Option!$C$5
@@ -169,28 +181,28 @@ Option!G8 : 0
 Option!H8:H107 = IF($B8="","",$AR8+N($G8)/100)
 Option!I8:I107 = IF($B8="","",JGB_PRICE($AP8,$H8,$AU8,$AQ8))
 Option!J8 : 0.5
-Option!K8:K107 = IF($B8="","",IF($J8<>"",$J8,LET(s,XLOOKUP($C8,INDEX(SchemeTable,0,1),INDEX(SchemeTable,0,3),""),r,SWITCH(s,"Bid",IF(ISBLANK(RepoBid),"",RepoBid),"Offer",IF(ISBLANK(RepoOffer),"",RepoOffer),""),IF(s="","Error: set repo side for "&$C8,IF(r="","Error: enter repo "&LOWER(s),r)))))
+Option!K8:K107 = IF($B8="","",OPT_REPO($J8,XLOOKUP($C8,INDEX(SchemeTable,0,1),INDEX(SchemeTable,0,3),""),$C8))
 Option!P8 : 0
 Option!R8:R107 = IF($B8="","",$BA8-$AY8)
 Option!S8:S107 = IF($B8="","",JGB_YIELD($AP8,$R8,$AV8,$AQ8))
-Option!T8:T107 = IF($B8="","",LET(n,COUNTA($L8:$Q8),IF($C8="ITMBW",IF(n=0,"ITMBW","Error: ITMBW takes no strike input"),IF(n=1,XLOOKUP(TRUE,$L8:$Q8<>"",{"Spot +sen","Fwd +sen","Fwd +bp","Fwd price","ATM +bp","Yield"}),IF(n=0,"Error: enter one strike input","Error: enter only one strike input")))))
-Option!U8:U107 = IF($B8="","",SWITCH($T8,"Spot +sen",ROUNDDOWN(ROUND($I8+$L8/100,9),3),"Fwd +sen",ROUNDDOWN(ROUND($R8+$M8/100,9),3),"Fwd +bp",JGB_PRICE($AP8,$S8+$N8/100,$AV8,$AQ8),"Fwd price",$O8,"ATM +bp",JGB_PRICE($AP8,$H8+$P8/100,$AV8,$AQ8),"Yield",JGB_PRICE($AP8,$Q8,$AV8,$AQ8),"ITMBW",IF($BR8="",NA(),$BR8),NA()))
+Option!T8:T107 = IF($B8="","",IF($C8="ITMBW",IF(COUNTA($L8:$Q8)=0,"ITMBW","Error: ITMBW takes no strike input"),OPT_STRIKE_BASIS($L8:$Q8)))
+Option!U8:U107 = IF($B8="","",IF($T8="ITMBW",IF($BR8="",NA(),$BR8),OPT_STRIKE($T8,$L8:$Q8,$AP8,$AQ8,$AV8,$I8,$R8,$S8,$H8)))
 Option!V8:V107 = IF($B8="","",JGB_YIELD($AP8,$U8,$AV8,$AQ8))
 Option!W8:W107 = IF($B8="","",$BF8)
-Option!Y8:Y107 = IF($B8="","",IF($X8<>"",$X8,IF($CC8="",NA(),$CC8)))
-Option!AA8:AA107 = IF($B8="","",IF(OR($AD8<>"",$AB8<>""),$AC8*SQRT(VolDays),IF($Z8<>"",$Z8,$W8*$Y8)))
-Option!AC8:AC107 = IF($B8="","",IF($AD8<>"",$AD8*100/(SQRT(252)*$BD8),IF($AB8<>"",$AB8,IF($Z8<>"",$Z8,$W8*$Y8)/SQRT(VolDays))))
+Option!Y8:Y107 = IF($B8="","",OPT_RATIO($X8,$CC8))
+Option!AA8:AA107 = IF($B8="","",OPT_NORMAL_VOL($W8*$Y8,$Z8,$AB8,$AD8,$AC8))
+Option!AC8:AC107 = IF($B8="","",OPT_BP_VOL($W8*$Y8,$Z8,$AB8,$AD8,$BD8))
 Option!AD8 : 3
-Option!AE8:AE107 = IF($B8="","",IF($AD8<>"",$AD8,$AC8*SQRT(252)*$BD8/100))
+Option!AE8:AE107 = IF($B8="","",OPT_PRICE_VOL($AD8,$AC8,$BD8))
 Option!AF8:AF107 = IF($B8="","",IF($BT8="",NA(),$BT8*100))
 Option!AG8:AG107 = IF(OR($B8="",$F8=""),"",$AF8*$F8*10000)
 Option!AH8:AH107 = IF($B8="","",$U8+$AF8/100)
 Option!AI8:AI107 = IF($B8="","",IFERROR(TEXTJOIN(" ",TRUE,$C8,$B8,TEXT($D8,"yyyy-mm-dd"),TEXT(N($G8),"+0.0##;-0.0##;0"),TEXT($AE8,"0.00")&"%",TEXT($AF8,"0.0")&"c"),""))
 Option!AJ8:AJ107 = IF($B8="","",TEXTJOIN(" / ",TRUE,IF(ISTEXT($K8),$K8,""),IF(LEFT($T8,5)="Error",$T8,""),$BQ8,$BS8,$BU8,$CG8,$BZ8))
 Option!AK8:AK107 = IF($B8="","",IF($BV8="",NA(),$BV8*100))
-Option!AL8:AL107 = IF(OR($B8="",$F8=""),"",IF($BV8="",NA(),-$BV8*$BC8*$F8/100))
-Option!AM8:AM107 = IF(OR($B8="",$F8=""),"",IF($BW8="",NA(),($BW8*($BC8/100)^2+$BV8*$BE8/10000)*$F8))
-Option!AN8:AN107 = IF(OR($B8="",$F8=""),"",IF($BX8="",NA(),$BX8*SQRT(252/VolDays)*$BD8*$F8/100))
+Option!AL8:AL107 = IF(OR($B8="",$F8=""),"",IF($BV8="",NA(),OPT_DELTA_MN($BV8,$BC8,$F8)))
+Option!AM8:AM107 = IF(OR($B8="",$F8=""),"",IF($BW8="",NA(),OPT_GAMMA_MN($BW8,$BV8,$BC8,$BE8,$F8)))
+Option!AN8:AN107 = IF(OR($B8="",$F8=""),"",IF($BX8="",NA(),OPT_VEGA_MN($BX8,$BD8,$F8)))
 Option!AO8:AO107 = IF(OR($B8="",$F8=""),"",IF($BY8="",NA(),$BY8*$F8))
 Option!AP8:AP107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,2)))
 Option!AQ8:AQ107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,3)))
@@ -223,6 +235,195 @@ Option!C1 validation list: "Live,Fixed"
 Option!C8:C107 validation list: $H$2:$H$5
 Option!E8:E107 validation list: "1,2"
 Option!J2:J5 validation list: "Bid,Offer"
+# RangeFwd
+RangeFwd!K1 : "Long put + short call (e.g. holding the bond). Solve: the leg whose strike is solved so that call premium - put premium = Target net (blank = 0, zero cost). The other leg: fill exactly one strike input."
+RangeFwd!B2 : "RangeFwd (JGB OTC range forward: long put + short call, European, physical delivery)"
+RangeFwd!K2 : "Vol: swaption vol (interpolated) x Vol ratio, then per leg: Price vol > bp vol > Normal vol > interpolated x ratio. Live vols: Option sheet (C1 Live/Fixed). Same formulas (OPT_* names) as the Option sheet."
+RangeFwd!E3 : "Repo side"
+RangeFwd!F3 : "Offer"
+RangeFwd!K3 : "Repo: Repo bid/offer of the Option sheet, side = F3 unless overridden. Premium is not discounted. No exercise inside the range."
+RangeFwd!B4 : "Trade date used"
+RangeFwd!C4 = TradeDate
+RangeFwd!A6 : "Trade"
+RangeFwd!F6 : "Market"
+RangeFwd!K6 : "Range forward (long put + short call)"
+RangeFwd!M6 : "Fixed-leg strike input (fill one)"
+RangeFwd!S6 : "Forward"
+RangeFwd!U6 : "Strike"
+RangeFwd!Z6 : "Vol (override -> used)"
+RangeFwd!AC6 : "Call vol (override -> used)"
+RangeFwd!AI6 : "Put vol (override -> used)"
+RangeFwd!AO6 : "Premium"
+RangeFwd!AU6 : "Greeks of long put + short call (Delta %: per option; others: x notional, mn JPY)"
+RangeFwd!AZ6 : "Details"
+RangeFwd!BV6 : "Calc (table UDFs)"
+RangeFwd!A7 : "Client"
+RangeFwd!B7 : "Bond"
+RangeFwd!C7 : "Expiry"
+RangeFwd!D7 : "Settle lag (bd)"
+RangeFwd!E7 : "Notional (100mn JPY)"
+RangeFwd!F7 : "ATM slide (bp)"
+RangeFwd!G7 : "ATM yield (%)"
+RangeFwd!H7 : "Spot price"
+RangeFwd!I7 : "Repo override (%)"
+RangeFwd!J7 : "Repo (%)"
+RangeFwd!K7 : "Solve (Call/Put)"
+RangeFwd!L7 : "Target net (sen)"
+RangeFwd!M7 : "Spot +sen"
+RangeFwd!N7 : "Fwd +sen"
+RangeFwd!O7 : "Fwd +bp"
+RangeFwd!P7 : "Fwd price"
+RangeFwd!Q7 : "ATM +bp"
+RangeFwd!R7 : "Yield (%)"
+RangeFwd!S7 : "Fwd clean"
+RangeFwd!T7 : "Fwd yield simple (%)"
+RangeFwd!U7 : "Strike basis (fixed leg)"
+RangeFwd!V7 : "Call strike"
+RangeFwd!W7 : "Call strike yield (%)"
+RangeFwd!X7 : "Put strike"
+RangeFwd!Y7 : "Put strike yield (%)"
+RangeFwd!Z7 : "Swaption vol (bp/yr)"
+RangeFwd!AA7 : "Vol ratio override"
+RangeFwd!AB7 : "Vol ratio (bond/swap HV)"
+RangeFwd!AC7 : "Call normal vol override (bp/yr)"
+RangeFwd!AD7 : "Call normal vol (bp/yr)"
+RangeFwd!AE7 : "Call bp vol override (bp/day)"
+RangeFwd!AF7 : "Call bp vol (bp/day)"
+RangeFwd!AG7 : "Call price vol override (%)"
+RangeFwd!AH7 : "Call price vol (%)"
+RangeFwd!AI7 : "Put normal vol override (bp/yr)"
+RangeFwd!AJ7 : "Put normal vol (bp/yr)"
+RangeFwd!AK7 : "Put bp vol override (bp/day)"
+RangeFwd!AL7 : "Put bp vol (bp/day)"
+RangeFwd!AM7 : "Put price vol override (%)"
+RangeFwd!AN7 : "Put price vol (%)"
+RangeFwd!AO7 : "Call premium (sen)"
+RangeFwd!AP7 : "Put premium (sen)"
+RangeFwd!AQ7 : "Net received (sen, call - put)"
+RangeFwd!AR7 : "Net received (JPY)"
+RangeFwd!AS7 : "Quote text"
+RangeFwd!AT7 : "Message"
+RangeFwd!AU7 : "Delta (%)"
+RangeFwd!AV7 : "Delta (mn JPY/bp)"
+RangeFwd!AW7 : "Gamma (mn JPY/bp^2)"
+RangeFwd!AX7 : "Vega (mn JPY/normal vol bp)"
+RangeFwd!AY7 : "Theta (mn JPY/bd)"
+RangeFwd!AZ7 : "Coupon (%)"
+RangeFwd!BA7 : "Maturity"
+RangeFwd!BB7 : "Close yield (%)"
+RangeFwd!BC7 : "Close date"
+RangeFwd!BD7 : "Spot settle"
+RangeFwd!BE7 : "Exercise settle"
+RangeFwd!BF7 : "Term (bd/252)"
+RangeFwd!BG7 : "Accrued (spot)"
+RangeFwd!BH7 : "Accrued (exercise)"
+RangeFwd!BI7 : "Interim coupons (fwd value)"
+RangeFwd!BJ7 : "Fwd dirty"
+RangeFwd!BK7 : "Fwd yield comp (%)"
+RangeFwd!BL7 : "Fwd DD"
+RangeFwd!BM7 : "Fwd MD"
+RangeFwd!BN7 : "Fwd convexity (per 1%^2)"
+RangeFwd!BO7 : "Normal vol interpolated (bp/yr)"
+RangeFwd!BP7 : "Bond HV (bp/day)"
+RangeFwd!BQ7 : "Swap HV (bp/day)"
+RangeFwd!BR7 : "HV from"
+RangeFwd!BS7 : "HV to"
+RangeFwd!BT7 : "Fixed-leg strike"
+RangeFwd!BV7 : "Fwd yield comp"
+RangeFwd!BW7 : "Fwd DD"
+RangeFwd!BX7 : "Fwd MD"
+RangeFwd!BY7 : "Fwd convexity"
+RangeFwd!BZ7 : "Normal vol"
+RangeFwd!CA7 : "Message"
+RangeFwd!CB7 : "Solved strike"
+RangeFwd!CC7 : "Message"
+RangeFwd!CD7 : "Call premium (JPY/100)"
+RangeFwd!CE7 : "Message"
+RangeFwd!CF7 : "Put premium (JPY/100)"
+RangeFwd!CG7 : "Message"
+RangeFwd!CH7 : "Call delta"
+RangeFwd!CI7 : "Call gamma"
+RangeFwd!CJ7 : "Call vega (price vol 1%)"
+RangeFwd!CK7 : "Call theta (1bd)"
+RangeFwd!CL7 : "Message"
+RangeFwd!CM7 : "Put delta"
+RangeFwd!CN7 : "Put gamma"
+RangeFwd!CO7 : "Put vega (price vol 1%)"
+RangeFwd!CP7 : "Put theta (1bd)"
+RangeFwd!CQ7 : "Message"
+RangeFwd!CR7 : "Bond HV"
+RangeFwd!CS7 : "Swap HV"
+RangeFwd!CT7 : "Vol ratio"
+RangeFwd!CU7 : "Changes"
+RangeFwd!CV7 : "HV from"
+RangeFwd!CW7 : "HV to"
+RangeFwd!CX7 : "Message"
+RangeFwd!B8 : "JS182"
+RangeFwd!C8 : 46371.625
+RangeFwd!D8 : 1
+RangeFwd!E8 : 10
+RangeFwd!F8 : 0
+RangeFwd!G8:G107 = IF($B8="","",$BB8+N($F8)/100)
+RangeFwd!H8:H107 = IF($B8="","",JGB_PRICE($AZ8,$G8,$BD8,$BA8))
+RangeFwd!J8:J107 = IF($B8="","",OPT_REPO($I8,RfRepoSide,"range forward (F3)"))
+RangeFwd!K8 : "Call"
+RangeFwd!Q8 : 5
+RangeFwd!S8:S107 = IF($B8="","",$BJ8-$BH8)
+RangeFwd!T8:T107 = IF($B8="","",JGB_YIELD($AZ8,$S8,$BE8,$BA8))
+RangeFwd!U8:U107 = IF($B8="","",OPT_STRIKE_BASIS($M8:$R8))
+RangeFwd!V8:V107 = IF($B8="","",SWITCH($K8,"Call",IF($CB8="",NA(),$CB8),"Put",$BT8,NA()))
+RangeFwd!W8:W107 = IF($B8="","",JGB_YIELD($AZ8,$V8,$BE8,$BA8))
+RangeFwd!X8:X107 = IF($B8="","",SWITCH($K8,"Put",IF($CB8="",NA(),$CB8),"Call",$BT8,NA()))
+RangeFwd!Y8:Y107 = IF($B8="","",JGB_YIELD($AZ8,$X8,$BE8,$BA8))
+RangeFwd!Z8:Z107 = IF($B8="","",$BO8)
+RangeFwd!AB8:AB107 = IF($B8="","",OPT_RATIO($AA8,$CT8))
+RangeFwd!AD8:AD107 = IF($B8="","",OPT_NORMAL_VOL($Z8*$AB8,$AC8,$AE8,$AG8,$AF8))
+RangeFwd!AF8:AF107 = IF($B8="","",OPT_BP_VOL($Z8*$AB8,$AC8,$AE8,$AG8,$BM8))
+RangeFwd!AH8:AH107 = IF($B8="","",OPT_PRICE_VOL($AG8,$AF8,$BM8))
+RangeFwd!AJ8:AJ107 = IF($B8="","",OPT_NORMAL_VOL($Z8*$AB8,$AI8,$AK8,$AM8,$AL8))
+RangeFwd!AL8:AL107 = IF($B8="","",OPT_BP_VOL($Z8*$AB8,$AI8,$AK8,$AM8,$BM8))
+RangeFwd!AN8:AN107 = IF($B8="","",OPT_PRICE_VOL($AM8,$AL8,$BM8))
+RangeFwd!AO8:AO107 = IF($B8="","",IF($CD8="",NA(),$CD8*100))
+RangeFwd!AP8:AP107 = IF($B8="","",IF($CF8="",NA(),$CF8*100))
+RangeFwd!AQ8:AQ107 = IF($B8="","",$AO8-$AP8)
+RangeFwd!AR8:AR107 = IF(OR($B8="",$E8=""),"",$AQ8*$E8*10000)
+RangeFwd!AT8:AT107 = IF($B8="","",TEXTJOIN(" / ",TRUE,IF(ISTEXT($J8),$J8,""),IF(LEFT($U8,5)="Error",$U8,""),IF(AND(ISNUMBER($V8),ISNUMBER($X8)),IF($X8>=$V8,"Warning: put strike >= call strike",""),""),$CA8,$CC8,$CE8,$CG8,$CX8,$CL8,$CQ8))
+RangeFwd!AU8:AU107 = IF($B8="","",IF(OR($CH8="",$CM8=""),NA(),($CM8-$CH8)*100))
+RangeFwd!AV8:AV107 = IF(OR($B8="",$E8=""),"",IF(OR($CH8="",$CM8=""),NA(),OPT_DELTA_MN($CM8-$CH8,$BL8,$E8)))
+RangeFwd!AW8:AW107 = IF(OR($B8="",$E8=""),"",IF(OR($CI8="",$CN8=""),NA(),OPT_GAMMA_MN($CN8-$CI8,$CM8-$CH8,$BL8,$BN8,$E8)))
+RangeFwd!AX8:AX107 = IF(OR($B8="",$E8=""),"",IF(OR($CJ8="",$CO8=""),NA(),OPT_VEGA_MN($CO8-$CJ8,$BM8,$E8)))
+RangeFwd!AY8:AY107 = IF(OR($B8="",$E8=""),"",IF(OR($CK8="",$CP8=""),NA(),($CP8-$CK8)*$E8))
+RangeFwd!AZ8:AZ107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,2)))
+RangeFwd!BA8:BA107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,3)))
+RangeFwd!BB8:BB107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,4)))
+RangeFwd!BC8:BC107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,5)))
+RangeFwd!BD8:BD107 = IF($B8="","",WORKDAY(TradeDate,1,Holidays))
+RangeFwd!BE8:BE107 = IF($B8="","",WORKDAY($C8,$D8,Holidays))
+RangeFwd!BF8 = OptionTermTable($B$8:$B$107,$C$8:$C$107,TradeDate)
+RangeFwd!BG8:BG107 = IF($B8="","",JGB_AI($AZ8,$BD8,$BA8))
+RangeFwd!BH8:BH107 = IF($B8="","",JGB_AI($AZ8,$BE8,$BA8))
+RangeFwd!BI8:BI107 = IF($B8="","",JGB_CARRY_COUPONS($AZ8,$BA8,$BD8,$BE8,$J8))
+RangeFwd!BJ8:BJ107 = IF($B8="","",($H8+$BG8)*(1+$J8/100*($BE8-$BD8)/365)-$BI8)
+RangeFwd!BK8:BK107 = IF($B8="","",IF($BV8="",NA(),$BV8))
+RangeFwd!BL8:BL107 = IF($B8="","",IF($BW8="",NA(),$BW8))
+RangeFwd!BM8:BM107 = IF($B8="","",IF($BX8="",NA(),$BX8))
+RangeFwd!BN8:BN107 = IF($B8="","",IF($BY8="",NA(),$BY8))
+RangeFwd!BO8:BO107 = IF($B8="","",IF($BZ8="",NA(),$BZ8))
+RangeFwd!BP8:BP107 = IF($B8="","",IF($CR8="",NA(),$CR8))
+RangeFwd!BQ8:BQ107 = IF($B8="","",IF($CS8="",NA(),$CS8))
+RangeFwd!BR8:BR107 = IF($B8="","",IF($CV8="",NA(),$CV8))
+RangeFwd!BS8:BS107 = IF($B8="","",IF($CW8="",NA(),$CW8))
+RangeFwd!BT8:BT107 = IF($B8="","",IF(LEFT($U8,5)="Error",NA(),OPT_STRIKE($U8,$M8:$R8,$AZ8,$BA8,$BE8,$H8,$S8,$T8,$G8)))
+RangeFwd!BV8 = OptionMarketTable($B$8:$B$107,$AZ$8:$AZ$107,$BA$8:$BA$107,$BJ$8:$BJ$107,$BE$8:$BE$107,$C$8:$C$107,ANCHORARRAY(Option!$CJ$3),TradeDate)
+RangeFwd!CB8 = RangeForwardTable($B$8:$B$107,$K$8:$K$107,$BT$8:$BT$107,$S$8:$S$107,$AH$8:$AH$107,$AN$8:$AN$107,$BF$8:$BF$107,$L$8:$L$107/100)
+RangeFwd!CD8 = PremiumTable(IF($B$8:$B$107="","","Call"),$S$8:$S$107,$V$8:$V$107,$AH$8:$AH$107,$BF$8:$BF$107)
+RangeFwd!CF8 = PremiumTable(IF($B$8:$B$107="","","Put"),$S$8:$S$107,$X$8:$X$107,$AN$8:$AN$107,$BF$8:$BF$107)
+RangeFwd!CH8 = GreeksTable(IF($B$8:$B$107="","","Call"),$S$8:$S$107,$V$8:$V$107,$AH$8:$AH$107,$BF$8:$BF$107)
+RangeFwd!CM8 = GreeksTable(IF($B$8:$B$107="","","Put"),$S$8:$S$107,$X$8:$X$107,$AN$8:$AN$107,$BF$8:$BF$107)
+RangeFwd!CR8 = VolRatioTable($B$8:$B$107,$AZ$8:$AZ$107,$BA$8:$BA$107,TradeDate,HvWindow)
+RangeFwd!D8:D107 validation list: "1,2"
+RangeFwd!F3 validation list: "Bid,Offer"
+RangeFwd!K8:K107 validation list: "Call,Put"
 # Bonds
 Bonds!A1 : "JGB master and JCL close on or before the trade date (python -m engine.common.morning_batch)"
 Bonds!A2 : "Code"

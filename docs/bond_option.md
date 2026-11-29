@@ -1,7 +1,7 @@
 # 現物オプション・プライサー(`BondOption.xlsm`、`engine/bond_option/`)
 
 国債店頭オプション(ヨーロピアン、現物受渡)のプレミアム・グリークス・価格ボラ・先渡価格・先渡利回りを、1行1オプションで
-計算するブック。先物オプションは対象外。
+計算するブック。プットとコールを組むレンジフォワードはRangeFwdシート(1行1組、「レンジフォワード」の節)。先物オプションは対象外。
 
 **構成の方針(ユーザー指示)**: LSEGの銘柄データはBondsシートにスピルで出して行ごとに`XLOOKUP`で引き、QuantLibが必要な計算
 だけをUDFにし、単利⇔単価・経過利子・受渡日・先渡価格のような四則演算程度の計算はExcelの式(名前付きLAMBDA・`WORKDAY`)にする。
@@ -64,6 +64,7 @@ Tだけは表UDF`OptionTermTable`(AW8にスピル)で、スワップションの
 | F11 ITMバイライトのストライク | K + C(K) = スポット単価 を満たすK(Cはコールのプレミアム、F10)を⌊ ⌋₃ | 表UDF `ItmBuyWriteTable`(`ql.Brent`) | `pricer.itm_buy_write_strike` |
 | F12 先渡のコンベクシティ | CX = d²P/dy²(y = F7の切り捨て後、起点 se、利回り1%の2乗あたり) | `OptionMarketTable`の4列目(QuantLibの`convexity` × dirty) | `pricer.forward_duration` |
 | F13 グリークス | 「グリークス」の節 | 表UDF `GreeksTable`(`ql.BlackCalculator`)+ シートの換算 | `pricer.black_greeks` |
+| F14 レンジフォワードのストライク | C(Kc) − P(Kp) = 目標(既定0)を満たす、解く脚のストライクを⌊ ⌋₃(脚ごとのボラ) | 表UDF `RangeForwardTable`(`ql.Brent`) | `pricer.range_forward_strike` |
 
 ATM単利 = 引け値の単利(DB)+ ATMのスライド(bp)/100。
 
@@ -74,6 +75,15 @@ ATM単利 = 引け値の単利(DB)+ ATMのスライド(bp)/100。
 - `JGB_PREV_COUPON(d, m)` = d以前で直近の利払日(`EDATE(m, −6k)`の列挙から)
 - `JGB_AI(c, d, m)` = c × (d − `JGB_PREV_COUPON(d, m)`)/365
 - `JGB_CARRY_COUPONS(c, m, s0, se, r)` = Σ[s0 < 利払日 ≤ se] c/2 × (1 + r/100 × (se − 利払日)/365)(F6の期中の利払)
+
+OptionシートとRangeFwdシートで共通の名前付きLAMBDA(2026-11-29、ユーザー指示。開発で式を変えるときは両方のシートに効く):
+- `OPT_STRIKE_BASIS(6つの入力)`・`OPT_STRIKE(basis, 6つの入力, c, m, se, スポット単価, 先渡clean, 先渡単利, ATM単利)`(「スキームとストライク」の表。ITMBWはOptionシートの式で分ける)
+- `OPT_REPO(override, side, ラベル)`(overrideが空ならRepoBid/RepoOffer、未設定ならメッセージ)
+- `OPT_RATIO(override, UDFの比)`・`OPT_BP_VOL(base, Normal ov, bp ov, Price ov, MD)`・`OPT_NORMAL_VOL(base, Normal ov, bp ov, Price ov, bp vol)`・
+  `OPT_PRICE_VOL(Price ov, bp vol, MD)`(「ボラ」のオーバーライド。base = 補間値 × Vol ratio)
+- `OPT_DELTA_MN(Δ, DD, 額面)`・`OPT_GAMMA_MN(Γ, Δ, DD, CX, 額面)`・`OPT_VEGA_MN(ν, MD, 額面)`(「グリークス」の換算)
+
+置き換えの前後で、Optionシートの10列(K・T・U・Y・AA・AC・AE・AL・AM・AN)が600通りの入力で同じ値になることを確認した。
 
 LAMBDAとF6のシートの式は、Pythonの関数と2,759通り(負の利回り、月末の償還日、レポ20%まで)で一致を確認した
 (単価・単利は完全一致、経過利子・先渡価格は1e-13未満の差)。
@@ -153,6 +163,26 @@ F10のBlack式(割引なし)を、先渡clean F・価格ボラ σP・期間 T �
 - ストライクを動かしたときは、6つの入力列でストライクを変えれば、プレミアムとグリークスがそのストライクで計算される。
   ボラはストライクによらない(スマイルなし。必要ならボラのoverrideで行ごとに入れる)。
 
+## レンジフォワード(RangeFwdシート、2026-11-29、ユーザー決定)
+
+プットを買いコールを売る組(現物の保有者の向き。逆の向きはネットの符号を読み替える)。満期にKpとKcの間なら
+どちらも行使されない(受渡なし)。原資産・満期・受渡日・先渡・Vol ratioは2本で共通、ボラは脚ごと。
+
+- **Solve(Call/Put)**: どちらの脚のストライクを解くか。もう片方(固定する脚)のストライクは、Optionシートと同じ6つの入力列の
+  どれか1つで指定する(`OPT_STRIKE`)。
+- **Target net(銭)**: ネットの受け取り C(Kc) − P(Kp)。空欄は0(ゼロコスト)。F14で解いて0.001円で切り捨てるので、
+  ネットは目標をわずかに上回る(コールを解けばKcの切り捨てでCが増え、プットを解けばKpの切り捨てでPが減る)。
+  - コールを解く: C(Kc) = P(Kp) + 目標。0 < 右辺 < 先渡clean のときだけ解がある。
+  - プットを解く: P(Kp) = C(Kc) − 目標。右辺 > 0 のときだけ解がある。
+- **ボラ(スキュー)**: 補間値 × Vol ratio(Vol ratioはOptionシートと同じ「override │ 使う値」)を共通の基準にし、
+  コール・プットそれぞれにOptionシートと同じ3つのオーバーライド(Normal vol・bp vol・Price vol)を置く。ストライクで
+  ボラを動かす関数(スマイル)は作らない。
+- プレミアム・グリークスは`PremiumTable`・`GreeksTable`をコール・プットで2回ずつ呼ぶ(種類の列は
+  `IF(銘柄="","","Call")`の配列)。ネットのグリークスは「プットの買い − コールの買い」で、換算は`OPT_*_MN`。
+- レポの向きはシートのF3(名前`RfRepoSide`、Bid/Offer)、レポの値・ボラのライブ(`Option!$CJ$3#`)・`VolDays`・`HvWindow`は
+  Optionシートのものを使う。
+- Quote textは今は空欄(列だけ置く)。PositionSheetへの取り込みは未対応。
+
 ## ボラ
 
 - 供給元: フィード(`live_feed.toml`の`"vol"`)。TraditionのATMストラドルのプレミアム(`JPY{満期}{原資産}TOATM=TRDT`)を
@@ -212,6 +242,7 @@ F10のBlack式(割引なし)を、先渡clean F・価格ボラ σP・期間 T �
 | `OptionMarketTable(銘柄, 利率, 償還日, 先渡dirty, 行使後の受渡日, 満期, ボラの範囲, 取引日)` | 全行の [先渡複利, DD, MD, CX(F12), ノーマルvol(補間), message] |
 | `ItmBuyWriteTable(Strike basis, 先渡clean, スポット単価, 価格ボラ, T)` | 全行の [F11のK, message](Strike basisが"ITMBW"の行だけ) |
 | `PremiumTable(種類, 先渡clean, K, 価格ボラ, T)` | 全行の [プレミアム(額面100円あたりの円), message] |
+| `RangeForwardTable(銘柄, Solve, 固定する脚のK, 先渡clean, コールの価格ボラ, プットの価格ボラ, T, 目標のネット)` | 全行の [解いた脚のK(F14), message]。目標は額面100円あたりの円(空欄は0)。シートは銭/100を渡す |
 | `GreeksTable(種類, 先渡clean, K, 価格ボラ, T)` | 全行の [Δ, Γ, ν(価格ボラ1%あたり), θ(1営業日), message](額面100円あたりの円。換算はシートの式、「グリークス」の節) |
 | `VolRatioTable(銘柄, 利率, 償還日, 取引日, 窓)` | 全行の [現物のHV, スワップのHV(bp/日), 比, 日次変化の数, 窓の最初の日付, 最後の日付, message] |
 | `JgbForwardRisk`・`SwaptionVol`・`BlackPremium`・`ItmBuyWriteStrike` | 上の表UDFの1行用(単独の確認用。シートでは使わない) |
@@ -263,6 +294,23 @@ Quote text(客先に返す文面、ユーザーが決定)は「Scheme 銘柄 Exp
 小数2桁+`%`、プレミアムは銭(AF)を小数1桁+小文字の`c`。
 表示の桁は、プレミアム(銭)・ボラ(Vol ratio・Normal vol・bp vol・Price vol)が小数2桁、Fwd cleanが小数3桁(表示形式だけで、値は丸めない)。
 どれかがエラーなら空欄(理由はMessage列)。
+
+- **RangeFwd**シート(1行1レンジフォワード、8〜107行目。上段 F3 レポの向き(`RfRepoSide`)、K1:K3 説明。書式・折りたたみはOptionシートに合わせる):
+
+| ブロック | 列 |
+|---|---|
+| Trade | A Client, B Bond, C Expiry, D Settle lag(1/2), E Notional(億円) |
+| Market | F ATM slide(bp), G ATM yield, H Spot price, I Repo override(%), J Repo(使う値) |
+| Range forward | K Solve(Call/Put), L Target net(銭、空欄=0) |
+| 固定する脚のストライクの入力(1つだけ) | M Spot +sen, N Fwd +sen, O Fwd +bp, P Fwd price, Q ATM +bp, R Yield(%) |
+| Forward | S Fwd clean, T Fwd yield simple |
+| Strike | U Strike basis(固定する脚), V Call strike, W Call strike yield, X Put strike, Y Put strike yield(解いた脚はCBの値) |
+| Vol | Z Swaption vol, AA・AB Vol ratio(override │ 使う値) |
+| Call vol・Put vol | AC〜AH・AI〜AN(Normal vol・bp vol・Price vol の override │ 使う値) |
+| Premium | AO Call(銭), AP Put(銭), AQ Net received(銭、Call − Put), AR 円, AS Quote text(空欄), AT Message(プットのK ≥ コールのKなら警告) |
+| Greeks(プットの買い − コールの買い) | AU Delta(%), AV Delta(百万円/bp), AW Gamma, AX Vega, AY Theta |
+| Details(折りたたみ) | AZ〜BC 利率・償還日・引け値・引けの日付, BD〜BE 受渡日, BF T(`OptionTermTable`), BG〜BJ 経過利子・期中の利払・Fwd dirty, BK〜BO 先渡複利・DD・MD・CX・補間値, BP〜BS HV, BT 固定する脚のK |
+| Calc(折りたたみ) | BV `OptionMarketTable`, CB `RangeForwardTable`, CD・CF `PremiumTable`(Call・Put), CH・CM `GreeksTable`(Call・Put), CR `VolRatioTable` |
 
 旧構成(2026-10-19〜21)の`INDEX(配列UDF(…), 行, 列)`のセルはExcelが旧式の数式(`cm`属性なし)として保存していた
 (`tools/template.py`の検査はこの形を除いている。今のシートでは使っていない)。

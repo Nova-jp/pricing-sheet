@@ -17,6 +17,7 @@ Excelの式では書きにくいものだけをUDFにし、それ以外(受渡�
   OptionMarketTable / ItmBuyWriteTable / PremiumTable:
                      上の3つ(先渡リスク+ボラの補間、ITMBW、プレミアム)の表版。シートはこちらを使い、全行を
                      1回で計算する(1セルごとの往復を減らすため。本体は table.py)。1行用は単独の確認用に残す
+  RangeForwardTable: RangeFwdシートの全行の、解く脚(Call/Put)のストライク(ネットの受け取り=指定の値、既定0)
   GreeksTable      : 全行のBlack式のデルタ・ガンマ・ベガ・セータ(額面100円あたりの円。金利1bp・ノーマルvol 1bp・
                      銭への換算はシートの式)
   VolRatioTable    : 全行の現物とスワップのヒストリカル・ボラとその比(Vol ratio。本体は hv.py)
@@ -158,6 +159,23 @@ def ItmBuyWriteTable(bases, forwards, targets, price_vols, terms) -> List[list]:
     """全行の [ITMバイライトのストライク, message](ItmBuyWriteStrikeの表版)。Strike basisが"ITMBW"の行だけ計算する。
     引数は同じ行数の列の範囲(Strike basis・先渡clean・スポット単価・価格ボラ・T)。"""
     return table.itm_buy_write_table(bases, forwards, targets, price_vols, terms)
+
+
+@xw.func
+@xw.arg("bonds", ndim=1)
+@xw.arg("solves", ndim=1)
+@xw.arg("fixed_strikes", ndim=1)
+@xw.arg("forwards", ndim=1)
+@xw.arg("call_vols", ndim=1)
+@xw.arg("put_vols", ndim=1)
+@xw.arg("terms", ndim=1)
+@xw.arg("targets", ndim=1)
+def RangeForwardTable(bonds, solves, fixed_strikes, forwards, call_vols, put_vols, terms, targets) -> List[list]:
+    """RangeFwdシートの全行の [解いた脚のストライク(小数3桁で切り捨て), message]。プットを買いコールを売る組で、
+    ネットの受け取り C(Kc) − P(Kp) = targets(額面100円あたりの円、空欄は0)になるように、solves(Call/Put)の脚の
+    ストライクを解く。引数は同じ行数の列の範囲(銘柄・解く脚・もう片方のストライク・先渡clean・コールの価格ボラ・
+    プットの価格ボラ・T・ネットの受け取り)。"""
+    return table.range_forward_table(bonds, solves, fixed_strikes, forwards, call_vols, put_vols, terms, targets)
 
 
 @xw.func

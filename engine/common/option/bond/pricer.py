@@ -120,3 +120,45 @@ def itm_buy_write_strike(forward: float, target: float, price_vol: float, term: 
         return k + black_premium(CALL, forward, k, price_vol, term) - target
 
     return truncate3(ql.Brent().solve(excess, 1.0e-10, (forward + target) / 2, 0.0, target))
+
+
+def range_forward_strike(solve, fixed_strike: float, forward: float, call_vol: float, put_vol: float,
+                         term: float, target_net: float = 0.0) -> float:
+    """レンジフォワード(プットを買い、コールを売る。ストライクは別々)の、解く側の脚のストライクを小数3桁で
+    切り捨てて返す。solve="Call"ならプットのストライク=fixed_strike としてコールのストライクを、"Put"なら
+    コールのストライク=fixed_strike としてプットのストライクを解く。
+
+    ネットの受け取り C(Kc) − P(Kp) = target_net(額面100円あたりの円、0ならゼロコスト)。ボラは脚ごと
+    (call_vol・put_vol、価格ボラ%/年。スキューは脚ごとのボラで入れる。ストライクによってボラを動かさない)。
+      - コールを解く: C(Kc) = P(Kp) + target_net。CはKについて単調減少(K→0でF、K→∞で0)なので、
+        右辺が 0 < X < F のときだけ解がある。
+      - プットを解く: P(Kp) = C(Kc) − target_net。PはKについて単調増加(K→0で0)なので、右辺が正のときだけ
+        解がある(K = F + X で P ≥ X)。"""
+    kind = parse_option_type(solve)
+    if kind == ql.Option.Call:
+        x = black_premium(PUT, forward, fixed_strike, put_vol, term) + target_net
+        black_premium(CALL, forward, forward, call_vol, term)  # 入力の確認(ボラ・期間)
+        if not 0 < x < forward:
+            raise ValueError(f"コールのプレミアムを {x:.6f}円にするストライクがありません(0〜先渡価格の範囲外)")
+
+        def gap(k: float) -> float:
+            return black_premium(CALL, forward, k, call_vol, term) - x
+
+        hi = forward * 2
+        while gap(hi) > 0:
+            hi *= 2
+            if hi > forward * 1e3:
+                raise ValueError(f"コールのプレミアムを {x:.6f}円にするストライクが見つかりません")
+    else:
+        x = black_premium(CALL, forward, fixed_strike, call_vol, term) - target_net
+        black_premium(PUT, forward, forward, put_vol, term)  # 入力の確認(ボラ・期間)
+        if x <= 0:
+            raise ValueError(f"プットのプレミアムを {x:.6f}円にするストライクがありません(受け取りがコールのプレミアム以上)")
+
+        def gap(k: float) -> float:
+            return black_premium(PUT, forward, k, put_vol, term) - x
+
+        hi = forward + x
+    if gap(hi) == 0:
+        return truncate3(hi)
+    return truncate3(ql.Brent().solve(gap, 1.0e-10, min(forward, hi / 2), 1.0e-8, hi))

@@ -12,6 +12,7 @@ Excelの式のまま残す。
   term_table        : [期間T](満期までの時間。engine/common/option/term.py。今日なら今の時刻で数える)
   market_table      : [先渡複利, 先渡DD, 先渡MD, 先渡のd²P/dy², ノーマルvol(補間), message](F7・F8・F12・ボラの補間)
   itm_buy_write_table: [ストライク, message](F11。Strike basisが"ITMBW"の行だけ)
+  range_forward_table: [解いた脚のストライク, message](RangeFwdシート。F14)
   premium_table     : [プレミアム(額面100円あたりの円), message](F10)
   greeks_table      : [デルタ, ガンマ, ベガ, セータ, message](F13。Black式、額面100円あたりの円。金利・ノーマルvol・
                       銭への換算はシートの式)
@@ -130,6 +131,30 @@ def itm_buy_write_table(
             as_number(forward, "先渡価格"), as_number(target, "購入単価"), as_number(price_vol, "価格ボラ"),
             as_number(term, "期間"),
         ), errors, "ITMBW")
+        out.append([k, " / ".join(errors)])
+    return out
+
+
+def range_forward_table(
+    bonds: Sequence, solves: Sequence, fixed_strikes: Sequence, forwards: Sequence, call_vols: Sequence,
+    put_vols: Sequence, terms: Sequence, targets: Sequence,
+) -> List[list]:
+    """RangeFwdシートの行ごとの [解いた脚のストライク, message](pricer.range_forward_strike)。
+    solves: 解く脚(Call/Put)、fixed_strikes: もう片方の脚のストライク、targets: ネットの受け取り
+    (額面100円あたりの円、空欄は0 = ゼロコスト)。銘柄が空欄の行は空欄。"""
+    out = []
+    for code, solve, fixed, forward, call_vol, put_vol, term, target in _rows(
+            bonds, solves, fixed_strikes, forwards, call_vols, put_vols, terms, targets):
+        if udf_common._is_blank(code):
+            out.append(["", ""])
+            continue
+        errors: List[str] = []
+        k = _try(lambda: pricer.range_forward_strike(
+            "" if udf_common._is_blank(solve) else solve, as_number(fixed, "固定する脚のストライク"),
+            as_number(forward, "先渡価格"), as_number(call_vol, "コールの価格ボラ"),
+            as_number(put_vol, "プットの価格ボラ"), as_number(term, "期間"),
+            0.0 if udf_common._is_blank(target) else as_number(target, "ネットの受け取り"),
+        ), errors, "Range fwd")
         out.append([k, " / ".join(errors)])
     return out
 
