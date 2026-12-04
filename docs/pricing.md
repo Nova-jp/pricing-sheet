@@ -22,11 +22,12 @@
 | `historical/pricer.py` | 保存済みの日次カーブから、任意コンベンションのヒストリカル・パーレート系列を計算(ブートストラップしない)。FIXED/ROLLING(下の「ヒストリカル」) |
 | `historical/udf.py` | HistChartシートのUDF: `HistoricalRate`/`HistoricalRates`/`HedgeHistoricalRates` |
 | `historical/hedge.py` | ヘッジの重ね表示用に、スポットのテナーごとのパーレートを指定した日付の並びで返す(`historical/pricer.py`と同じ経路、標準の規約) |
-| `asw/udf.py` | ASWシートの`AswHistoricalRate`/`AswHistoricalRates`(DBの`asw_quotes`を読むだけ)、ASWPricerシートの`AswPricingTable`・`AswUnwindTable`・`AswCloseTable` |
+| `asw/udf.py` | ASWシートの`AswHistoricalRate`/`AswHistoricalRates`(DBの`asw_quotes`を読むだけ)、ASWPricerシートの`AswPricingTable`・`AswUnwindTable`・`AswCloseTable`・`AswInvoiceTable` |
 | `asw/pricer.py` | ASWPricerの計算: 現物の単価・複利(スポット受渡T+1、`bond.compound_yield`)、複利1bpのBPV(`bond.dollar_duration`)、par-par ASW(`ql.AssetSwap`)。MMSは`pricing/measures.py`の`par` |
 | `asw/table.py` | `AswPricingTable`の本体(pricing表と同じく見出し名で列を探し、bondが入っている行だけ、行ごとのエラーはmessageへ) |
 | `asw/unwind.py` | `AswUnwindTable`の本体: 約定済みのMMSのアンワインドPV(pricing表のPVと同じ`measures.pv`) |
 | `asw/close.py` | `AswCloseTable`の本体: 引け時点の複利とMMS(DBに保存した引け日のカーブ、ライブのレートに依存しない) |
+| `asw/invoice.py` | `AswInvoiceTable`の本体: 上の欄の長期国債先物のインボイススプレッド(CTDの選択、先物インプライド複利・フォワードMMS、朝バッチのDBの引け)。定義は`engine/common/invoice_spread.py` |
 
 テスト: `test_market_risk.py`(カーブの共有・デルタ・RiskGrid・評価日・startのテナー・HistChart)、`test_past_start.py`、
 `test_imm.py`、`test_historical.py`、`test_hedge.py`、`test_asw.py`、`test_asw_pricer.py`。
@@ -51,7 +52,7 @@
   他のシートから参照しても問題ない)。
 - 各シートのカーブ用の範囲(`=LET(q,ライブ#,t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))`
   =採否/Ticker/値/起算日/満期日)がこの並びでライブのレートを引き当て、UDFには`TAKE(範囲#,,3)`を渡す。
-  ライブのレート・カーブ用の範囲のセル: Main H3/M3、pricing AI4/AN4(LCH: BA4/BF4)、HistChart AJ3/AO3、ASWPricer AO7/AT7。
+  ライブのレート・カーブ用の範囲のセル: Main H3/M3、pricing AI4/AN4(LCH: BA4/BF4)、HistChart AJ3/AO3、ASWPricer AO13/AT13(先物はAO6)。
 
 ## ブローカーの切り替え(pricing!F1)
 
@@ -267,11 +268,25 @@ JGB銘柄別のASWスプレッド(DBの`asw_quotes`、朝バッチがその日�
     (bond・G:J)だけを`HSTACK`で渡す(slide等を入れると、それを変えるたびに計算し直される)。
   - 朝バッチでDBが新しい日になっても、評価日を入れ直すまでは前の引けのまま(ControlのB6が`DB has newer data`で知らせる)。
   - 引けのASW(bp) = (close compound yield − close swap rate)×100 と、今のASWとの差はシートの式。
-- **配置はBondOptionのOptionシートにならう**(2026-11-15)。1〜4行目が取得モードと説明、5行目がブロック名の帯(灰色)、6行目が見出し、
-  7〜56行目(50行)が1行1銘柄。入力は黄色。縦の太線はブロックの境目、横の細線は5行ごと。ブロックは Bond input(A:D)・MMS terms(E:K)・
+- **配置はBondOptionのOptionシートにならう**(2026-11-15)。1〜4行目が取得モードと説明、5〜10行目がインボイススプレッドの欄(下)、
+  11行目がブロック名の帯(灰色)、12行目が見出し、13〜62行目(50行)が1行1銘柄(枠の固定は12行目・B列まで)。入力は黄色。縦の太線はブロックの境目、横の細線は5行ごと。ブロックは Bond input(A:D)・MMS terms(E:K)・
   Bond (spot T+1)(L:S)・MMS / ASW(T:Y)・Close(Z:AC)・Traded ASW(AD:AG)・Unwind(AH:AL)・Status(AM、3つのUDFのmessageを`TEXTJOIN`)。
-  計算用(AO:BW)は折りたたみ: AO7ライブ・AT7カーブ・AZ6`=AswPricingTable($B$6:$K$56,TAKE($AT$7#,,3),評価日)`・
-  BQ6`=AswUnwindTable(HSTACK(…),TAKE($AT$7#,,3),評価日)`・BU6`=AswCloseTable(HSTACK($B$6:$B$56,$G$6:$J$56),評価日)`。計算するのはbondが入っている行だけ(pricing表と同じく
+  計算用(AO:BW)は折りたたみ: AO13ライブ・AT13カーブ・AZ12`=AswPricingTable($B$12:$K$62,TAKE($AT$13#,,3),評価日)`・
+  BQ12`=AswUnwindTable(HSTACK(…),TAKE($AT$13#,,3),評価日)`・BU12`=AswCloseTable(HSTACK($B$12:$B$62,$G$12:$J$62),評価日)`。計算するのはbondが入っている行だけ(pricing表と同じく
   flag列は持たない。A列は見出しだけ)。
   ASW(bp)の引き算はW列、引けのASW・差はAB・AC列の式。
-- 先物ASW・リファレンスの列は[roadmap.md](roadmap.md)の11。
+- **インボイススプレッド(上の欄、`AswInvoiceTable`)**。長期国債先物の期近・期先のインボイススプレッドをリアルタイムで見る
+  (ユーザー指示 2026-11-29「ASWPricerの上に場所を取って」)。定義(CTDの先物インプライド複利 − フォワードMMS)と理由は
+  [analysis.md](analysis.md)の「長期国債先物のインボイススプレッド」、ヒストリカルはSwapAnalysisのFutInvoiceシート。
+  - 1行 = 1限月。contractは`C1`・`C2`(評価日の期近・期先。取引最終日の翌日に次の限月)か`2026-12`。
+  - 先物の価格はフィードの`"fut"`(`JGBc1`・`JGBc2`のBID・ASK・CF_LAST・受渡日)をシートの式で引き、ミッド(片側なら約定)を渡す。
+    price overrideがあればその値。フィードの受渡日が限月の受渡日と違えばmessageでエラー(LSEGのcNが思っている限月か確かめる)。
+  - CTDは受渡適格銘柄の評価日以前で直近の引け値(DB、昨日まで)・レポ(repo override、空欄は直近のTONA実績)・今の先物価格で
+    ネットベーシス最小の銘柄。ctd overrideで銘柄を指定できる(受渡適格でなければエラー)。
+  - MMSはPA/SAの両方を出す。カーブはASW表と同じ(`TAKE($AT$13#,,3)`)。引け(close)は朝バッチのDB(`fut_invoice`)の評価日以前で
+    直近のその限月の値(CTDもその日のもの)。インボイススプレッド・引けとの差(bp)はシートの式。
+  - 配置: 5行目が帯、6行目が見出し、7・8行目がC1・C2(A列のcontract・F列のprice override・H:I列のctd/repo overrideが黄色の入力)、
+    9行目が説明。B:Eはフィードの行(AO6`=IF($B$1="Fixed",LiveSnapshot("fut"),LiveQuotes("fut"))`)をcontractで引いた値、Gが使う先物価格。
+    AZ6`=AswInvoiceTable(HSTACK($A$6:$A$8,$G$6:$G$8,$E$6:$E$8,$H$6:$I$8),TAKE($AT$13#,,3),評価日)`(AZ:BT)の値をJ:AB列に並べ、
+    スプレッド(Q:R)・引けのスプレッド(V:W)・前日比(X:Y)・ネットベーシスの銭(Z)はシートの式。
+- 先物ASWのうち残りのリファレンスの列は[roadmap.md](roadmap.md)の11。

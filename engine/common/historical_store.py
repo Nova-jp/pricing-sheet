@@ -34,6 +34,10 @@ LSEG由来のデータを含むためコミットしない(*.db は .gitignore �
               無い日は大和・JCLで補う。jgb_source.HISTORY_SOURCES)
   - fut_settles : 長期国債先物の限月ごとの清算値(日付×限月 "2026-12")。朝バッチが
               engine/common/futures_source.py で取得し、ベーシス・つなぎ足(engine/common/jgb_futures.py)が読む
+  - fut_invoice : 長期国債先物のインボイススプレッドの材料(日付×限月。清算値・CTDの選択に使ったレポ・CTD・
+              先物インプライド複利・フォワードMMS(PA/SA)、%)。朝バッチが curves・fut_settles・jgb_closes・fixings から
+              計算する(engine/common/invoice_spread.py)。FutBasisシートとASWPricerの引けの欄が読む
+  - fut_invoice_inputs : fut_invoice を計算した入力のハッシュ。同じなら計算し直さない
   - do_spreads : TraditionのDTIBOR vs TONAのスプレッド(DO spread、bp)の引け(日付×DTIBORの期間 1M/3M/6M×テナー)。
               朝バッチが engine/common/do_spread_source.py で取得する(15:00 JST以前の最後のミッド。会社の引けを
               取り込むまでの代わり)。PositionシートのDO moveの基準に使う
@@ -161,6 +165,21 @@ CREATE TABLE IF NOT EXISTS fut_settles (
     contract TEXT NOT NULL,
     settle REAL NOT NULL,
     PRIMARY KEY (as_of_date, contract)
+);
+CREATE TABLE IF NOT EXISTS fut_invoice (
+    as_of_date TEXT NOT NULL,
+    contract TEXT NOT NULL,
+    futures_price REAL NOT NULL,
+    repo REAL NOT NULL,
+    ctd TEXT NOT NULL,
+    implied_yield REAL NOT NULL,
+    mms_pa REAL NOT NULL,
+    mms_sa REAL NOT NULL,
+    PRIMARY KEY (as_of_date, contract)
+);
+CREATE TABLE IF NOT EXISTS fut_invoice_inputs (
+    as_of_date TEXT PRIMARY KEY,
+    input_hash TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS do_spreads (
     as_of_date TEXT NOT NULL,
@@ -481,6 +500,34 @@ class HistoricalStore:
                 conn.execute("DELETE FROM asw_inputs WHERE as_of_date = ?", (d,))
         return len(stale)
 
+    def save_fut_invoice_day(self, as_of_date: date, rows: Iterable, input_hash: str) -> None:
+        """その日の fut_invoice を丸ごと置き換え(invoice_spread.InvoiceDay の並び)、計算した入力のハッシュを記録する。"""
+        d = _iso(as_of_date)
+        with self._connect() as conn:
+            conn.execute("DELETE FROM fut_invoice WHERE as_of_date = ?", (d,))
+            conn.executemany(
+                "INSERT INTO fut_invoice (as_of_date, contract, futures_price, repo, ctd, implied_yield, mms_pa, mms_sa) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [(d, *r) for r in rows],
+            )
+            conn.execute(
+                "INSERT INTO fut_invoice_inputs (as_of_date, input_hash) VALUES (?, ?) "
+                "ON CONFLICT(as_of_date) DO UPDATE SET input_hash=excluded.input_hash",
+                (d, input_hash),
+            )
+
+    def delete_fut_invoice_except(self, keep: Iterable[date]) -> int:
+        """keep 以外の日付(計算していない日)の fut_invoice・fut_invoice_inputs を消す。消した日数を返す。"""
+        keep_iso = {_iso(d) for d in keep}
+        with self._connect() as conn:
+            stale = [d for (d,) in conn.execute(
+                "SELECT DISTINCT as_of_date FROM fut_invoice UNION SELECT as_of_date FROM fut_invoice_inputs")
+                if d not in keep_iso]
+            for d in stale:
+                conn.execute("DELETE FROM fut_invoice WHERE as_of_date = ?", (d,))
+                conn.execute("DELETE FROM fut_invoice_inputs WHERE as_of_date = ?", (d,))
+        return len(stale)
+
     def save_jgb_bonds(self, rows: Iterable) -> None:
         """銘柄情報をupsertする(償還済みで一覧から消えた銘柄も残す。過去日の計算に使うため)。"""
         stamp = datetime.now().isoformat(timespec="seconds")
@@ -575,6 +622,24 @@ class HistoricalStore:
         with self._connect() as conn:
             rows = conn.execute("SELECT contract, MAX(as_of_date) FROM fut_settles GROUP BY contract").fetchall()
         return {c: date.fromisoformat(d) for c, d in rows}
+
+    def fut_invoice(self, until: Optional[date] = None) -> Dict[str, Dict[date, tuple]]:
+        """{限月 "2026-12": {日付: (清算値, レポ, CTD, 先物インプライド複利, MMS PA, MMS SA)}}(until 以前)。"""
+        query = "SELECT as_of_date, contract, futures_price, repo, ctd, implied_yield, mms_pa, mms_sa FROM fut_invoice"
+        params: list = []
+        if until is not None:
+            query += " WHERE as_of_date <= ?"
+            params.append(_iso(until))
+        result: Dict[str, Dict[date, tuple]] = {}
+        with self._connect() as conn:
+            for d, contract, *values in conn.execute(query, params):
+                result.setdefault(contract, {})[date.fromisoformat(d)] = tuple(values)
+        return result
+
+    def fut_invoice_input_hashes(self) -> Dict[date, str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT as_of_date, input_hash FROM fut_invoice_inputs").fetchall()
+        return {date.fromisoformat(d): h for d, h in rows}
 
     def asw_quotes(self) -> Dict[date, Dict[str, "AswRate"]]:
         """{日付: {bond_code: AswRate(pa, sa)}}。"""

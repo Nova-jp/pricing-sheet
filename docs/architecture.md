@@ -33,6 +33,9 @@ LSEG Workspaceのデータを、日中はライブのフィードから、過去
      (入力が変わった日だけ。VolHV・VolLevelが読む。engine/common/option/swaption/forward.py)
   ⑨ ②のカーブと④の引け値から、JGBの全銘柄のASW(現物の複利 − MMS、PA/SA)を計算(asw_quotes)
      (カーブと引け値のそろう日だけ、入力が変わった日だけ。計算していない日の行は消す。ASWシートが読む。engine/common/asw.py)
+     続けて、長期国債先物の限月ごとのCTDのインボイススプレッドの材料(先物インプライド複利・フォワードMMS)を計算(fut_invoice)
+     (カーブ・清算値・引け値・レポの段のそろう日だけ、入力が変わった日だけ。FutInvoiceシート・ASWPricerの引けが読む。
+     engine/common/invoice_spread.py)
   ⑩ engine/common/do_spread_source.py経由でLSEGからTraditionのDTIBOR vs TONAのスプレッド(DO spread、1M/3M/6M DTIBOR)の
      各日の15:00 JST以前の最後のミッドを取得(do_spreads。PositionのDO moveの基準。会社のTIBORの引けを取り込むまでの代わり。
      日中の履歴が約半年分なので開始日の設定は使わず、初回は31日前から・以後は保存済みの最終日の3日前から。--skip-doで行わない)
@@ -80,7 +83,7 @@ Shift+F9はそのシートだけを再計算し、他のシートの値は計算
 - **ライブのレート**: `=IF($B$1="Fixed",LiveSnapshot("swap"),LiveQuotes("swap"))`(Ticker/値/起算日/満期日)。
   PricingSheetは`"swap"`の代わりに定義名`LiveSwap`(LCHは`LiveSwapLCH`)を渡し、ブローカーを切り替える(pricing.md)。
   単独のセルに置き、加工は別のセルでする。列(下表のライブのレート〜カーブ用の範囲)は列のグループで
-  折りたたんである(Main H:Q、pricing AF:BG(PricingTableの出力・LCHのレートを含む)、ASWPricer AO:BW(AswPricingTable・AswUnwindTable・AswCloseTableの出力を含む)、HistChart AJ:AS、PCA CA:CD、PCAGrid CA:HZ(計算領域ごと)、VolPCA LA:LC、VolHV AA:BK(計算領域ごと)、VolLevel AA:ZZ(計算領域ごと)、BOJ K:W)。
+  折りたたんである(Main H:Q、pricing AF:BG(PricingTableの出力・LCHのレートを含む)、ASWPricer AO:BW(AswPricingTable・AswUnwindTable・AswCloseTable・AswInvoiceTableの出力を含む)、HistChart AJ:AS、PCA CA:CD、PCAGrid CA:HZ(計算領域ごと)、VolPCA LA:LC、VolHV AA:BK(計算領域ごと)、VolLevel AA:ZZ(計算領域ごと)、BOJ K:W)。
 - **カーブ用の範囲**(PricingSheetのシート): `=LET(q,ライブ#,t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,
   INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))`=採否/Ticker/値/起算日/満期日(44行、Mainのテナーの並び)。
   UDFには`TAKE(範囲#,,3)`(採否/Ticker/値)を渡す。フィードに無いTickerは`#N/A`。
@@ -91,7 +94,7 @@ Shift+F9はそのシートだけを再計算し、他のシートの値は計算
 | pricing | AI4 | AN4 |
 | pricing(LCH) | BA4(`"swap_lch"`) | BF4 |
 | HistChart | AJ3 | AO3 |
-| ASWPricer | AO7 | AT7 |
+| ASWPricer | AO13(先物はAO6、`"fut"`) | AT13 |
 | PCA(SwapAnalysis) | CA4(Ticker/値を`CHOOSECOLS`で渡す) | なし |
 | PCAGrid(SwapAnalysis) | CD4(PCAと同じ渡し方) | なし |
 | VolPCA(SwapAnalysis) | LA3(`"vol"`、銘柄/RIC/値をそのまま渡す) | なし |
@@ -112,6 +115,9 @@ Shift+F9はそのシートだけを再計算し、他のシートの値は計算
 - `"do_1m"`・`"do_3m"`・`"do_6m"`(kind=`ois`): TraditionのDTIBOR vs TONAのスプレッド`JPYSB{1,3,6}DTO{テナー}S=TRDT`(bp、
   BID/ASKのミッド)。Tickerは PositionSheetのピラーの表記(12M・18M・24M・36M・4Y〜40Y。12M/24M/36Mは1Y/2Y/3YのRIC)で、
   1年未満は入れない。PositionのDO move(今 − 基準日の引け`PosCloseDoSpreads`)に使う。
+- `"fut"`(kind=`fut`): 長期国債先物のつなぎ足`JGBc1`・`JGBc2`(Ticker `C1`・`C2`)。行=[Ticker, `BID`, `ASK`, `CF_LAST`,
+  受渡日`DELIV_DATE`](片側だけの気配もそのまま。ミッドか約定のどちらを使うかはブックの式)。ASWPricerのインボイススプレッドが読み、
+  受渡日で限月を確かめる(LSEGの`cN`は取引最終日の翌日に次の限月へ移る。規則の期近と同じ)。
 - `"vol"`(kind=`vol`): 満期×原資産の格子(満期1M〜20Yの13本×原資産13本(1Y〜10Y・15Y・20Y・30Y。満期+原資産が40年を超える15Yx30Y・20Yx30Yは除く)。2M・6Y・8Y・9Y満期はクオートが無いので使わない)。行=[銘柄`1Mx2Y`, RIC`JPY{満期}{原資産}TOATM=TRDT`,
   営業日ベースのノーマルvol(bp/年 = bp/日×√252)]。購読するのはTraditionのATMストラドルのフォワード・プレミアム
   (`PRIMACT_1`、bp)で、フィードが書くたびに`curve`のデータセット(`"swap"`)のライブのレートでカーブを組み
@@ -162,8 +168,8 @@ engine/
 | `swap_pricer.py` | `ql.MakeOIS`(→`ql.OvernightIndexedSwap`)によるPV・パーレート計算。取引条件(`SwapTerms`)と市場データ(`Market`)を受け取る。評価の前提(評価日・実績の登録・満期済み判定・実績の確認)は`_prepare_swap`に集約し、`price_swap`(パーレート・アニュイティ・PV)と`par_rate`(パーレートだけ、ヒストリカル用)が共通で通る。過去起算のスワップは、取引条件から必要な日を判断して`Market`の実績を登録(不足時はエラー)。評価日は呼び出しごとに設定し直す。`swap_dates`はカーブなしで同じビルダーのスケジュールから起算日・満期日(休日調整後)を返す(ヒストリカルのROLLINGで営業日数を数えるのに使う) |
 | `market.py` | 評価日のマーケット(今日=ライブのレート、過去日=ヒストリカルDBのその日のレート。TONA実績はどちらもDB。清算機関(JSCC/LCH)ごとのスナップショット)と、全行・全UDFで共有するカーブ一式(基準カーブと全テナーを0.1bp動かしたカーブ。必要になったときに1回だけ作る。テナー別のバンプはカーブを作らず、基準カーブのクォートを一時的に動かして戻す。バンプはカーブに使っているテナーだけで、デルタは10倍して1bpあたりにする(risk.per_bp)。キャッシュは清算機関ごとに最新の1組だけで、ヒストリカル系UDFは入口で`release_curves`で手放す)。計算には`Market`を渡す |
 | `risk.py` | 並行/バケットデルタ(`market`のカーブ一式を使う。バケットは`bucketed_deltas`で全ポジションをまとめて、テナーごとにクォートを1回だけ動かす)、notional逆算 |
-| `historical_store.py` | ヒストリカル日次カーブDB(`data/historical.db`)の読み書き。カーブは評価日から暦日1日刻み・50年分のDFとして保存し、`ql.DiscountCurve`で復元する(引き方に依存しない形式。理由は[decisions.md](decisions.md))。生レート・TONA実績・ASWスプレッド(`asw_quotes`、JGB銘柄別。朝バッチが`asw.py`で計算する。カーブには使わない)・スワップションのvol(`vol_quotes`)と原資産のFwd(`swaption_forwards`)も保存。`engine/common/history.py`(PCA)も`HistoricalStore`をここから読む |
-| `morning_batch.py` | 日次カーブDBを作るバッチ(手動実行)。`historical_data.xlsx`を読み、`historical_curve.toml`の設定(引き方・使うテナー)でカーブを構築して保存。取得の開始日は`settings.toml`(`settings.py`)。スワップションのプレミアムを差分取得し(`swaption_source.py`)、その日のカーブで営業日ベースのvolにして`vol_quotes`に保存する(入力が同じ日は計算し直さない)。続けてスワップションの原資産のFwdを`swaption_forwards`に保存する(`option/swaption/forward.py`)。最後にJGBの全銘柄のASWを`asw_quotes`に保存する(`asw.py`)。TIBORのDO spreadの15時の値も`do_spreads`に保存する(`do_spread_source.py`) |
+| `historical_store.py` | ヒストリカル日次カーブDB(`data/historical.db`)の読み書き。カーブは評価日から暦日1日刻み・50年分のDFとして保存し、`ql.DiscountCurve`で復元する(引き方に依存しない形式。理由は[decisions.md](decisions.md))。生レート・TONA実績・ASWスプレッド(`asw_quotes`、JGB銘柄別。朝バッチが`asw.py`で計算する。カーブには使わない)・スワップションのvol(`vol_quotes`)と原資産のFwd(`swaption_forwards`)・先物のインボイススプレッドの材料(`fut_invoice`)も保存。`engine/common/history.py`(PCA)も`HistoricalStore`をここから読む |
+| `morning_batch.py` | 日次カーブDBを作るバッチ(手動実行)。`historical_data.xlsx`を読み、`historical_curve.toml`の設定(引き方・使うテナー)でカーブを構築して保存。取得の開始日は`settings.toml`(`settings.py`)。スワップションのプレミアムを差分取得し(`swaption_source.py`)、その日のカーブで営業日ベースのvolにして`vol_quotes`に保存する(入力が同じ日は計算し直さない)。続けてスワップションの原資産のFwdを`swaption_forwards`に保存する(`option/swaption/forward.py`)。最後にJGBの全銘柄のASWを`asw_quotes`に、先物のインボイススプレッドの材料を`fut_invoice`に保存する(`asw.py`・`invoice_spread.py`)。TIBORのDO spreadの15時の値も`do_spreads`に保存する(`do_spread_source.py`) |
 | `settings.py` | 全体の設定(リポジトリ直下の`settings.toml`、めったに変えない値)を読む。今はヒストリカルの取得の開始日(`[history]`の共通の`start`と、データごとの上書き)だけ |
 | `live_feed.py` | リアルタイムのフィード(常駐プロセス、`python -m engine.common.live_feed`)。`live_feed.toml`を読み、LSEG(`lseg.data`のデスクトップセッション)でRICを購読し続け、ブックが読む形の行とデータセットごとの状態(ハートビート)を`live_store`に書く。切断時の開き直し、二重起動の防止 |
 | `live_store.py` | リアルタイムのレートの受け渡しDB(`data/live.db`)。データセット("swap"・"vol")ごとに最新の行(JSON、日付は型を保って)と値が最後に変わった時刻、シートごとの固定の値、フィードの状態(`feed`)を持つ。値が変わらなければ書かない。ライブで読むときはフィードの状態を確かめる。WALで、書き込み中も別のプロセスから読める |
@@ -173,6 +179,7 @@ engine/
 | `jgb_source.py` | LSEG(`lseg.data`のデスクトップセッション)からJGB全銘柄の銘柄情報と引け値(みずほ`=MZST`の履歴の単利、無い日は大和`=DWAT`→`{RIC}JCL`で補う)を取得する(朝バッチの④。毎朝は昨日までの直近10日分、`settings.toml`の開始日からの過去分が足りなければそれも同じ取り方) |
 | `asw.py` | JGBのASW = 現物の複利 − MMSの部品(T+1受渡の単価・複利`spot_bond`、T+2起算・償還日満期のMMS`mms_rate`。ASWPricerシートも使う)と、朝バッチの⑨(カーブと引け値のそろう全日付×全銘柄のPA/SAのASWを`asw_quotes`に保存。入力が変わった日だけ計算し、全日付で約40秒・以後は1日0.1秒程度)。定義はNeonの`ASW_data`と同じ(現物側はJSDAの平均値の代わりにDBの引け値) |
 | `jgb_futures.py` | 長期国債先物の規約と計算(LSEGに依存しない): 限月・受渡適格銘柄・交換係数・ベーシス・CTD(ネットベーシス最小)・レポの階段・つなぎ足・先物オプションの原資産と取引最終日。規則はモジュールのdocstring、判断の理由は[analysis.md](analysis.md)の「長期国債先物のベーシス」 |
+| `invoice_spread.py` | 長期国債先物のインボイススプレッド = CTDの先物インプライド複利(受渡日に先物×CFで受け渡す複利)− フォワードMMS(受渡日起算・CTD償還日満期、ASWのMMSと同じ規約)。ASWPricerの上の欄と、朝バッチの日次の値(`fut_invoice`、FutInvoiceシートが読む)が使う。定義の理由は[analysis.md](analysis.md)の「インボイススプレッド」 |
 | `futures_source.py` | LSEGから長期国債先物の限月ごとの清算値を取得する(朝バッチの⑤) |
 | `option/` | オプションの部品。スワップション(`swaption/`、原資産=フォワード・スワップレート、バシュリエ=レートが正規分布)と国債店頭オプション(`bond/`、原資産=債券の先渡clean単価、Black=単価が対数正規分布)。LSEGからのプレミアムの取得(`swaption_source.py`)はデータの取得の層なので`common/`の直下に置く |
 | `option/term.py` | 満期までの時間(スワップション・現物オプションで共通): 満期日の15時に0。日付なら引け時点(取引日から満期日の前日までの営業日数)、時刻(ライブ)なら日中の残りも`option_time.toml`の時間帯(イブニング1:日中2)で数える(理由は[decisions.md](decisions.md))。年率の日数252、期間T、セータの1営業日。volの換算・ボラの格子の補間・現物オプションのT(BondOptionの`OptionTermTable`・PositionSheet)が全てここを使う |
@@ -211,7 +218,7 @@ engine/
 | `test_historical.py`・`test_hedge.py` | ヒストリカル(FIXED/ROLLING・先読みしないフィキシング)、ヘッジの重ね表示 |
 | `test_historical_store.py`・`test_morning_batch.py` | 日次カーブDBの保存・復元精度と朝バッチ |
 | `test_settings.py` | 全体の設定ファイル(`settings.toml`)の読み込み |
-| `test_asw.py`・`test_asw_pricer.py` | ASWシート・ASWPricer |
+| `test_asw.py`・`test_asw_pricer.py`・`test_invoice_spread.py` | ASWシート・ASWPricer・インボイススプレッド(定義・朝バッチ・FutInvoiceのUDF・フィードの先物の行) |
 | `test_live.py`・`test_live_feed.py`・`test_paths.py` | ライブのレートの受け渡し・フィード・worktreeのパス |
 | `test_option_term.py` | 満期までの時間(営業日数・T・セータの1営業日)と、volの換算・格子の補間・Tが同じ数え方を使うこと |
 | `test_swaption.py`・`test_swaption_forward.py` | スワップションのボラの換算・原資産のFwd |

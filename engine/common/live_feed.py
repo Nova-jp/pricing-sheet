@@ -21,6 +21,8 @@ RICを購読し続け、最新の値を data/live.db(engine/common/live_store.py
     東短(Totan ICAP)の START_DT/MATUR_DATE のどちらか(ブローカーで入る欄が違う)。RICが空欄の行
     (そのブローカーにクオートが無いテナー)は購読せず、値を空欄にする
   - kind="vol": [銘柄, RIC, 営業日ベースのノーマルvol(bp/年)]
+  - kind="fut": [Ticker, BID, ASK, 直近の約定(CF_LAST), 受渡日(DELIV_DATE)]。長期国債先物のつなぎ足(JGBc1・JGBc2)。
+    片側だけの気配もそのまま書く(ミッドか約定のどちらを使うかはブックの式)。受渡日はブックで限月の答え合わせに使う
   銘柄の状態が異常(Suspect・存在しない等)か、BID・ASKのどちらかが無ければ値を空欄にする
   (黙って古い値・片側の値を使わない)。
 
@@ -59,6 +61,7 @@ LOG_PATH = LIVE_DATA_DIR / "live_feed.log"  # live.dbと同じ場所(メイン�
 KIND_FIELDS: Dict[str, Tuple[str, ...]] = {
     "ois": ("BID", "ASK", "GV1_DATE", "GV2_DATE", "START_DT", "MATUR_DATE"),
     "vol": ("PRIMACT_1",),  # ATMストラドルのフォワード・プレミアム(bp)。CF_LASTと同じ値
+    "fut": ("BID", "ASK", "CF_LAST", "DELIV_DATE"),  # 長期国債先物(気配・約定は単価、受渡日)
 }
 
 CONNECTING = "connecting"  # 起動直後・開き直している途中
@@ -239,6 +242,13 @@ class DatasetFeed:
         f = None if ric in self._bad else self._fields.get(ric)
         if self.dataset.kind == "vol":  # プレミアムのまま(書く前に LiveFeed がvolに換える)
             return [label, ric, _number(f.get("PRIMACT_1")) if f else None]
+        if self.dataset.kind == "fut":
+            if not f:
+                return [label, None, None, None, None]
+            return [
+                label, _number(f.get("BID")), _number(f.get("ASK")), _number(f.get("CF_LAST")),
+                _date(f.get("DELIV_DATE")),
+            ]
         if not f:
             return [label, None, None, None]
         bid, ask = _number(f.get("BID")), _number(f.get("ASK"))

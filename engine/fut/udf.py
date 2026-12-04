@@ -1,6 +1,7 @@
 """
 分析ブック(SwapAnalysis.xlsm)のFutBasisシートのUDF。長期国債先物のつなぎ足・CTDのベーシスのヒストリカル、
-限月を重ねたベーシス、1日分の銘柄ごとのベーシス(計算は engine/fut/history.py)。
+限月を重ねたベーシス、1日分の銘柄ごとのベーシス(計算は engine/fut/history.py)と、インボイススプレッドの
+ヒストリカル(朝バッチがDBの fut_invoice に置いた値を読むだけ。定義は engine/common/invoice_spread.py)。
 
 ■ 設計方針(FwdMonitor・VolHVのUDFと同じ)
   - QuantLibが要る計算(単価・先渡単価・交換係数・IRR・CTDの選択)とDBの読み出しだけをUDFにし、
@@ -191,4 +192,62 @@ def FutBasis(contract, as_of, futures_price=None, repo=None, yields=None) -> Lis
         ])
     width = len(DAY_HEADER)
     rows.append(["Futures", day.futures_price, "Repo", day.repo] + [""] * (width - 4))
+    return rows
+
+
+# ── インボイススプレッド ────────────────────────────────────────────────────
+
+def _convention(value) -> str:
+    conv = "PA" if _is_blank(value) else str(value).strip().upper()
+    if conv not in ("PA", "SA"):
+        raise ValueError(f"PA/SAのいずれかを指定してください: {value!r}")
+    return conv
+
+
+@lru_cache(maxsize=2)
+def _invoice_cached(until, db_key: tuple) -> history.InvoiceData:
+    store = HistoricalStore(db_key[0])
+    with store:
+        return history.load_invoice(store, until)
+
+
+INVOICE_HEADER = ["Date", "Contract", "Settle", "Roll", "Repo", "CTD", "Implied yield", "MMS PA", "MMS SA", "Spread"]
+
+
+@xw.func
+def FutInvoiceHistory(convention, trade_date) -> List[list]:
+    """
+    期近のつなぎ足(取引最終日の翌日に次の限月へ乗り換え)のインボイススプレッド。日付の昇順。
+    値は朝バッチが計算してDBに置いたもの(engine/common/invoice_spread.py。CTDはその日の引け値と、
+    TONA実績から自動で作ったレポの段で選ぶ。シートの手入力の段は使わない)。
+      Settle: 清算値  Roll: 限月が変わった日は1  Repo: CTDの選択に使ったレポ(%)  CTD: ネットベーシス最小の銘柄
+      Implied yield: CTDの先物インプライド複利(受渡日起点、%)  MMS PA/SA: 受渡日起算・CTD償還日満期のフォワードMMS(%)
+      Spread: Implied yield − MMS(convention の側、%。bpへの換算・差分はシートの式)
+    convention: PA(空欄も)/ SA。trade_date: 評価日(必須。TradeDate。この日以前の値だけ)。
+    """
+    conv = _convention(convention)
+    rows: List[list] = [list(INVOICE_HEADER)]
+    for day in history.invoice_front(_invoice_cached(*_data(trade_date))):
+        p = day.point
+        rows.append([
+            day.as_of, day.contract.label, p.futures_price, int(day.rolled), p.repo, p.ctd,
+            p.implied_yield, p.mms_pa, p.mms_sa, p.spread(conv),
+        ])
+    return rows
+
+
+@xw.func
+@xw.arg("contracts", ndim=1)
+def FutInvoiceOverlay(contracts, convention, trade_date) -> List[list]:
+    """
+    限月を重ねたインボイススプレッド(%)。見出し行 [BD, 限月1, …, 限月n] + 取引最終日までの営業日数(BD)の降順の行
+    (FutOverlay と同じ形。期近になる前も、清算値のある日は並べる)。値の無いところは空欄。
+    convention: PA(空欄も)/ SA。trade_date: 評価日(必須。TradeDate)。
+    """
+    names = _contracts(contracts)
+    series = history.invoice_overlay(_invoice_cached(*_data(trade_date)), names, _convention(convention))
+    days = sorted({bd for points in series.values() for bd in points}, reverse=True)
+    rows: List[list] = [["BD"] + [c.label for c in names]]
+    for bd in days:
+        rows.append([bd] + [_blank(series[c].get(bd)) for c in names])
     return rows
