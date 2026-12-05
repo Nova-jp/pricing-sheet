@@ -26,7 +26,7 @@ import QuantLib as ql
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from engine.common import asw, bond, market, udf_common  # noqa: E402
+from engine.common import asw, bond, market, reference_rate, udf_common  # noqa: E402
 from engine.common.conventions import CALENDAR, ROLL_BWD, rule_and_eom  # noqa: E402
 from engine.common.historical_store import AswRate, HistoricalStore, discount_grid  # noqa: E402
 from engine.common.jgb_source import JgbClose, JgbRecord  # noqa: E402
@@ -130,6 +130,13 @@ class AswPricingTableTest(_AswDbCase):
         self.assertEqual(pa["swap rate"], measures.fair_rate(self.curves, SwapTerms(self.curves.spot_date, PA, end=MATURITY)))
         self.assertNotEqual(sa["swap rate"], pa["swap rate"])
         self.assertEqual(sa["compound yield"], pa["compound yield"])  # 現物の複利は規約によらない
+
+    def test_reference_is_nearest_tenor_in_curve(self):
+        r, x = self._price(_row(), _row("JX999"))
+        expected = reference_rate.for_curves(self.curves, MATURITY)
+        self.assertEqual((r["ref tenor"], r["ref rate"]), (expected.tenor, expected.rate))
+        self.assertEqual(r["ref tenor"], "9Y")  # 2035-09-20 は 9Y(2035-09-28)が一番近い
+        self.assertEqual(x["ref tenor"], "30Y")  # 2054-12-20 は 30Y(2056-09-29)が 25Y(2051-09-29)より近い
 
     def test_end_date_is_adjusted_maturity(self):
         (r,) = self._price(_row("JX999"))
