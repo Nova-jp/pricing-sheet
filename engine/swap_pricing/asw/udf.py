@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 
 import xlwings as xw
 
-from engine.common import udf_common
+from engine.common import reference_rate, udf_common
 from engine.common.historical_store import AswRate
 from engine.swap_pricing.asw import close, invoice, table, unwind
 
@@ -107,7 +107,8 @@ def AswPricingTable(asw_table, real_time_range, valuation_date=None) -> List[lis
     """
     ASWPricer表の全行の coupon・maturity・close・close date・simple yield・settle・price・compound yield・
     start date・end date・swap rate(MMS)・par-par asw(bp)・adj_notional・bond bpv(額面1億円、円/bp)・
-    hedge ratio(デルタニュートラルのMMSの想定元本/現物の額面)・message を1回で返す
+    hedge ratio(デルタニュートラルのMMSの想定元本/現物の額面)・ref tenor・ref rate(償還日に一番近い1Y以上の年限の
+    スポットのスワップとカーブに使ったそのレート、%。engine/common/reference_rate.py)・message を1回で返す
     (1行目は見出し、以降は入力の行と同じ並び。計算は銘柄(bond)が入っている行だけ。詳細はasw/table.py)。
     ASW(bp) = (compound yield − swap rate)×100 はシートの式で計算する。
 
@@ -166,7 +167,8 @@ def AswInvoiceTable(invoice_table, real_time_range, valuation_date=None) -> List
       contract month・delivery(受渡日)・ctd・coupon・maturity・cf・invoice price(先物価格×CF)・
       implied yield(CTDの先物インプライド複利、%)・swap start・swap end・mms pa・mms sa(フォワードMMS、%)・
       repo(CTDの選択に使ったレポ、%)・net basis(CTDのネットベーシス、円)・
-      close date・close settle・close ctd・close implied yield・close mms pa・close mms sa(朝バッチのDBの引け)・message
+      close date・close settle・close ctd・close implied yield・close mms pa・close mms sa(朝バッチのDBの引け)・
+      ref tenor・ref rate(CTDの償還日に一番近い1Y以上の年限のスポットのスワップとそのレート、%)・message
     インボイススプレッド(bp)= (implied yield − mms)×100 と引けとの差はシートの式で計算する。
 
     invoice_table: 見出し行から最終行まで、入力の列だけ(出力の列を含めると循環参照になる)。列は見出し名で探す
@@ -176,4 +178,6 @@ def AswInvoiceTable(invoice_table, real_time_range, valuation_date=None) -> List
     """
     curves = udf_common._market(real_time_range, valuation_date)
     with udf_common._historical_store() as store:
-        return invoice.price_table(invoice_table, curves.base, store)
+        return invoice.price_table(
+            invoice_table, curves.base, store, lambda maturity: reference_rate.for_curves(curves, maturity),
+        )

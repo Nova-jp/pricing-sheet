@@ -420,13 +420,13 @@ ASW chart "ASWヒストリカル比較": ASW!$Q$28 | [0]!ASW_Date | [0]!ASW_S1 |
 ASWPricer!A1 : "Rates"
 ASWPricer!B1 : "Live"
 ASWPricer!C1 : "Updated"
-ASWPricer!D1 = LiveInfo(LiveSwap,ANCHORARRAY($AO$13))
+ASWPricer!D1 = LiveInfo(LiveSwap,ANCHORARRAY($AQ$13))
 ASWPricer!E1 : "Live: reads the latest rates on every Shift+F9. Fixed: keeps the rates last read on this sheet (e.g. to price new rows on the same rates). Updated = when the rates last changed in LiveFeed."
 ASWPricer!A2 : "ASW Pricer"
-ASWPricer!C2 : "ASW = compound yield - swap rate (MMS: spot start, end = bond maturity, rolled back from maturity with BWD). Simple yield = JCL close + slide (bp) unless yield override is set. par-par asw is for reference."
-ASWPricer!AZ2 : "ASW results (AswPricingTable)"
-ASWPricer!BQ2 : "Unwind (AswUnwindTable)"
-ASWPricer!BU2 : "Close (AswCloseTable)"
+ASWPricer!C2 : "ASW = compound yield - swap rate (MMS: spot start, end = bond maturity, rolled back from maturity with BWD). Simple yield = JCL close + slide (bp) unless yield override is set. par-par asw is for reference. Ref: the swap tenor (1Y or longer, used in the curve) whose spot maturity is nearest to the bond maturity, and its quoted rate."
+ASWPricer!BB2 : "ASW results (AswPricingTable)"
+ASWPricer!BU2 : "Unwind (AswUnwindTable)"
+ASWPricer!BY2 : "Close (AswCloseTable)"
 ASWPricer!C3 : "Traded ASW: MMS rate = compound yield - traded ASW; swap notional = bond notional x hedge ratio (duration-neutral MMS notional / bond face). Close: ASW at the last close (bond: close yield, no slide, settled T+1 from the close date; MMS: spot of the close date on the DB close curve). Not recalculated by live rates. ASW chg = ASW - close ASW."
 ASWPricer!C4 : "Unwind: PV now (valuation date, same as pricing PV) of the MMS traded at "traded MMS rate" from "trade start" to bond maturity, with the row's conventions and pay/rec. Swap notional: override if set, else the computed one. Past TONA fixings come from the DB."
 ASWPricer!A5 : "Invoice spread: futures (feed)"
@@ -435,9 +435,10 @@ ASWPricer!J5 : "CTD / forward MMS"
 ASWPricer!Q5 : "Invoice spread"
 ASWPricer!S5 : "Close (morning batch)"
 ASWPricer!X5 : "Change"
-ASWPricer!Z5 : "Status"
-ASWPricer!AO5 : "Futures live (Ticker / Bid / Ask / Last / Delivery)"
-ASWPricer!AZ5 : "Invoice spread (AswInvoiceTable)"
+ASWPricer!Z5 : "Reference"
+ASWPricer!AB5 : "Status"
+ASWPricer!AQ5 : "Futures live (Ticker / Bid / Ask / Last / Delivery)"
+ASWPricer!BB5 : "Invoice spread (AswInvoiceTable)"
 ASWPricer!A6 : "contract"
 ASWPricer!B6 : "bid"
 ASWPricer!C6 : "ask"
@@ -463,40 +464,43 @@ ASWPricer!V6 : "close PA (bp)"
 ASWPricer!W6 : "close SA (bp)"
 ASWPricer!X6 : "chg PA (bp)"
 ASWPricer!Y6 : "chg SA (bp)"
-ASWPricer!Z6 : "net basis (sen)"
-ASWPricer!AA6 : "repo used"
-ASWPricer!AB6 : "message"
-ASWPricer!AO6 = IF($B$1="Fixed",LiveSnapshot("fut"),LiveQuotes("fut"))
-ASWPricer!AZ6 = AswInvoiceTable(HSTACK($A$6:$A$8,$G$6:$G$8,$E$6:$E$8,$H$6:$I$8),TAKE(ANCHORARRAY($AT$13),,3),TradeDate)
+ASWPricer!Z6 : "ref tenor"
+ASWPricer!AA6 : "ref rate"
+ASWPricer!AB6 : "net basis (sen)"
+ASWPricer!AC6 : "repo used"
+ASWPricer!AD6 : "message"
+ASWPricer!AQ6 = IF($B$1="Fixed",LiveSnapshot("fut"),LiveQuotes("fut"))
+ASWPricer!BB6 = AswInvoiceTable(HSTACK($A$6:$A$8,$G$6:$G$8,$E$6:$E$8,$H$6:$I$8),TAKE(ANCHORARRAY($AV$13),,3),TradeDate)
 ASWPricer!A7 : "C1"
-ASWPricer!B7:B8 = IF($A7="","",LET(q,ANCHORARRAY($AO$6),i,XMATCH($A7,INDEX(q,,1)),IF(ISNA(i),"",INDEX(q,i,2))))
-ASWPricer!C7:C8 = IF($A7="","",LET(q,ANCHORARRAY($AO$6),i,XMATCH($A7,INDEX(q,,1)),IF(ISNA(i),"",INDEX(q,i,3))))
-ASWPricer!D7:D8 = IF($A7="","",LET(q,ANCHORARRAY($AO$6),i,XMATCH($A7,INDEX(q,,1)),IF(ISNA(i),"",INDEX(q,i,4))))
-ASWPricer!E7:E8 = IF($A7="","",LET(q,ANCHORARRAY($AO$6),i,XMATCH($A7,INDEX(q,,1)),IF(ISNA(i),"",INDEX(q,i,5))))
+ASWPricer!B7:B8 = IF($A7="","",LET(q,ANCHORARRAY($AQ$6),i,XMATCH($A7,INDEX(q,,1)),IF(ISNA(i),"",INDEX(q,i,2))))
+ASWPricer!C7:C8 = IF($A7="","",LET(q,ANCHORARRAY($AQ$6),i,XMATCH($A7,INDEX(q,,1)),IF(ISNA(i),"",INDEX(q,i,3))))
+ASWPricer!D7:D8 = IF($A7="","",LET(q,ANCHORARRAY($AQ$6),i,XMATCH($A7,INDEX(q,,1)),IF(ISNA(i),"",INDEX(q,i,4))))
+ASWPricer!E7:E8 = IF($A7="","",LET(q,ANCHORARRAY($AQ$6),i,XMATCH($A7,INDEX(q,,1)),IF(ISNA(i),"",INDEX(q,i,5))))
 ASWPricer!G7:G8 = IF($F7<>"",$F7,IF(ISNUMBER($B7)*ISNUMBER($C7),($B7+$C7)/2,IF(ISNUMBER($D7),$D7,"")))
-ASWPricer!J7:L8 = AZ7
-ASWPricer!M7:M8 = BE7
-ASWPricer!N7:N8 = BG7
-ASWPricer!O7:P8 = BJ7
+ASWPricer!J7:L8 = BB7
+ASWPricer!M7:M8 = BG7
+ASWPricer!N7:N8 = BI7
+ASWPricer!O7:P8 = BL7
 ASWPricer!Q7:Q8 = IF(ISNUMBER(N7)*ISNUMBER(O7),(N7-O7)*100,"")
 ASWPricer!R7:R8 = IF(ISNUMBER(N7)*ISNUMBER(P7),(N7-P7)*100,"")
-ASWPricer!S7:U8 = BN7
-ASWPricer!V7:V8 = IF(ISNUMBER(BQ7)*ISNUMBER(BR7),(BQ7-BR7)*100,"")
-ASWPricer!W7:W8 = IF(ISNUMBER(BQ7)*ISNUMBER(BS7),(BQ7-BS7)*100,"")
+ASWPricer!S7:U8 = BP7
+ASWPricer!V7:V8 = IF(ISNUMBER(BS7)*ISNUMBER(BT7),(BS7-BT7)*100,"")
+ASWPricer!W7:W8 = IF(ISNUMBER(BS7)*ISNUMBER(BU7),(BS7-BU7)*100,"")
 ASWPricer!X7:Y8 = IF(ISNUMBER(Q7)*ISNUMBER(V7),Q7-V7,"")
-ASWPricer!Z7:Z8 = IF(ISNUMBER(BM7),BM7*100,"")
-ASWPricer!AA7:AA8 = BL7
-ASWPricer!AB7:AB8 = BT7
+ASWPricer!Z7:AA8 = BV7
+ASWPricer!AB7:AB8 = IF(ISNUMBER(BO7),BO7*100,"")
+ASWPricer!AC7:AC8 = BN7
+ASWPricer!AD7:AD8 = BX7
 ASWPricer!A8 : "C2"
-ASWPricer!A9 : "Invoice spread = CTD futures-implied compound yield (delivered at futures x CF) - forward MMS (delivery date to CTD maturity, BWD, Act/365). Futures: feed "fut" (C1/C2 = JGBc1/JGBc2); price = override, else mid, else last. CTD = smallest net basis with the DB closes (last close) and repo (override, else last TONA). Close = morning batch (fut_invoice). History: SwapAnalysis FutInvoice."
+ASWPricer!A9 : "Invoice spread = CTD futures-implied compound yield (delivered at futures x CF) - forward MMS (delivery date to CTD maturity, BWD, Act/365). Futures: feed "fut" (C1/C2 = JGBc1/JGBc2); price = override, else mid, else last. CTD = smallest net basis with the DB closes (last close) and repo (override, else last TONA). Close = morning batch (fut_invoice). History: SwapAnalysis FutInvoice. Ref: nearest tenor to the CTD maturity (spot, 1Y+) and its quoted rate."
 ASWPricer!A11 : "Bond input"
 ASWPricer!E11 : "MMS terms"
 ASWPricer!L11 : "Bond (spot T+1)"
 ASWPricer!T11 : "MMS / ASW"
-ASWPricer!Z11 : "Close"
-ASWPricer!AD11 : "Traded ASW"
-ASWPricer!AH11 : "Unwind"
-ASWPricer!AM11 : "Status"
+ASWPricer!AB11 : "Close"
+ASWPricer!AF11 : "Traded ASW"
+ASWPricer!AJ11 : "Unwind"
+ASWPricer!AO11 : "Status"
 ASWPricer!B12 : "bond"
 ASWPricer!C12 : "slide"
 ASWPricer!D12 : "yield override"
@@ -521,44 +525,47 @@ ASWPricer!V12 : "swap rate"
 ASWPricer!W12 : "ASW (bp)"
 ASWPricer!X12 : "par-par asw (bp)"
 ASWPricer!Y12 : "adj_notional"
-ASWPricer!Z12 : "close compound yield"
-ASWPricer!AA12 : "close swap rate"
-ASWPricer!AB12 : "close ASW (bp)"
-ASWPricer!AC12 : "ASW chg (bp)"
-ASWPricer!AD12 : "bond notional (100M)"
-ASWPricer!AE12 : "traded ASW (bp)"
-ASWPricer!AF12 : "MMS rate"
-ASWPricer!AG12 : "swap notional (100M)"
-ASWPricer!AH12 : "trade start"
-ASWPricer!AI12 : "traded MMS rate (%)"
-ASWPricer!AJ12 : "notional override (100M)"
-ASWPricer!AK12 : "swap notional used (100M)"
-ASWPricer!AL12 : "unwind PV (JPY)"
-ASWPricer!AM12 : "message"
-ASWPricer!AO12 : "Live rates (Ticker / Value / Start / End)"
-ASWPricer!AT12 : "Curve (flag / Ticker / value / start / end; flags and tickers from Main)"
-ASWPricer!AZ12 = AswPricingTable($B$12:$K$62,TAKE(ANCHORARRAY($AT$13),,3),TradeDate)
-ASWPricer!BQ12 = AswUnwindTable(HSTACK($M$12:$M$62,$G$12:$K$62,$AH$12:$AK$62),TAKE(ANCHORARRAY($AT$13),,3),TradeDate)
-ASWPricer!BU12 = AswCloseTable(HSTACK($B$12:$B$62,$G$12:$J$62),TradeDate)
+ASWPricer!Z12 : "ref tenor"
+ASWPricer!AA12 : "ref rate"
+ASWPricer!AB12 : "close compound yield"
+ASWPricer!AC12 : "close swap rate"
+ASWPricer!AD12 : "close ASW (bp)"
+ASWPricer!AE12 : "ASW chg (bp)"
+ASWPricer!AF12 : "bond notional (100M)"
+ASWPricer!AG12 : "traded ASW (bp)"
+ASWPricer!AH12 : "MMS rate"
+ASWPricer!AI12 : "swap notional (100M)"
+ASWPricer!AJ12 : "trade start"
+ASWPricer!AK12 : "traded MMS rate (%)"
+ASWPricer!AL12 : "notional override (100M)"
+ASWPricer!AM12 : "swap notional used (100M)"
+ASWPricer!AN12 : "unwind PV (JPY)"
+ASWPricer!AO12 : "message"
+ASWPricer!AQ12 : "Live rates (Ticker / Value / Start / End)"
+ASWPricer!AV12 : "Curve (flag / Ticker / value / start / end; flags and tickers from Main)"
+ASWPricer!BB12 = AswPricingTable($B$12:$K$62,TAKE(ANCHORARRAY($AV$13),,3),TradeDate)
+ASWPricer!BU12 = AswUnwindTable(HSTACK($M$12:$M$62,$G$12:$K$62,$AJ$12:$AM$62),TAKE(ANCHORARRAY($AV$13),,3),TradeDate)
+ASWPricer!BY12 = AswCloseTable(HSTACK($B$12:$B$62,$G$12:$J$62),TradeDate)
 ASWPricer!B13:B14 : "JB380"
 ASWPricer!G13 : "SA"
 ASWPricer!H13:H62 : "act/365fixed"
 ASWPricer!I13 : "SA"
 ASWPricer!J13:J62 : "BWD"
 ASWPricer!K13:K62 : "PAY"
-ASWPricer!L13:V62 = AZ13
+ASWPricer!L13:V62 = BB13
 ASWPricer!W13:W62 = IF(AND(ISNUMBER(S13),ISNUMBER(V13)),(S13-V13)*100,"")
-ASWPricer!X13:Y62 = BK13
-ASWPricer!Z13:AA62 = BU13
-ASWPricer!AB13:AB62 = IF(AND(ISNUMBER(Z13),ISNUMBER(AA13)),(Z13-AA13)*100,"")
-ASWPricer!AC13:AC62 = IF(AND(ISNUMBER(W13),ISNUMBER(AB13)),W13-AB13,"")
-ASWPricer!AF13:AF62 = IF(AND(ISNUMBER(S13),ISNUMBER(AE13)),S13-AE13/100,"")
-ASWPricer!AG13:AG62 = IF(AND(ISNUMBER(AD13),ISNUMBER(BN13)),AD13*BN13,"")
-ASWPricer!AK13:AK62 = IF(ISNUMBER(AJ13),AJ13,AG13)
-ASWPricer!AL13:AL62 = IF(ISNUMBER(BS13),BS13,"")
-ASWPricer!AM13:AM62 = TEXTJOIN(" / ",TRUE,BO13,BT13,BW13)
-ASWPricer!AO13 = IF($B$1="Fixed",LiveSnapshot(LiveSwap),LiveQuotes(LiveSwap))
-ASWPricer!AT13 = LET(q,ANCHORARRAY($AO$13),t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))
+ASWPricer!X13:Y62 = BM13
+ASWPricer!Z13:AA62 = BQ13
+ASWPricer!AB13:AC62 = BY13
+ASWPricer!AD13:AD62 = IF(AND(ISNUMBER(AB13),ISNUMBER(AC13)),(AB13-AC13)*100,"")
+ASWPricer!AE13:AE62 = IF(AND(ISNUMBER(W13),ISNUMBER(AD13)),W13-AD13,"")
+ASWPricer!AH13:AH62 = IF(AND(ISNUMBER(S13),ISNUMBER(AG13)),S13-AG13/100,"")
+ASWPricer!AI13:AI62 = IF(AND(ISNUMBER(AF13),ISNUMBER(BP13)),AF13*BP13,"")
+ASWPricer!AM13:AM62 = IF(ISNUMBER(AL13),AL13,AI13)
+ASWPricer!AN13:AN62 = IF(ISNUMBER(BW13),BW13,"")
+ASWPricer!AO13:AO62 = TEXTJOIN(" / ",TRUE,BS13,BX13,CA13)
+ASWPricer!AQ13 = IF($B$1="Fixed",LiveSnapshot(LiveSwap),LiveQuotes(LiveSwap))
+ASWPricer!AV13 = LET(q,ANCHORARRAY($AQ$13),t,Main!$A$11:$A$54,HSTACK(Main!$B$11:$B$54,t,INDEX(q,XMATCH(t,INDEX(q,,1)),{2,3,4})))
 ASWPricer!G14 : "PA"
 ASWPricer!I14 : "PA"
 ASWPricer!G15:G62 : "SA"

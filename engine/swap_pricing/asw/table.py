@@ -10,12 +10,14 @@ message列に閉じ込める。計算の定義は engine/common/asw.py・asw/pri
   → MMS(起算日=start、空欄ならスポット T+2。満期日=償還日。規約は行の fix freq 等)
   → par-par ASW、目標delta(百万円)があればMMSのnotional(アニュイティデルタ基準、pricing表と同じ)
   → 現物の額面1億円のBPV(bond bpv)、デルタニュートラルにするMMSの想定元本/現物の額面(hedge ratio)
+  → リファレンス: 償還日に一番近い年限(1Y以上)のスポットのスワップとそのレート(ref tenor・ref rate。
+    engine/common/reference_rate.py)
   ASW(bp) = (複利 − MMS)×100、約定ASWからのMMSのレート、hedge ratio×現物のノーショナルはシートの式で計算する。
 """
 
 from typing import List, Sequence
 
-from engine.common import asw, bond, udf_common
+from engine.common import asw, bond, reference_rate, udf_common
 from engine.common.swap_pricer import swap_dates
 from engine.common.terms import PAY, SwapConvention, SwapTerms
 from engine.swap_pricing.asw import pricer
@@ -29,7 +31,7 @@ INPUT_COLUMNS = (
 )
 OUTPUT_HEADER = (
     "coupon", "maturity", "close", "close date", "simple yield", "settle", "price", "compound yield",
-    "start date", "end date", "swap rate", "par-par asw", "adj_notional", "bond bpv", "hedge ratio", "message",
+    "start date", "end date", "swap rate", "par-par asw", "adj_notional", "bond bpv", "hedge ratio", "ref tenor", "ref rate", "message",
 )
 _OUT = {name: i for i, name in enumerate(OUTPUT_HEADER)}
 
@@ -105,6 +107,10 @@ def price_row(row: Sequence, col, curves, store) -> list:
         put("hedge ratio", measures.notional_for_delta(curves, terms, bpv / 1e6, PAY, par) / pricer.OKU)
     except Exception as e:
         errors.append(f"hedge ratio: {e}")
+    ref = reference_rate.for_curves(curves, info.maturity)
+    if ref is not None:
+        put("ref tenor", ref.tenor)
+        put("ref rate", ref.rate)
     put("message", " / ".join(errors))
     return result
 

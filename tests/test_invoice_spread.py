@@ -20,7 +20,7 @@ import QuantLib as ql
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from engine.common import bond, invoice_spread, udf_common  # noqa: E402
+from engine.common import bond, invoice_spread, reference_rate, udf_common  # noqa: E402
 from engine.common import jgb_futures as jf  # noqa: E402
 from engine.common.historical_store import HistoricalStore, discount_grid  # noqa: E402
 from engine.common.jgb_source import JgbClose, JgbRecord  # noqa: E402
@@ -187,9 +187,9 @@ class FutBasisUdfTest(_StoreTest):
 class AswInvoiceTableTest(_StoreTest):
     HEADER = ["contract", "futures price", "lseg delivery", "ctd override", "repo override"]
 
-    def _table(self, *rows):
+    def _table(self, *rows, reference=None):
         with self.store:
-            return asw_invoice.price_table([self.HEADER, *rows], _market(DATES[-1]), self.store)
+            return asw_invoice.price_table([self.HEADER, *rows], _market(DATES[-1]), self.store, reference)
 
     def _get(self, row, name):
         return row[asw_invoice.OUTPUT_HEADER.index(name)]
@@ -212,6 +212,19 @@ class AswInvoiceTableTest(_StoreTest):
         self.assertEqual((self._get(row, "close settle"), self._get(row, "close ctd")), (settle, code))
         self.assertEqual(self._get(row, "close mms sa"), sa)
         self.assertEqual(out[2], [""] * len(asw_invoice.OUTPUT_HEADER))  # 空行
+
+    def test_reference_of_ctd_maturity(self):
+        seen = []
+
+        def reference(maturity):
+            seen.append(maturity)
+            return reference_rate.ReferenceRate("7Y", 1.23, maturity)
+
+        out = self._table(["C1", 125.2, None, None, None], ["C1", None, None, None, None], reference=reference)
+        self.assertEqual(seen, [self._get(out[1], "maturity")])  # CTDの償還日、エラーの行は呼ばない
+        self.assertEqual((self._get(out[1], "ref tenor"), self._get(out[1], "ref rate")), ("7Y", 1.23))
+        self.assertEqual(self._get(out[2], "ref tenor"), "")
+        self.assertEqual(self._get(self._table(["C1", 125.2, None, None, None])[1], "ref tenor"), "")  # 渡さなければ空
 
     def test_overrides(self):
         out = self._table(["2026-12", 125.2, None, "jb380", 0.5])

@@ -94,7 +94,7 @@ Shift+F9はそのシートだけを再計算し、他のシートの値は計算
 | pricing | AI4 | AN4 |
 | pricing(LCH) | BA4(`"swap_lch"`) | BF4 |
 | HistChart | AJ3 | AO3 |
-| ASWPricer | AO13(先物はAO6、`"fut"`) | AT13 |
+| ASWPricer | AQ13(先物はAQ6、`"fut"`) | AV13 |
 | PCA(SwapAnalysis) | CA4(Ticker/値を`CHOOSECOLS`で渡す) | なし |
 | PCAGrid(SwapAnalysis) | CD4(PCAと同じ渡し方) | なし |
 | VolPCA(SwapAnalysis) | LA3(`"vol"`、銘柄/RIC/値をそのまま渡す) | なし |
@@ -180,6 +180,7 @@ engine/
 | `asw.py` | JGBのASW = 現物の複利 − MMSの部品(T+1受渡の単価・複利`spot_bond`、T+2起算・償還日満期のMMS`mms_rate`。ASWPricerシートも使う)と、朝バッチの⑨(カーブと引け値のそろう全日付×全銘柄のPA/SAのASWを`asw_quotes`に保存。入力が変わった日だけ計算し、全日付で約40秒・以後は1日0.1秒程度)。定義はNeonの`ASW_data`と同じ(現物側はJSDAの平均値の代わりにDBの引け値) |
 | `jgb_futures.py` | 長期国債先物の規約と計算(LSEGに依存しない): 限月・受渡適格銘柄・交換係数・ベーシス・CTD(ネットベーシス最小)・レポの階段・つなぎ足・先物オプションの原資産と取引最終日。規則はモジュールのdocstring、判断の理由は[analysis.md](analysis.md)の「長期国債先物のベーシス」 |
 | `invoice_spread.py` | 長期国債先物のインボイススプレッド = CTDの先物インプライド複利(受渡日に先物×CFで受け渡す複利)− フォワードMMS(受渡日起算・CTD償還日満期、ASWのMMSと同じ規約)。ASWPricerの上の欄と、朝バッチの日次の値(`fut_invoice`、FutInvoiceシートが読む)が使う。定義の理由は[analysis.md](analysis.md)の「インボイススプレッド」 |
+| `reference_rate.py` | ASWのリファレンス: 償還日に一番近い1Y以上の年限のスポットのスワップと、カーブに使ったそのレート(ASWPricerの銘柄の表・インボイススプレッドの欄のref tenor・ref rate)。選び方は[pricing.md](pricing.md)の「ASWPricerシート」 |
 | `futures_source.py` | LSEGから長期国債先物の限月ごとの清算値を取得する(朝バッチの⑤) |
 | `option/` | オプションの部品。スワップション(`swaption/`、原資産=フォワード・スワップレート、バシュリエ=レートが正規分布)と国債店頭オプション(`bond/`、原資産=債券の先渡clean単価、Black=単価が対数正規分布)。LSEGからのプレミアムの取得(`swaption_source.py`)はデータの取得の層なので`common/`の直下に置く |
 | `option/term.py` | 満期までの時間(スワップション・現物オプションで共通): 満期日の15時に0。日付なら引け時点(取引日から満期日の前日までの営業日数)、時刻(ライブ)なら日中の残りも`option_time.toml`の時間帯(イブニング1:日中2)で数える(理由は[decisions.md](decisions.md))。年率の日数252、期間T、セータの1営業日。volの換算・ボラの格子の補間・現物オプションのT(BondOptionの`OptionTermTable`・PositionSheet)が全てここを使う |
@@ -218,7 +219,7 @@ engine/
 | `test_historical.py`・`test_hedge.py` | ヒストリカル(FIXED/ROLLING・先読みしないフィキシング)、ヘッジの重ね表示 |
 | `test_historical_store.py`・`test_morning_batch.py` | 日次カーブDBの保存・復元精度と朝バッチ |
 | `test_settings.py` | 全体の設定ファイル(`settings.toml`)の読み込み |
-| `test_asw.py`・`test_asw_pricer.py`・`test_invoice_spread.py` | ASWシート・ASWPricer・インボイススプレッド(定義・朝バッチ・FutInvoiceのUDF・フィードの先物の行) |
+| `test_asw.py`・`test_asw_pricer.py`・`test_invoice_spread.py`・`test_reference_rate.py` | ASWシート・ASWPricer・インボイススプレッド(定義・朝バッチ・FutInvoiceのUDF・フィードの先物の行)・ASWのリファレンス |
 | `test_live.py`・`test_live_feed.py`・`test_paths.py` | ライブのレートの受け渡し・フィード・worktreeのパス |
 | `test_option_term.py` | 満期までの時間(営業日数・T・セータの1営業日)と、volの換算・格子の補間・Tが同じ数え方を使うこと |
 | `test_swaption.py`・`test_swaption_forward.py` | スワップションのボラの換算・原資産のFwd |
