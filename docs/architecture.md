@@ -97,7 +97,7 @@ Shift+F9はそのシートだけを再計算し、他のシートの値は計算
 | ASWPricer | AQ13(先物はAQ6、`"fut"`) | AV13 |
 | PCA(SwapAnalysis) | CA4(Ticker/値を`CHOOSECOLS`で渡す) | なし |
 | PCAGrid(SwapAnalysis) | CD4(PCAと同じ渡し方) | なし |
-| VolPCA(SwapAnalysis) | LA3(`"vol"`、銘柄/RIC/値をそのまま渡す) | なし |
+| VolPCA(SwapAnalysis) | LA3(`"vol"`、銘柄/RIC/vol/プレミアムをそのまま渡す。UDFは3列目を読む) | なし |
 | VolHV(SwapAnalysis) | BB3(`"vol"`、`IV (Live)`の`XLOOKUP`だけが使う) | なし |
 | VolLevel(SwapAnalysis) | AA3(`"vol"`)・AE3(`"swap"`) | AJ3(テナー表はこのシートのAP:AQ) |
 | BOJ(SwapAnalysis) | K3 | P3(テナー表はMainではなくこのシートのV:W) |
@@ -119,7 +119,8 @@ Shift+F9はそのシートだけを再計算し、他のシートの値は計算
   受渡日`DELIV_DATE`](片側だけの気配もそのまま。ミッドか約定のどちらを使うかはブックの式)。ASWPricerのインボイススプレッドが読み、
   受渡日で限月を確かめる(LSEGの`cN`は取引最終日の翌日に次の限月へ移る。規則の期近と同じ)。
 - `"vol"`(kind=`vol`): 満期×原資産の格子(満期1M〜20Yの13本×原資産13本(1Y〜10Y・15Y・20Y・30Y。満期+原資産が40年を超える15Yx30Y・20Yx30Yは除く)。2M・6Y・8Y・9Y満期はクオートが無いので使わない)。行=[銘柄`1Mx2Y`, RIC`JPY{満期}{原資産}TOATM=TRDT`,
-  営業日ベースのノーマルvol(bp/年 = bp/日×√252)]。購読するのはTraditionのATMストラドルのフォワード・プレミアム
+  営業日ベースのノーマルvol(bp/年 = bp/日×√252), プレミアム(bp、購読した値のまま)]。読む側はvolを3列目で読む(最後の列はプレミアム)。
+  購読するのはTraditionのATMストラドルのフォワード・プレミアム
   (`PRIMACT_1`、bp)で、フィードが書くたびに`curve`のデータセット(`"swap"`)のライブのレートでカーブを組み
   (テナー・構築方法は`historical_curve.toml`)、`option/swaption/convert.py`でvolに換える(満期までの残りは書く時刻で数える。
   どちらかが変われば計算し直し、変わらなくても`vol_refresh_sec`(60秒)ごとに計算し直す。数え方は`option/term.py`)。カーブを組めなければ値を空欄にし、状態のメッセージに理由を出す。2Mx6Y・8Y・9Yは値が無く空欄。

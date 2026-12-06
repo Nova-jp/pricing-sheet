@@ -2,8 +2,8 @@
 スワップションのATMノーマルvol(満期×原資産の格子)から、債券オプションのボラを補間する。
 
 格子はフィード(live_feed.toml の "vol"。TraditionのATMプレミアムから計算した営業日ベースのノーマルvol、
-bp/年 = bp/日×√252。engine/common/option/swaption/convert.py)で、LiveQuotes("vol") が返す行 [銘柄(例 1Mx10Y), RIC, 値] の
-銘柄と値を使う。
+bp/年 = bp/日×√252。engine/common/option/swaption/convert.py)で、LiveQuotes("vol") が返す行
+[銘柄(例 1Mx10Y), RIC, 値, プレミアム] の銘柄と値(3列目)を使う。DBの [銘柄, 値] の行(PositionSheet)も読める。
 
 ■ 補間(ユーザーと決めた方式)
   - 軸: 満期 = 取引日→オプション満期、テナー = オプション満期→償還日(行使時点の債券の残存)。
@@ -74,13 +74,18 @@ def _linear(xs: Sequence[float], ys: Sequence[float], x: float) -> float:
     return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
 
 
+def _value(row: Sequence):
+    """行のvol: [銘柄, 値] なら2列目、フィードの [銘柄, RIC, 値, プレミアム] なら3列目(最後の列はプレミアム)。"""
+    return row[1] if len(row) == 2 else (row[2] if len(row) > 2 else None)
+
+
 def build_grid(rows: Iterable[Sequence], trade_date: When) -> Dict[float, List[Tuple[float, float]]]:
-    """[銘柄, …, 値] の行 → {満期までの営業日数: [(原資産の年数, vol)](原資産の昇順)}。"""
+    """[銘柄, 値] か [銘柄, RIC, 値, …] の行 → {満期までの営業日数: [(原資産の年数, vol)](原資産の昇順)}。"""
     grid: Dict[float, Dict[float, float]] = {}
     for row in rows:
         if not row or row[0] in (None, ""):
             continue
-        vol = _as_vol(row[-1])
+        vol = _as_vol(_value(row))
         if vol is None:
             continue
         expiry, tenor = parse_label(row[0])

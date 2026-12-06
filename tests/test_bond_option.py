@@ -257,6 +257,14 @@ class VolTest(unittest.TestCase):
         # 1Yの10Yは#N/A → 1Yは5Yまでの点で平らに延ばす
         self.assertAlmostEqual(self._vol(date(2027, 10, 16), date(2037, 10, 16)), 70.0, places=9)
 
+    def test_feed_rows_with_premium_and_db_rows(self):
+        # フィードの行は [銘柄, RIC, vol, プレミアム](volは3列目、最後の列はプレミアム)。DBの行は [銘柄, vol]
+        expiry, maturity = date(2026, 11, 16), date(2031, 11, 16)
+        feed = [r + [999.0] for r in self.ROWS]
+        db = [[r[0], r[2]] for r in self.ROWS]
+        self.assertAlmostEqual(vol.bond_option_vol(feed, self.T0, expiry, maturity), 60.0, places=9)
+        self.assertAlmostEqual(vol.bond_option_vol(db, self.T0, expiry, maturity), 60.0, places=9)
+
     def test_bad_label_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "満期x原資産"):
             vol.bond_option_vol([["10Y", "R", 1.0]], self.T0, date(2026, 11, 16), date(2031, 11, 16))

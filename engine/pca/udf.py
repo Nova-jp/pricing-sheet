@@ -31,7 +31,7 @@ from typing import List, Optional
 import xlwings as xw
 
 from engine.common import pca, udf_common
-from engine.common.history import UNIT_BP, load_history, normalize_label, parse_dataset
+from engine.common.history import UNIT_BP, VOL, load_history, normalize_label, parse_dataset
 
 
 def _count(value, what: str) -> int:
@@ -241,6 +241,14 @@ def PcaGridResidStd(labels, settings, ks, sigma_days=None, dataset="swap") -> Li
     return rows
 
 
+def _live_value(row, dataset: str):
+    """ライブの行の値。ボラはフィードの [銘柄, RIC, vol, プレミアム] の3列目(2列なら2列目)、スワップは最後の列
+    (シートは CHOOSECOLS(…,1,2) の [銘柄, レート] を渡す)。"""
+    if dataset == VOL and len(row) > 2:
+        return row[2]
+    return row[-1]
+
+
 def _observe(labels, pca_mode, recon_date, real_time_range, dataset):
     """復元日の実績。復元日が今日ならRealTimeのライブの値、過去の日付ならDBのその日の引け値。"""
     dataset = parse_dataset(dataset)
@@ -252,7 +260,7 @@ def _observe(labels, pca_mode, recon_date, real_time_range, dataset):
             if r is None or len(r) < 2 or udf_common._is_blank(r[0]):
                 continue
             try:
-                level[normalize_label(r[0])] = float(r[-1])
+                level[normalize_label(r[0])] = float(_live_value(r, dataset))
             except (TypeError, ValueError):
                 pass  # 空欄・エラー値は欠損(選択銘柄が欠けていれば pca.observe がエラーにする)
     else:
@@ -271,7 +279,8 @@ def PcaActual(labels, pca_mode, recon_date, real_time_range=None, dataset="swap"
     復元日の実績(銘柄の並びの縦1列、値の単位)。レベルは水準、日次変化は
     「復元日の水準 − DBの前営業日(なければ直近の日)の水準」。
 
-    recon_date が今日ならRealTimeのライブの値(real_time_range: 1列目=銘柄、最後の列=値)、
+    recon_date が今日ならRealTimeのライブの値(real_time_range: 1列目=銘柄、値はスワップなら最後の列・
+    ボラならフィードの3列目(4列目はプレミアム))、
     過去の日付ならDBのその日の引け値(スワップのO/Nはその日のTONA実績)。選択銘柄が1本でも
     欠けていればエラーにする(欠けた銘柄を別の値で代用しない)。
     """
