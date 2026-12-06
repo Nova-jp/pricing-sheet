@@ -1,7 +1,7 @@
 # 現物オプション・プライサー(`BondOption.xlsm`、`engine/bond_option/`)
 
 国債店頭オプション(ヨーロピアン、現物受渡)のプレミアム・グリークス・価格ボラ・先渡価格・先渡利回りを、1行1オプションで
-計算するブック。プットとコールを組むレンジフォワードはRangeFwdシート(1行1組、「レンジフォワード」の節)。先物オプションは対象外。
+計算するブック。プットとコールを組むレンジフォワードはRangeFwdシート(1行1組、「レンジフォワード」の節)。長期国債先物オプションの板と bp vol はFutOptシート(「国債先物オプション」の節)。
 
 **構成の方針(ユーザー指示)**: LSEGの銘柄データはBondsシートにスピルで出して行ごとに`XLOOKUP`で引き、QuantLibが必要な計算
 だけをUDFにし、単利⇔単価・経過利子・受渡日・先渡価格のような四則演算程度の計算はExcelの式(名前付きLAMBDA・`WORKDAY`)にする。
@@ -245,7 +245,12 @@ F10のBlack式(割引なし)を、先渡clean F・価格ボラ σP・期間 T �
 | `RangeForwardTable(銘柄, Solve, 固定する脚のK, 先渡clean, コールの価格ボラ, プットの価格ボラ, T, 目標のネット)` | 全行の [解いた脚のK(F14), message]。目標は額面100円あたりの円(空欄は0)。シートは銭/100を渡す |
 | `GreeksTable(種類, 先渡clean, K, 価格ボラ, T)` | 全行の [Δ, Γ, ν(価格ボラ1%あたり), θ(1営業日), message](額面100円あたりの円。換算はシートの式、「グリークス」の節) |
 | `VolRatioTable(銘柄, 利率, 償還日, 取引日, 窓)` | 全行の [現物のHV, スワップのHV(bp/日), 比, 日次変化の数, 窓の最初の日付, 最後の日付, message] |
-| `JgbForwardRisk`・`SwaptionVol`・`BlackPremium`・`ItmBuyWriteStrike` | 上の表UDFの1行用(単独の確認用。シートでは使わない) |
+| `JgbForwardRisk`・`SwaptionVol`・`BlackPremium`・`ItmBuyWriteStrike` | 上の表UDFの1行用(単独の確認用。Optionシートでは使わない。`JgbForwardRisk`はFutOptシートのCTDの先渡DDに使う) |
+| `FutOptContract(限月)` | 縦に [原資産の先物のRIC, 取引最終日, 先物の受渡日](暦だけで決まる) |
+| `FutOptBusDays(取引最終日, 取引日)` | 取引最終日の15時までの残りの営業日数(今の時刻、volatile。取引日は今日だけ) |
+| `FutOptVol(種類, 先物, ストライク, Bid, Ask, 営業日数)` | ストライクごとの [Vol Bid, Vol Ask](価格ボラ%/年。引数だけで決まる) |
+| `FutOptRepo(取引日)` | 縦に [TONAの段のレポ(%), 段の最初の日, 使った実績の最後の日](取引日より前の実績) |
+| `FutOptCtd(原資産, レポ, 取引日)` | 縦に [基準日, 清算値, CTD, 利率, 償還日, CF](取引日より前で直近の清算値の日の引け) |
 
 **表UDF(ユーザー指示)**: 1行ごとにUDFを置くと、再計算の時間がUDFのセルの数で決まる(1セルごとに
 Excelとの往復がかかる。[decisions.md](decisions.md)の「Excelとの分担」)。全行を1回で計算する表UDF
@@ -315,6 +320,67 @@ Quote text(客先に返す文面、ユーザーが決定)は「Scheme 銘柄 Exp
 旧構成(2026-10-19〜21)の`INDEX(配列UDF(…), 行, 列)`のセルはExcelが旧式の数式(`cm`属性なし)として保存していた
 (`tools/template.py`の検査はこの形を除いている。今のシートでは使っていない)。
 
+## 国債先物オプション(FutOptシート、2026-12-04、ユーザー決定)
+
+長期国債先物オプション(大阪取引所)の板と、価格ボラ・bp vol。LiveScreen.xlsm(自動計算)から移した(自動計算で気配が
+届くたびにUDFが回り重かったため)。同じ形の表を3つ横に並べ(A:O・Q:AE・AG:AU、既定は1月限・2月限・3月限)、F9で計算する。
+本体は`engine/bond_option/futures_options.py`。
+
+- **気配はLSEGのアドインの`RtGet`で直接読む**(ユーザー決定)。フィード(`LiveQuotes`)は決まったRICしか購読せず、RICが
+  限月・中心のストライクで変わるこの板には合わない(読む対象を動的に変えるのは複雑)。手動計算のブックでも、F9で`RtGet`が
+  最新の値を返す。先物の気配も`RtGet`。
+- **ストライクは中心の上下15本ずつ(0.25刻み、31行)**(ユーザー指示 2026-12-06、それまでは10本ずつ)。中心は Center strike
+  (黄色、空欄ならATM = 先物を0.25に丸めた値)。
+- **限月の表記**: `Option code` = `JB` + 限月の月コード(F G H J K M N Q U V X Z = 1〜12月)+ 年の下1桁(例 `JBF7` =
+  2027年1月限)。表の見出しに`JBF7C (Call)`・`JBF7P (Put)`と限月(Jan 27)、上に取引最終日を出す。
+- **気配とbp volを組にして見る**(ユーザー指示 2026-12-05): コール・プットそれぞれ「Bid size・Bid・bp Bid」と
+  「Ask・bp Ask・Ask size」を枠で囲んだ組にする。価格ボラ(%/年)は計算の途中の値として右の折りたたむ列に置く。
+- **bp volの列ごとのヒートマップ**(3色のカラースケール、赤 = 高い・白 = 中央値・青 = 低い): スキューと、どこに良い
+  Bid(赤)・Offer(青)が出ているかを見る。4列(コール・プットのbp Bid・bp Ask)は別々に色を付ける。
+- **最後の出合い(Last)**: LSEGの`CF_LAST`(週末も前の約定が残る。`TRDPRC_1`は週末に消える)。約定の日付`CF_DATE`が
+  `TradeDate`より前なら灰色の文字。出来高`ACVOL_1`・清算値・建玉・LSEGのボラは折りたたむ列。
+- **価格ボラ**(`FutOptVol`、コール・プットで1回ずつ): Black式(割引なし)の%/年。PositionSheetの国債先物オプションと同じ定義
+  (`pricer.implied_price_vol`。アメリカン型をヨーロピアンで近似)。F = 上部の Futures used(先物の最後の出合い`CF_LAST`、Futures overrideに入れればその値)、
+  T = 取引最終日の15時までの残りの営業日数(`FutOptBusDays`、volatile)/ 252。気配が無い・本質的価値以下のセルは空欄。
+  開いた直後のF9は`RtGet`が取得中(文字)を返すので、もう一度F9で揃う。
+- **bp vol(bp/営業日)= 価格ボラ × Fwd clean / DD / √252**(シートの式)。先物 ≈ CTDの先渡clean ÷ CFとみなし、
+  先物の価格の動き(clean)をCTDの先渡の利回りの動きに直す。
+  - CTD(`FutOptCtd`): 取引日より前で直近の清算値の日(基準日)の、受渡適格銘柄のうちネットベーシス最小(PositionSheetと同じ、
+    `engine/common/futures_ctd.py`)。日中は固定。
+  - レポ(CTDの選択にだけ使う): TONA実績の段の推定(`FutOptRepo`、FutBasisシートの自動の段と同じ作り方)。手入力の
+    Override(O13)があればそちら(O14の式)。3つの表で共通。
+  - Fwd clean = F × CF、受渡日の経過利子 = `JGB_AI(利率, 先物の受渡日, 償還日)`、Fwd dirty = 両者の和(シートの式)。
+  - DD = CTDの先渡(先物の受渡日起点)の`JgbForwardRisk`(Optionシートの先渡DDと同じF7・F8)。Fが動けばDDも動く。
+  - MDだけで割る(BondOptionのbp volの式)と、clean ÷ dirtyの分だけ大きく出る(受渡日の経過利子の分、最大0.5%程度)ので、
+    DDで割る(ユーザー決定)。
+
+1つ目の表(A:O)の場所。2つ目・3つ目は16列ずつ右にずれる。上部は常に出す3行と、計算の途中の値を折りたたむ行に分ける
+(ユーザー指示 2026-12-05〜06)。
+
+- **先物の価格 = 最後の出合い**(`CF_LAST`、小数2桁。千円単位で約定するのでMidより出合いを使う、ユーザー決定)。
+  Futures override(黄色)に入れるとその値を使い(Futures used、上書き中は紫)、ATM・価格ボラ・bp vol・Fwdはすべてそれで計算する。
+- **プレミアムの上書き**: Bid・Askのセル(`RtGet`の式)に直接値を打ち込むと、そのbp volはその値で計算される。上書きした
+  プレミアムとそのbp volは紫の太字・点線の枠(条件付き書式、式でないセル)。戻すときは上下の行の式をコピーする(Ctrl+Dなど)。
+  中心のストライクが動くと上書きした値は別のストライクに残るが、警告は出さない(見ればわかるので、簡単さを優先。ユーザー決定)。
+- Chg vs settle = Futures used − LSEGの先物の`SETTLE`。ATM bp vol = ATMの行のbp volの4つ(コール・プットのBid・Ask)の平均。
+  1bp (sen) = DD ÷ CF(CTDの先渡の利回り1bpあたりの先物の値幅、銭)。
+- Status: LSEGの原資産・取引最終日が規則と違う、またはCTDの基準日(DBの最後の清算値の日)が`TradeDate`の前の営業日より古いと、
+  その内容を赤字で出す(問題が無ければ OK)。
+
+| 場所 | 中身 |
+|---|---|
+| A3:O6(常に出す) | Option month・Center strike(黄色)、Underlying、Status / Futures last・Futures override(黄色)・Futures used・Chg vs settle / Expiry・Bus days・CTD・Fwd yield / ATM bp vol・1bp (sen) |
+| A8:O15(行のグループで折りたたむ) | 原資産・取引最終日・受渡日(`FutOptContract`)・Option code・先物の Bid・Ask・Last・Settle(`RtGet`) / CTDの基準日・清算値・銘柄・利率・償還日・CF(`FutOptCtd`)・ATMのストライク・使う中心 / Fwd clean・受渡日の経過利子・Fwd dirty・先渡の複利・DD・MD・CX(`JgbForwardRisk`) / LSEGの答え合わせ(`UNDERLYING`・`EXPIR_DATE`)・レポ(`FutOptRepo`・Override(黄色)・使う値、1つ目の表だけで3つの表に共通) |
+| A:O(17〜50行) | コールの Last・Bid size・Bid・bp Bid・Ask・bp Ask・Ask size / Strike / プットの Bid size・Bid・bp Bid・Ask・bp Ask・Ask size・Last(ATMの行は色付き、bp volはヒートマップ) |
+| AW:CX(折りたたみ) | 表ごとに18列: コール・プットのRIC(数式で組み立てる)、価格ボラ(`FutOptVol`のBid・Ask)、コール・プットの Last(`CF_LAST`)・Last date(`CF_DATE`)・Volume(`ACVOL_1`)・Settle・OI・LSEGのボラ(`IMP_VOLT`) |
+
+- RICは`JGB{ストライク×10の4桁}{月コード}{年の下1桁}`、月コードはコールが A〜L、プットが M〜X(1〜12月)。例
+  `JGB1280L6` = 2026年12月限 128.00 コール。
+- 限月は毎月。原資産はその月以降で一番近い3・6・9・12月限(1・2月限は3月限)、取引最終日は限月の前月の最終営業日
+  (規則は`engine/common/jgb_futures.py`、LSEGの2026-11-28の値と一致)。
+- 気配で計算するUDF(`FutOptBusDays`)は`TradeDate`が今日でないとエラー(気配は今の値なので、過去の評価日と混ぜない)。
+  `FutOptCtd`・`FutOptRepo`はDBの引けだけなので、どの評価日でも計算できる。
+
 ## 未確認・未決定
 
 - 2/29を含む期間の経過利子(F3)・レポの日数(F6)でうるう日を数えるか(今は暦日で数える。サンプルでは確かめられていない)。
@@ -323,3 +389,4 @@ Quote text(客先に返す文面、ユーザーが決定)は「Scheme 銘柄 Exp
 - 単価の切り捨ての一次資料(日本証券業協会の資料は式が画像で、二次情報のみ)。
 - プレミアムの受渡日を選んで割り引くか(後回し。今は割り引かない)。
 - 銘柄コードの記号(JS・JL・JX・JU)はユーザー未確認。
+- FutOpt: 気配(`BID`・`ASK`・`BIDSIZE`・`ASKSIZE`)が取引時間中に`RtGet`で届くか、手動計算でF9のたびに最新になるか、LSEGの`EXPIR_DATE`の表示の形(Excelでの確認)。

@@ -274,7 +274,7 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
   ボラ = 会社の評価値を再現するBlack式(割引なし)の価格ボラ、グリークスは現物オプションと同じ`pricer.black_greeks`。
   アメリカン型をヨーロピアンで近似する(ユーザー了承)。
 - **金利のリスクへの換算**: 先物 ≈ CTDの単価 ÷ 交換係数(CF)とみなす。CTD = 基準日の受渡適格銘柄のうちネットベーシス最小
-  (`jgb_futures.basis_table`・`cheapest`、レポはSetupのJ7 = 現物オプションと同じ)。CTDの複利1bpあたりの単価の変化 dP・2階 d2P(現物と同じ
+  (`engine/common/futures_ctd.py`、BondOptionのFutOptと共用。レポはSetupのJ7 = 現物オプションと同じ)。CTDの複利1bpあたりの単価の変化 dP・2階 d2P(現物と同じ
   `bonds.bond_risk`)で、シートで
   `CTD換算の額面 = 枚数 × 100 × デルタ / CF`、`デルタ = CTD換算の額面 × dP / 100`、
   `ガンマ = (枚数 × 100 × ガンマ / CF² × dP² + CTD換算の額面 × d2P) / 100`。セータ・ベガ・PV(百万円)= 枚数 × 額面100円あたりの値。
