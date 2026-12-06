@@ -43,7 +43,7 @@ class _FakeVolCalculator:
         self.calls.append((premium_rows, swap_rows, trade_date))
         if self.fail:
             raise ValueError(self.fail)
-        return [[label, ric, None if p is None else p / 10] for label, ric, p in premium_rows]
+        return [[label, ric, None if p is None else p / 10, p] for label, ric, p in premium_rows]
 
 
 def at(seconds):
@@ -240,7 +240,8 @@ class LiveFeedTest(unittest.TestCase):
     def test_vol_is_calculated_from_premiums_and_swap_rows(self):
         self.feed._reconnect()
         self.feed.step(at(0))
-        self.assertEqual(self.store.read("vol").rows, [["1Mx1Y", R1, 2.881], ["1Mx2Y", R2, None]])
+        # [銘柄, RIC, vol, プレミアム]: プレミアムは購読した値のまま4列目に残す
+        self.assertEqual(self.store.read("vol").rows, [["1Mx1Y", R1, 2.881, 28.81], ["1Mx2Y", R2, None, None]])
         premiums, swap_rows, trade_date = self.vol_calc.calls[-1]
         self.assertEqual(swap_rows[0][:2], ["O/N", 1.25])
         self.assertEqual(trade_date, at(0))  # 満期までの残りは書く時刻で数える
@@ -268,6 +269,7 @@ class LiveFeedTest(unittest.TestCase):
         self.vol_calc.fail = "カーブを組めません"
         self.feed.step(at(0))
         self.assertEqual([r[2] for r in self.store.read("vol").rows], [None, None])
+        self.assertEqual([r[3] for r in self.store.read("vol").rows], [28.81, None])  # プレミアムは残す
         status = {s.dataset: s for s in self.store.feed_statuses()}["vol"]
         self.assertEqual(status.state, FEED_OK)
         self.assertIn("カーブを組めません", status.message)
@@ -355,7 +357,8 @@ class VolCalculatorTest(unittest.TestCase):
         ql.Settings.instance().evaluationDate = ql.Date.from_date(trade_date)
         expected = PremiumConverter(result.curve, trade_date, when=T0).convert("1Yx10Y", 450.0).vol
         self.assertAlmostEqual(rows[0][2], expected, places=10)
-        self.assertEqual(rows[1], ["2Mx6Y", "Y", None])
+        self.assertEqual(rows[0][3], 450.0)  # 元のプレミアムを4列目に残す
+        self.assertEqual(rows[1], ["2Mx6Y", "Y", None, None])
 
     def test_no_swap_rates_is_an_error(self):
         with self.assertRaisesRegex(ValueError, "スワップのレート"):

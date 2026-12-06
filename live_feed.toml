@@ -21,10 +21,11 @@ vol_refresh_sec = 60
 # kind = "ois": 行 = [Ticker, BIDとASKのミッド, 起算日, 満期日]。起算日・満期日はある銘柄(会合スワップ)だけで、
 #   TraditionはGV1_DATE/GV2_DATE、東短はSTART_DT/MATUR_DATE。読む側はTickerで引き当てる(MainシートA列と同じ表記)。
 #   RICを空欄にした行(そのブローカーにクオートが無いテナー)は購読せず、値を空欄にする
-# kind = "vol": 行 = [銘柄("1Mx2Y"), RIC, 値(営業日ベースのノーマルvol bp/年 = bp/日×√252)]。満期×原資産の全組み合わせ。
+# kind = "vol": 行 = [銘柄("1Mx2Y"), RIC, 値(営業日ベースのノーマルvol bp/年 = bp/日×√252), プレミアム(bp)]。満期×原資産の全組み合わせ。
 #   購読するのはTraditionのATMストラドルのプレミアム(JPY{満期}{原資産}TOATM=TRDT の PRIMACT_1)で、
 #   curve のデータセットのライブのレートで組んだカーブ(historical_curve.toml と同じテナー)でvolに換えて書く。
-#   読む側は銘柄・RICで引き当てる(VolPCA・VolHV・BondOption)
+#   読む側は銘柄・RICで引き当て、volは3列目を読む(VolPCA・VolHV・VolLevel・PositionSheet・BondOption)。
+#   4列目は購読したプレミアムのまま(BondOptionの行列で確認用に見せる。カーブを組めずvolが空欄でも残る)
 # BID・ASKのどちらかが無い、または銘柄の状態が異常(Suspect等)のときは、値を空欄にする(黙って古い値を使わない)
 
 [[datasets]]

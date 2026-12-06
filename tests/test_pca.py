@@ -390,6 +390,12 @@ class PcaActualTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "空欄"):
             self._info(None)
 
+    def test_live_value_column(self):
+        # ボラはフィードの [銘柄, RIC, vol, プレミアム] の3列目(最後の列のプレミアムではない)。スワップは最後の列
+        self.assertEqual(udf._live_value(["1Yx10Y", "RIC", 72.0, 450.0], VOL), 72.0)
+        self.assertEqual(udf._live_value(["1Yx10Y", 72.0], VOL), 72.0)
+        self.assertEqual(udf._live_value(["10Y", 1.2], SWAP), 1.2)
+
 
 class LoadHistoryTest(unittest.TestCase):
     def test_swap_and_vol_from_db(self):

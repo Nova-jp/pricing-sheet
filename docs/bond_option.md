@@ -190,6 +190,11 @@ F10のBlack式(割引なし)を、先渡clean F・価格ボラ σP・期間 T �
   `LiveQuotes("vol")`で読む(Live/Fixedの切り替えは他のフロントシートと同じ)。格子は満期1M〜20Yの13本
   (2M・6Y・8Y・9Y満期はクオートが無いので使わず、補間で埋める)× 原資産13本(1Y〜10Y・15Y・20Y・30Y。満期+原資産が40年を超える15Yx30Y・20Yx30Yは除く)。
   格子の外(30Y超の原資産。40年債の残り等)は30Yの値で平らに延ばす(2026-11-09、ユーザー了承)。
+- 確認用の行列(Optionシート CO6〜DB53、2026-12-06 ユーザー決定): フィードの行[銘柄, RIC, ノーマルvol, プレミアム]を
+  満期(行)×原資産(列)に並べて見せる。CP9 プレミアム(bp、`XLOOKUP`で4列目)、CP25 ノーマルvol(bp/年、3列目)、
+  CP41 bp vol(bp/日 = ノーマルvol ÷ √`VolDays`)。フィードは縦の行のまま取り、行列にするのは表示だけ(新しいUDFは作らない。
+  補間のUDFは今までどおり縦の行を読む)。フィードの行がエラーなら1セルにそのメッセージ、プレミアムの列が無い(古いフィード)なら
+  再起動を促すメッセージを出す。40年超の15Yx30Y・20Yx30Yは空欄。
 - 補間(`engine/common/option/bond/vol.py`): 満期 = 取引日→オプション満期、テナー = オプション満期→償還日(行使時点の残存)。
   満期は残りの営業日数(Tと同じ数え方。今日は今の時刻で数える)で、格子の点はスワップションの満期日(取引日+期間、
   休日なら翌営業日)までの残りの営業日数。テナーはD/365。テナー方向はvolで線形、満期方向は分散(σ²×営業日数)で線形、格子の外は端の値で
@@ -292,7 +297,8 @@ UDFは銘柄コードを受けず、利率・償還日のセルの値を受け�
 | Premium | AF Premium(銭), AG 円, AH Strike + premium(ITMBWの確認), AI Quote text, AJ Message |
 | Greeks(AK以外は額面を掛けた百万円) | AK Delta(%), AL Delta(百万円/bp), AM Gamma(百万円/bp²), AN Vega(百万円/normal vol bp), AO Theta(百万円/営業日) |
 | Details(折りたたみ) | AP〜AS 利率・償還日・引け値・引けの日付(列ごとに`BondList`からXLOOKUP), AT Type(対応表から), AU〜AV スポット受渡日・行使後の受渡日, AW T(`OptionTermTable`のスピル), AX〜BA 経過利子×2・期中の利払・Fwd dirty, BB〜BF Fwd yield comp(複利)・DD・MD・CX・ノーマルvolの補間値, BG〜BJ 現物のHV・スワップのHV・HVの窓の最初と最後の日付(計算用のセルを参照) |
-| Calc(折りたたみ) | BL `OptionMarketTable`, BR `ItmBuyWriteTable`, BT `PremiumTable`, BV `GreeksTable`, CA `VolRatioTable`(8行目にスピル), CJ3 ライブのボラ(`LiveQuotes("vol")`) |
+| Calc(折りたたみ) | BL `OptionMarketTable`, BR `ItmBuyWriteTable`, BT `PremiumTable`, BV `GreeksTable`, CA `VolRatioTable`(8行目にスピル), CJ3 ライブのボラ(`LiveQuotes("vol")`、CJ:CMの4列) |
+| Live swaption(CO:DB、Calcの右) | 満期×原資産の行列: CO7 プレミアム(bp)、CO23 ノーマルvol(bp/年)、CO39 bp vol(bp/日)(上の「ボラ」の確認用の行列) |
 
 Quote text(客先に返す文面、ユーザーが決定)は「Scheme 銘柄 Expiry ATMのスライド 価格ボラ% プレミアムc」を空白区切りで並べる
 (例 `TB JB380 2026-12-15 +0.5 3.25% 45.2c`)。スライドはATM slide(bp)を符号付き(0は`0`)、価格ボラは使う値(AE)を

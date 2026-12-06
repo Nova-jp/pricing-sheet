@@ -20,7 +20,8 @@ RICを購読し続け、最新の値を data/live.db(engine/common/live_store.py
   - kind="ois": [Ticker, BIDとASKのミッド, 起算日, 満期日]。起算日・満期日はTraditionの GV1_DATE/GV2_DATE、
     東短(Totan ICAP)の START_DT/MATUR_DATE のどちらか(ブローカーで入る欄が違う)。RICが空欄の行
     (そのブローカーにクオートが無いテナー)は購読せず、値を空欄にする
-  - kind="vol": [銘柄, RIC, 営業日ベースのノーマルvol(bp/年)]
+  - kind="vol": [銘柄, RIC, 営業日ベースのノーマルvol(bp/年), プレミアム(bp、購読した PRIMACT_1 のまま)]。
+    volは3列目(読む側は列の位置で読む。最後の列ではない)。プレミアムは確認・表示用(BondOptionの行列)
   - kind="fut": [Ticker, BID, ASK, 直近の約定(CF_LAST), 受渡日(DELIV_DATE)]。長期国債先物のつなぎ足(JGBc1・JGBc2)。
     片側だけの気配もそのまま書く(ミッドか約定のどちらを使うかはブックの式)。受渡日はブックで限月の答え合わせに使う
   銘柄の状態が異常(Suspect・存在しない等)か、BID・ASKのどちらかが無ければ値を空欄にする
@@ -30,9 +31,9 @@ RICを購読し続け、最新の値を data/live.db(engine/common/live_store.py
   購読するのはTraditionのATMストラドルのフォワード・プレミアム(JPY{満期}{原資産}TOATM=TRDT の PRIMACT_1)。
   書くたびに、curve で指定した kind="ois" のデータセットのライブのレートでカーブを組み
   (テナー・構築方法は historical_curve.toml = 日次カーブDBと同じ)、engine/common/option/swaption/convert.py で
-  営業日ベースのvolに換える(満期までの残りは書く時刻で数える。engine/common/option/term.py)。どちらかの値が
+  営業日ベースのvolに換え、元のプレミアムも行に残す(満期までの残りは書く時刻で数える。engine/common/option/term.py)。どちらかの値が
   変われば計算し直し、変わらなくても vol_refresh_sec ごとに計算し直す(日中の残りが減っていくため)。
-  カーブを組めなければ値を空欄にし、状態のメッセージに理由を出す。QuantLibの計算はこのプロセスの
+  カーブを組めなければvolを空欄にし(プレミアムは残す)、状態のメッセージに理由を出す。QuantLibの計算はこのプロセスの
   メインのスレッドだけで行う(UDFサーバと取り合わない)。
 
 LSEGのライブラリ(lseg.data)は起動時にだけ読み込む(テストはLSEG無しで動くように、接続部分を差し替える)。
@@ -288,7 +289,7 @@ class VolCalculator:
         self.builder = get_curve_builder(config.builder)
 
     def rows(self, premium_rows: List[list], swap_rows: List[list], now: datetime) -> List[list]:
-        """[銘柄, RIC, プレミアム] → [銘柄, RIC, vol]。満期までの残りは now の時刻で数える(日中の残りも減らす。
+        """[銘柄, RIC, プレミアム] → [銘柄, RIC, vol, プレミアム]。満期までの残りは now の時刻で数える(日中の残りも減らす。
         engine/common/option/term.py)。カーブを組めなければ例外。"""
         import QuantLib as ql
 
@@ -305,7 +306,7 @@ class VolCalculator:
         out = []
         for label, ric, premium in premium_rows:
             v = converter.convert(label, premium)
-            out.append([label, ric, v.vol if v is not None else None])
+            out.append([label, ric, v.vol if v is not None else None, premium])
         return out
 
 
@@ -461,7 +462,7 @@ class LiveFeed:
             if self._vol_errors.get(name) != message:
                 log.warning("%s: ボラを計算できません: %s", name, message)
             self._vol_errors[name] = message
-            return [[label, ric, None] for label, ric, _ in premiums]
+            return [[label, ric, None, premium] for label, ric, premium in premiums]
         if name in self._vol_errors:
             log.info("%s: ボラの計算が戻りました", name)
             del self._vol_errors[name]

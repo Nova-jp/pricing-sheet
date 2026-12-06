@@ -95,7 +95,7 @@ def JgbForwardRisk(coupon, maturity, forward_dirty, forward_settle) -> List[list
 @xw.arg("vol_range", ndim=2)
 def SwaptionVol(vol_range, trade_date, expiry, maturity) -> float:
     """スワップションのATMノーマルvol(bp/年)を、満期(取引日→オプション満期)×テナー(満期→償還日)で補間。
-    vol_range: LiveQuotes("vol") 等の [銘柄(1Mx10Y), …, 値] の範囲(1列目と最後の列を使う)。"""
+    vol_range: LiveQuotes("vol") 等の [銘柄(1Mx10Y), RIC, 値, …] の範囲(1列目と3列目を使う。[銘柄, 値] の2列も可)。"""
     rows = [list(r) for r in (vol_range or []) if r is not None]
     return vol.bond_option_vol(
         rows, udf_common._required_date(trade_date), _date(expiry, "満期"), _date(maturity, "償還日"),
