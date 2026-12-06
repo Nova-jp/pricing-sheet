@@ -29,7 +29,7 @@ from engine.common.history import normalize_label
 from engine.common.historical_store import HistoricalStore
 from engine.common.option.swaption import convert as swaption
 from engine.common.udf_common import _is_blank, _to_date
-from engine.position import bond_options, bonds, forwards, futures_options, intraday, trades, vega
+from engine.position import bond_options, bonds, forwards, futures_options, intraday, swaptions, trades, vega
 
 
 def _labels(values) -> Tuple[str, ...]:
@@ -159,6 +159,42 @@ def PosBusinessDays(start_date, end_date=None) -> int:
         raise ValueError("日付を入れてください(基準日)")
     b = _to_date(end_date) or udf_common._today()
     return CALENDAR.businessDaysBetween(ql.Date.from_date(a), ql.Date.from_date(b), False, True)
+
+
+@xw.func
+def PosExpiryCutoff(trade_date, days) -> object:
+    """満期が近いとしてCloseから外すオプションの境目の日付 = 取引日の days 営業日後(ql.Japan。0なら取引日)。
+    満期(行使日・取引最終日)がこの日以前で基準日より後のオプションは、CloseのリスクとPLから外してExpiryシートで見る。"""
+    d = _to_date(trade_date)
+    if d is None:
+        raise ValueError("取引日を入れてください(ControlのTradeDate)")
+    n = _number(days, "Near expiry (bd)")
+    if n < 0 or n != int(n):
+        raise ValueError(f"Near expiry (bd)は0以上の整数にしてください: {days!r}")
+    return CALENDAR.advance(ql.Date.from_date(d), int(n), ql.Days).to_date()
+
+
+@xw.func
+@xw.arg("dates", ndim=1)
+def PosBusinessDaysTo(trade_date, dates) -> List[list]:
+    """取引日から各日付までの営業日数(ql.Japan、取引日 = 0・翌営業日 = 1。日付が取引日より前なら負)。
+    空欄の行は空欄。Expiryシートの満期までの残り日数。"""
+    d = _to_date(trade_date)
+    if d is None:
+        raise ValueError("取引日を入れてください(ControlのTradeDate)")
+    a = ql.Date.from_date(d)
+    out = []
+    for v in _column(dates):
+        e = None if _is_blank(v) else _to_date(v)
+        if e is None:
+            out.append([""])
+            continue
+        b = ql.Date.from_date(e)
+        if b >= a:
+            out.append([CALENDAR.businessDaysBetween(a, b, False, True)])
+        else:
+            out.append([-CALENDAR.businessDaysBetween(b, a, False, True)])
+    return out
 
 
 @xw.func
@@ -529,6 +565,68 @@ def PosBondOptGreeks(types, forwards, strikes, price_vols, terms) -> List[list]:
     """現物オプションの行ごとの [Premium, Delta, Gamma, Vega, Theta, Message](額面100円あたり、Black式・割引なし)。
     Vega: 価格ボラ1%あたり。Theta: 1営業日。引数は同じ行数の列(Call/Put・先渡clean・ストライク・価格ボラ(%)・T)。"""
     return bond_options.greeks_rows(types, forwards, strikes, price_vols, terms)
+
+
+@xw.func
+@xw.arg("starts", ndim=1)
+@xw.arg("ends", ndim=1)
+@xw.arg("real_time_range", ndim=2)
+def PosSwaptionRates(starts, ends, real_time_range, valuation_date) -> List[list]:
+    """スワップションの行ごとの [Fwd rate (%), Rec delta / mn, Message](見出し行つき。engine/position/swaptions.py)。
+    原資産のフォワードスワップ(EffectiveDate〜EndDate、標準のOIS)の valuation_date のカーブでのパーレートと、
+    想定元本1百万円の固定受けのデルタの合計(百万円/bp)。引けは BaseDate、今は TradeDate(ライブ)を渡す。
+    開始日・終了日が空欄の行は空欄。"""
+    s, e = swaptions.optional(starts), swaptions.optional(ends)
+    if len(s) != len(e):
+        raise ValueError(f"EffectiveDateとEndDateの行数が違います({len(s)}行と{len(e)}行)")
+    curves = udf_common._market(real_time_range, valuation_date)
+    return _cached("swaption_rates", (_freeze([s, e]), curves.snapshot), lambda: [
+        list(swaptions.RATE_HEADER)] + swaptions.rate_rows(curves, s, e))
+
+
+@xw.func
+@xw.arg("starts", ndim=1)
+@xw.arg("ends", ndim=1)
+@xw.arg("deltas", ndim=1)
+@xw.arg("gammas", ndim=1)
+@xw.arg("pillars", ndim=1)
+@xw.arg("real_time_range", ndim=2)
+def PosSwaptionGrid(starts, ends, deltas, gammas, pillars, real_time_range, base_date) -> List[list]:
+    """Closeから外すスワップションの会社のデルタ・ガンマ(行ごとの値、外さない行は空欄)を、原資産のフォワード
+    スワップ(基準日のカーブ)のピラーごとのデルタの形で分けた見出し行 [Delta, Gamma] + pillarsの並びの行
+    (単位は渡した値のまま)。docs/position.md の「満期が近いオプション」。"""
+    d = _base_date(base_date)
+    labels = _labels(pillars)
+    cols = [swaptions.optional(v) for v in (starts, ends, deltas, gammas)]
+    if len({len(c) for c in cols}) != 1:
+        raise ValueError("EffectiveDate・EndDate・Delta・Gammaの行数が違います")
+
+    def compute():
+        split = swaptions.pillar_split(udf_common._market(real_time_range, d), *cols)
+        dl = {k: v[0] for k, v in split.items()}
+        gm = {k: v[1] for k, v in split.items()}
+        return [list(swaptions.GRID_HEADER)] + [list(r) for r in zip(_deltas_row(dl, labels), _deltas_row(gm, labels))]
+
+    return _cached("swaption_grid", (_freeze(cols), labels, _freeze(real_time_range), d), compute)
+
+
+@xw.func
+@xw.arg("codes", ndim=1)
+@xw.arg("real_time_range", ndim=2)
+def PosBondOptPillars(codes, real_time_range, base_date) -> List[list]:
+    """現物オプションの行ごとの [Pillar, dP, d2P](見出し行つき)。原資産の銘柄を載せるピラーと、額面100円あたりの
+    複利1bpの単価の変化・2階(基準日のDB、PosBondRiskGridと同じ値)。Expiryシートの行使されたときのデルタ・
+    ストライクまでの距離(bp)に使う。銘柄が空欄の行は空欄、エラーの行はPillarの列にメッセージ。"""
+    d = _base_date(base_date)
+    code_column = _column(codes)
+
+    def compute():
+        curves = udf_common._market(real_time_range, d)
+        with udf_common._historical_store() as store:
+            rows = bond_options.row_pillars(curves, store, code_column)
+        return [list(bond_options.ROW_PILLAR_HEADER)] + rows
+
+    return _cached("pillars", (_freeze([code_column]), _freeze(real_time_range), d), compute)
 
 
 @xw.func

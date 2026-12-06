@@ -142,6 +142,18 @@ class PillarRiskTest(unittest.TestCase):
             errors = bond_options.pillar_risk(self.curves, self.store, ["JX000"], [1.0], [""]).errors
         self.assertIn("JX000", errors[0])
 
+    def test_row_pillars_match_grid(self):
+        with self.store:
+            plain = bonds.bond_risk(self.store, bonds.BondPosition("JB999", 100.0), FRIDAY)
+            rows = bond_options.row_pillars(self.curves, self.store, ["JB999", None, "jb999", "JX000"])
+        self.assertEqual(rows[0][0], "9Y")  # pillar_risk と同じピラー
+        self.assertAlmostEqual(rows[0][1], plain.dp, places=12)
+        self.assertAlmostEqual(rows[0][2], plain.d2p, places=12)
+        self.assertEqual(rows[1], ["", "", ""])  # 空欄の行
+        self.assertEqual(rows[2], rows[0])  # 小文字でも同じ銘柄
+        self.assertIn("JX000", rows[3][0])  # DBに無い銘柄はメッセージ
+        self.assertEqual(rows[3][1:], ["", ""])
+
 
 class CompanyVegaGridTest(unittest.TestCase):
     EXP = ["1W", "2W", "1M", "3M"]

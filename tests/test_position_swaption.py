@@ -1,0 +1,62 @@
+"""
+PositionSheetの満期が近いスワップション(engine/position/swaptions.py)のテスト。
+
+- 原資産のレート: パーで組んだフォワードスワップのレートで、その固定金利で組むとPVが0。固定受けのデルタの合計は
+  日中の取引(trades.trade_risks)の想定元本1百万円の固定受けと同じ
+- ピラーへの分け方: 合計は会社のデルタ・ガンマのまま、形はフォワードスワップのデルタと同じ比率。空欄の行は外さない
+
+実行方法:
+    python -m unittest tests.test_position_swaption -v
+"""
+
+import sys
+import unittest
+from datetime import date
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from engine.common.risk import price  # noqa: E402
+from engine.position import swaptions, trades  # noqa: E402
+from tests.test_position import _curves  # noqa: E402
+
+START, END = date(2027, 9, 28), date(2032, 9, 28)  # 1Y5Y
+
+
+class SwaptionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.curves = _curves()
+
+    def test_rate_rows(self):
+        rows = swaptions.rate_rows(self.curves, [START, None, START, "x"], [END, None, date(2026, 1, 1), END])
+        rate, rec_delta, message = rows[0]
+        self.assertEqual(message, "")
+        p = trades.trade_params(self.curves, trades.Trade(START, END, 1.0, "REC", rate))
+        self.assertAlmostEqual(price(self.curves.base, p).pv, 0.0, places=9)  # パー
+        ref = trades.trade_risks(self.curves, [trades.Trade(START, END, 1.0, "REC")])[0]
+        self.assertAlmostEqual(rec_delta, sum(ref.deltas.values()), places=12)
+        self.assertLess(rec_delta, 0)  # 固定受けは金利が上がると損
+        self.assertEqual(rows[1], ["", "", ""])
+        self.assertIn("EndDate", rows[2][2])
+        self.assertIn("日付", rows[3][2])
+
+    def test_pillar_split(self):
+        ref = trades.trade_risks(self.curves, [trades.Trade(START, END, 1.0, "REC")])[0].deltas
+        total = sum(ref.values())
+        out = swaptions.pillar_split(self.curves, [START, START], [END, END], [-0.73, ""], [0.0008, 5.0])
+        self.assertAlmostEqual(sum(v[0] for v in out.values()), -0.73, places=12)
+        self.assertAlmostEqual(sum(v[1] for v in out.values()), 0.0008, places=12)  # 空欄の行は外さない
+        for k, v in ref.items():
+            self.assertAlmostEqual(out[k][0], -0.73 * v / total, delta=1e-6 * abs(v / total) + 1e-7)  # 形(バンプの誤差まで)
+        # 開始日(1Y = テストのカーブでは12M)のピラーは逆の符号、終了日(6Y)のピラーに大きく載る
+        self.assertGreater(out["12m"][0], 0.1)
+        self.assertLess(out["6y"][0], -0.5)
+        self.assertEqual(swaptions.pillar_split(self.curves, [START], [END], [""], [""]), {})
+        with self.assertRaises(ValueError):
+            swaptions.pillar_split(self.curves, [START], [None], [1.0], [0.0])
+
+
+if __name__ == "__main__":
+    unittest.main()

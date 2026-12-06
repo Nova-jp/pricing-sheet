@@ -5,6 +5,8 @@ sheet Setup
 sheet BondOpt
 sheet JGB
 sheet FutOpt
+sheet Swaption
+sheet Expiry
 sheet Raw_IR
 sheet Raw_IRVOL
 sheet Raw_Swaption
@@ -12,6 +14,7 @@ sheet Raw_BondOption
 sheet Raw_JGB
 # 定義名
 name BaseDate = Control!$B$7
+name ExpiryCutoff = Setup!$J$4
 name TradeDate = Control!$B$4
 # Control
 Control!A1 : "Control"
@@ -35,7 +38,7 @@ Position!B1 = "Now ("&IF(B2="Fixed","fixed","live")&")"
 Position!C1 : "Bond move: compound yield change since close (input, blank = no move). Bonds and bond options."
 Position!H1 : "Now total = position (close + gamma x move) + today's Done trades. Delta: mn/bp, Gamma: mn/bp2. PL: from close (risk x move since close) + trade entry vs close"
 Position!S1 : "Split of the Now total into ASW / Fwd / custom and the residual (bond incl. bond options). Inputs: mn/bp, sign as the sheet delta"
-Position!AU1 = LET(b,IFERROR(SUMPRODUCT((BondOpt!$B$6:$B$205<>"")*(BondOpt!$AB$6:$AB$205="")*(LEFT(BondOpt!$AS$6:$AS$205,7)<>"Expired")),-1),j,IFERROR(SUMPRODUCT((JGB!$A$6:$A$505<>"")*(JGB!$P$6:$P$505<>"")),-1),f,IFERROR(SUMPRODUCT((FutOpt!$A$6:$A$205<>"")*(FutOpt!$U$6:$U$205<>"")),-1),w,IFERROR(SUMPRODUCT((BondOpt!$AB$6:$AB$205<>"")*((BondOpt!$AS$6:$AS$205&BondOpt!$AZ$6:$AZ$205)<>"")),-1),cnt,LAMBDA(x,IF(x<0,"?",x)),"Close ("&IF(BaseDate="","base date?",TEXT(BaseDate,"yyyy-mm-dd"))&")"&IF(AND(b=0,j=0,f=0,w=0),"","   >> Not in risk: BondOpt "&cnt(b)&", JGB "&cnt(j)&", FutOpt "&cnt(f)&" | Warnings: "&cnt(w)&" (see the Message columns)"))
+Position!AU1 = LET(b,IFERROR(SUMPRODUCT((BondOpt!$B$6:$B$205<>"")*(BondOpt!$AB$6:$AB$205="")*(LEFT(BondOpt!$AS$6:$AS$205,7)<>"Expired")),-1),j,IFERROR(SUMPRODUCT((JGB!$A$6:$A$505<>"")*(JGB!$P$6:$P$505<>"")),-1),f,IFERROR(SUMPRODUCT((FutOpt!$A$6:$A$205<>"")*(FutOpt!$U$6:$U$205<>"")),-1),w,IFERROR(SUMPRODUCT((BondOpt!$AB$6:$AB$205<>"")*((BondOpt!$AS$6:$AS$205&BondOpt!$AZ$6:$AZ$205)<>"")),-1),nb,IFERROR(COUNTIF(BondOpt!$AG$6:$AG$205,"Near"),-1),nf,IFERROR(COUNTIF(FutOpt!$AD$6:$AD$205,"Near"),-1),ns,IFERROR(COUNTIF(Swaption!$P$6:$P$205,"Near"),-1),cnt,LAMBDA(x,IF(x<0,"?",x)),"Close ("&IF(BaseDate="","base date?",TEXT(BaseDate,"yyyy-mm-dd"))&")"&IF(AND(b=0,j=0,f=0,w=0),"","   >> Not in risk: BondOpt "&cnt(b)&", JGB "&cnt(j)&", FutOpt "&cnt(f)&" | Warnings: "&cnt(w)&" (see the Message columns)")&IF(AND(nb=0,nf=0,ns=0),"","   >> Near expiry (out of Close, see Expiry): BondOpt "&cnt(nb)&", FutOpt "&cnt(nf)&", Swaption "&cnt(ns)))
 Position!BN1 : "PL (approx. since base-date close, mn JPY)"
 Position!CB1 : "Bond + futures option theta (mn/day)"
 Position!CG1 = BondOpt!$AE$3+N(FutOpt!$AA$3)
@@ -60,7 +63,7 @@ Position!BR2 : "PL Bond opt"
 Position!BS2 : "PL ASW"
 Position!BT2 : "PL Total"
 Position!BW2 : "Today's Done trades"
-Position!CB2 : "Vega (swaptions, company file, mn JPY / bp vol per year, expiry x tail)"
+Position!CB2 : "Vega (swaptions, company file minus near-expiry swaptions, mn JPY / bp vol per year, expiry x tail)"
 Position!CL2 : "Total"
 Position!CM2 = SUM(CC4:CM20)
 Position!B3 : "Pillar"
@@ -171,7 +174,7 @@ Position!AR4:AR37 = AN4+AP4
 Position!AT4:AT37 = $B4
 Position!AU4:AU37 = N(JGB!$S4)+N(BondOpt!$BB4)+IF($B4=Setup!$I$9,N(FutOpt!$Y$3),0)
 Position!AV4:AV37 = AU4
-Position!AW4:AW37 = IF(Setup!$D27="","",INDEX(Raw_IR!$A$1:$CZ$3002,Setup!$D27,Setup!$C$12)/10^6)
+Position!AW4:AW37 = IF(Setup!$D27="",IF(N(Swaption!$Z4)=0,"",-Swaption!$Z4),INDEX(Raw_IR!$A$1:$CZ$3002,Setup!$D27,Setup!$C$12)/10^6-N(Swaption!$Z4))
 Position!AX4:AX37 = AW4
 Position!AY4:AY37 = IF(COUNTIFS(INDEX(Raw_IR!$A$1:$CZ$3002,0,Setup!$C$8),Setup!$B$23,INDEX(Raw_IR!$A$1:$CZ$3002,0,Setup!$C$9),Setup!$C27)=0,"",SUMIFS(INDEX(Raw_IR!$A$1:$CZ$3002,0,Setup!$C$24),INDEX(Raw_IR!$A$1:$CZ$3002,0,Setup!$C$8),Setup!$B$23,INDEX(Raw_IR!$A$1:$CZ$3002,0,Setup!$C$9),Setup!$C27)/10^6)
 Position!AZ4:AZ37 = AY4
@@ -184,7 +187,7 @@ Position!BF4:BF37 = BE4
 Position!BG4:BG37 = IF(AND(AU4="",AW4=""),"",N(AU4)+N(AW4))
 Position!BH4:BH37 = N(JGB!$T4)+N(BondOpt!$BC4)+IF($B4=Setup!$I$9,N(FutOpt!$Z$3),0)
 Position!BI4:BI37 = BH4
-Position!BJ4:BJ37 = IF(Setup!$D27="","",INDEX(Raw_IR!$A$1:$CZ$3002,Setup!$D27,Setup!$C$14)/10^6)
+Position!BJ4:BJ37 = IF(Setup!$D27="",IF(N(Swaption!$AA4)=0,"",-Swaption!$AA4),INDEX(Raw_IR!$A$1:$CZ$3002,Setup!$D27,Setup!$C$14)/10^6-N(Swaption!$AA4))
 Position!BK4:BK37 = BJ4
 Position!BL4:BL37 = IF(AND(BH4="",BJ4=""),"",N(BH4)+N(BJ4))
 Position!BN4:BN37 = N(AW4)*N(D4)
@@ -196,17 +199,17 @@ Position!BS4:BS37 = N(AY4)*(N(C4)-N(D4))
 Position!BT4:BT37 = SUM(BN4:BS4)
 Position!BU4:BU37 = BT4
 Position!CB4 : "1W"
-Position!CC4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,1),IF(v="","",v/10^6))
-Position!CD4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,2),IF(v="","",v/10^6))
-Position!CE4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,3),IF(v="","",v/10^6))
-Position!CF4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,4),IF(v="","",v/10^6))
-Position!CG4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,5),IF(v="","",v/10^6))
-Position!CH4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,6),IF(v="","",v/10^6))
-Position!CI4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,7),IF(v="","",v/10^6))
-Position!CJ4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,8),IF(v="","",v/10^6))
-Position!CK4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,9),IF(v="","",v/10^6))
-Position!CL4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,10),IF(v="","",v/10^6))
-Position!CM4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,11),IF(v="","",v/10^6))
+Position!CC4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM4 = LET(v,INDEX(ANCHORARRAY($DR$4),1,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),1,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CQ4 = IF($B$2="Fixed",LiveSnapshot("swap"),LiveQuotes("swap"))
 Position!CV4:CV37 = Setup!B27
 Position!CW4:CW37 = B4
@@ -217,197 +220,197 @@ Position!DO4 = PosVolCalendarFactor($CB$4:$CB$20,TradeDate)
 Position!DP4 = PosVolCalendarFactor($CB$4:$CB$20,BaseDate)
 Position!DR4 = PosVegaGrid(INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$19),INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$20),INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$21),INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$22),Setup!$B$18,$CB$4:$CB$20,$CC$3:$CM$3)
 Position!CB5 : "2W"
-Position!CC5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,1),IF(v="","",v/10^6))
-Position!CD5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,2),IF(v="","",v/10^6))
-Position!CE5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,3),IF(v="","",v/10^6))
-Position!CF5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,4),IF(v="","",v/10^6))
-Position!CG5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,5),IF(v="","",v/10^6))
-Position!CH5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,6),IF(v="","",v/10^6))
-Position!CI5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,7),IF(v="","",v/10^6))
-Position!CJ5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,8),IF(v="","",v/10^6))
-Position!CK5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,9),IF(v="","",v/10^6))
-Position!CL5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,10),IF(v="","",v/10^6))
-Position!CM5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,11),IF(v="","",v/10^6))
+Position!CC5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM5 = LET(v,INDEX(ANCHORARRAY($DR$4),2,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB6 : "1M"
-Position!CC6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,1),IF(v="","",v/10^6))
-Position!CD6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,2),IF(v="","",v/10^6))
-Position!CE6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,3),IF(v="","",v/10^6))
-Position!CF6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,4),IF(v="","",v/10^6))
-Position!CG6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,5),IF(v="","",v/10^6))
-Position!CH6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,6),IF(v="","",v/10^6))
-Position!CI6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,7),IF(v="","",v/10^6))
-Position!CJ6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,8),IF(v="","",v/10^6))
-Position!CK6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,9),IF(v="","",v/10^6))
-Position!CL6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,10),IF(v="","",v/10^6))
-Position!CM6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,11),IF(v="","",v/10^6))
+Position!CC6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM6 = LET(v,INDEX(ANCHORARRAY($DR$4),3,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),3,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB7 : "3M"
-Position!CC7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,1),IF(v="","",v/10^6))
-Position!CD7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,2),IF(v="","",v/10^6))
-Position!CE7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,3),IF(v="","",v/10^6))
-Position!CF7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,4),IF(v="","",v/10^6))
-Position!CG7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,5),IF(v="","",v/10^6))
-Position!CH7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,6),IF(v="","",v/10^6))
-Position!CI7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,7),IF(v="","",v/10^6))
-Position!CJ7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,8),IF(v="","",v/10^6))
-Position!CK7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,9),IF(v="","",v/10^6))
-Position!CL7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,10),IF(v="","",v/10^6))
-Position!CM7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,11),IF(v="","",v/10^6))
+Position!CC7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM7 = LET(v,INDEX(ANCHORARRAY($DR$4),4,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),4,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB8 : "6M"
-Position!CC8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,1),IF(v="","",v/10^6))
-Position!CD8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,2),IF(v="","",v/10^6))
-Position!CE8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,3),IF(v="","",v/10^6))
-Position!CF8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,4),IF(v="","",v/10^6))
-Position!CG8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,5),IF(v="","",v/10^6))
-Position!CH8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,6),IF(v="","",v/10^6))
-Position!CI8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,7),IF(v="","",v/10^6))
-Position!CJ8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,8),IF(v="","",v/10^6))
-Position!CK8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,9),IF(v="","",v/10^6))
-Position!CL8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,10),IF(v="","",v/10^6))
-Position!CM8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,11),IF(v="","",v/10^6))
+Position!CC8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM8 = LET(v,INDEX(ANCHORARRAY($DR$4),5,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),5,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB9 : "9M"
-Position!CC9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,1),IF(v="","",v/10^6))
-Position!CD9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,2),IF(v="","",v/10^6))
-Position!CE9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,3),IF(v="","",v/10^6))
-Position!CF9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,4),IF(v="","",v/10^6))
-Position!CG9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,5),IF(v="","",v/10^6))
-Position!CH9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,6),IF(v="","",v/10^6))
-Position!CI9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,7),IF(v="","",v/10^6))
-Position!CJ9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,8),IF(v="","",v/10^6))
-Position!CK9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,9),IF(v="","",v/10^6))
-Position!CL9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,10),IF(v="","",v/10^6))
-Position!CM9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,11),IF(v="","",v/10^6))
+Position!CC9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM9 = LET(v,INDEX(ANCHORARRAY($DR$4),6,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),6,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB10 : "1Y"
-Position!CC10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,1),IF(v="","",v/10^6))
-Position!CD10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,2),IF(v="","",v/10^6))
-Position!CE10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,3),IF(v="","",v/10^6))
-Position!CF10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,4),IF(v="","",v/10^6))
-Position!CG10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,5),IF(v="","",v/10^6))
-Position!CH10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,6),IF(v="","",v/10^6))
-Position!CI10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,7),IF(v="","",v/10^6))
-Position!CJ10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,8),IF(v="","",v/10^6))
-Position!CK10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,9),IF(v="","",v/10^6))
-Position!CL10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,10),IF(v="","",v/10^6))
-Position!CM10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,11),IF(v="","",v/10^6))
+Position!CC10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM10 = LET(v,INDEX(ANCHORARRAY($DR$4),7,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),7,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB11 : "2Y"
-Position!CC11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,1),IF(v="","",v/10^6))
-Position!CD11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,2),IF(v="","",v/10^6))
-Position!CE11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,3),IF(v="","",v/10^6))
-Position!CF11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,4),IF(v="","",v/10^6))
-Position!CG11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,5),IF(v="","",v/10^6))
-Position!CH11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,6),IF(v="","",v/10^6))
-Position!CI11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,7),IF(v="","",v/10^6))
-Position!CJ11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,8),IF(v="","",v/10^6))
-Position!CK11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,9),IF(v="","",v/10^6))
-Position!CL11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,10),IF(v="","",v/10^6))
-Position!CM11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,11),IF(v="","",v/10^6))
+Position!CC11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM11 = LET(v,INDEX(ANCHORARRAY($DR$4),8,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),8,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB12 : "3Y"
-Position!CC12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,1),IF(v="","",v/10^6))
-Position!CD12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,2),IF(v="","",v/10^6))
-Position!CE12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,3),IF(v="","",v/10^6))
-Position!CF12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,4),IF(v="","",v/10^6))
-Position!CG12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,5),IF(v="","",v/10^6))
-Position!CH12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,6),IF(v="","",v/10^6))
-Position!CI12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,7),IF(v="","",v/10^6))
-Position!CJ12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,8),IF(v="","",v/10^6))
-Position!CK12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,9),IF(v="","",v/10^6))
-Position!CL12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,10),IF(v="","",v/10^6))
-Position!CM12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,11),IF(v="","",v/10^6))
+Position!CC12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM12 = LET(v,INDEX(ANCHORARRAY($DR$4),9,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),9,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB13 : "4Y"
-Position!CC13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,1),IF(v="","",v/10^6))
-Position!CD13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,2),IF(v="","",v/10^6))
-Position!CE13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,3),IF(v="","",v/10^6))
-Position!CF13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,4),IF(v="","",v/10^6))
-Position!CG13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,5),IF(v="","",v/10^6))
-Position!CH13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,6),IF(v="","",v/10^6))
-Position!CI13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,7),IF(v="","",v/10^6))
-Position!CJ13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,8),IF(v="","",v/10^6))
-Position!CK13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,9),IF(v="","",v/10^6))
-Position!CL13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,10),IF(v="","",v/10^6))
-Position!CM13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,11),IF(v="","",v/10^6))
+Position!CC13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM13 = LET(v,INDEX(ANCHORARRAY($DR$4),10,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),10,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB14 : "5Y"
-Position!CC14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,1),IF(v="","",v/10^6))
-Position!CD14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,2),IF(v="","",v/10^6))
-Position!CE14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,3),IF(v="","",v/10^6))
-Position!CF14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,4),IF(v="","",v/10^6))
-Position!CG14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,5),IF(v="","",v/10^6))
-Position!CH14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,6),IF(v="","",v/10^6))
-Position!CI14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,7),IF(v="","",v/10^6))
-Position!CJ14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,8),IF(v="","",v/10^6))
-Position!CK14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,9),IF(v="","",v/10^6))
-Position!CL14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,10),IF(v="","",v/10^6))
-Position!CM14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,11),IF(v="","",v/10^6))
+Position!CC14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM14 = LET(v,INDEX(ANCHORARRAY($DR$4),11,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),11,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB15 : "7Y"
-Position!CC15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,1),IF(v="","",v/10^6))
-Position!CD15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,2),IF(v="","",v/10^6))
-Position!CE15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,3),IF(v="","",v/10^6))
-Position!CF15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,4),IF(v="","",v/10^6))
-Position!CG15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,5),IF(v="","",v/10^6))
-Position!CH15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,6),IF(v="","",v/10^6))
-Position!CI15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,7),IF(v="","",v/10^6))
-Position!CJ15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,8),IF(v="","",v/10^6))
-Position!CK15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,9),IF(v="","",v/10^6))
-Position!CL15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,10),IF(v="","",v/10^6))
-Position!CM15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,11),IF(v="","",v/10^6))
+Position!CC15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM15 = LET(v,INDEX(ANCHORARRAY($DR$4),12,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),12,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB16 : "10Y"
-Position!CC16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,1),IF(v="","",v/10^6))
-Position!CD16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,2),IF(v="","",v/10^6))
-Position!CE16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,3),IF(v="","",v/10^6))
-Position!CF16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,4),IF(v="","",v/10^6))
-Position!CG16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,5),IF(v="","",v/10^6))
-Position!CH16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,6),IF(v="","",v/10^6))
-Position!CI16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,7),IF(v="","",v/10^6))
-Position!CJ16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,8),IF(v="","",v/10^6))
-Position!CK16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,9),IF(v="","",v/10^6))
-Position!CL16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,10),IF(v="","",v/10^6))
-Position!CM16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,11),IF(v="","",v/10^6))
+Position!CC16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM16 = LET(v,INDEX(ANCHORARRAY($DR$4),13,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),13,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB17 : "15Y"
-Position!CC17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,1),IF(v="","",v/10^6))
-Position!CD17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,2),IF(v="","",v/10^6))
-Position!CE17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,3),IF(v="","",v/10^6))
-Position!CF17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,4),IF(v="","",v/10^6))
-Position!CG17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,5),IF(v="","",v/10^6))
-Position!CH17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,6),IF(v="","",v/10^6))
-Position!CI17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,7),IF(v="","",v/10^6))
-Position!CJ17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,8),IF(v="","",v/10^6))
-Position!CK17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,9),IF(v="","",v/10^6))
-Position!CL17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,10),IF(v="","",v/10^6))
-Position!CM17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,11),IF(v="","",v/10^6))
+Position!CC17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM17 = LET(v,INDEX(ANCHORARRAY($DR$4),14,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),14,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB18 : "20Y"
-Position!CC18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,1),IF(v="","",v/10^6))
-Position!CD18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,2),IF(v="","",v/10^6))
-Position!CE18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,3),IF(v="","",v/10^6))
-Position!CF18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,4),IF(v="","",v/10^6))
-Position!CG18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,5),IF(v="","",v/10^6))
-Position!CH18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,6),IF(v="","",v/10^6))
-Position!CI18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,7),IF(v="","",v/10^6))
-Position!CJ18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,8),IF(v="","",v/10^6))
-Position!CK18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,9),IF(v="","",v/10^6))
-Position!CL18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,10),IF(v="","",v/10^6))
-Position!CM18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,11),IF(v="","",v/10^6))
+Position!CC18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM18 = LET(v,INDEX(ANCHORARRAY($DR$4),15,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),15,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB19 : "25Y"
-Position!CC19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,1),IF(v="","",v/10^6))
-Position!CD19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,2),IF(v="","",v/10^6))
-Position!CE19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,3),IF(v="","",v/10^6))
-Position!CF19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,4),IF(v="","",v/10^6))
-Position!CG19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,5),IF(v="","",v/10^6))
-Position!CH19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,6),IF(v="","",v/10^6))
-Position!CI19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,7),IF(v="","",v/10^6))
-Position!CJ19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,8),IF(v="","",v/10^6))
-Position!CK19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,9),IF(v="","",v/10^6))
-Position!CL19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,10),IF(v="","",v/10^6))
-Position!CM19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,11),IF(v="","",v/10^6))
+Position!CC19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM19 = LET(v,INDEX(ANCHORARRAY($DR$4),16,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),16,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB20 : "30Y"
-Position!CC20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,1),IF(v="","",v/10^6))
-Position!CD20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,2),IF(v="","",v/10^6))
-Position!CE20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,3),IF(v="","",v/10^6))
-Position!CF20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,4),IF(v="","",v/10^6))
-Position!CG20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,5),IF(v="","",v/10^6))
-Position!CH20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,6),IF(v="","",v/10^6))
-Position!CI20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,7),IF(v="","",v/10^6))
-Position!CJ20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,8),IF(v="","",v/10^6))
-Position!CK20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,9),IF(v="","",v/10^6))
-Position!CL20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,10),IF(v="","",v/10^6))
-Position!CM20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,11),IF(v="","",v/10^6))
+Position!CC20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CD20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,2),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,2),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CE20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,3),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,3),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CF20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,4),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,4),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CG20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,5),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,5),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CH20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,6),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,6),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CI20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,7),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,7),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CJ20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,8),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,8),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CK20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,9),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,9),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CL20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,10),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,10),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
+Position!CM20 = LET(v,INDEX(ANCHORARRAY($DR$4),17,11),n,INDEX(ANCHORARRAY(Swaption!$AC$4),17,11),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
 Position!CB22 : "Vol move (bp/yr, calendar-day basis, live - close; 1W/2W use 1M, tail 6M uses 1Y)"
 Position!CI22 = IF(ROWS(ANCHORARRAY($CZ$4))>1,"Live vol: OK",LEFT($CZ$4,80))
 Position!CB23 : "Expiry"
@@ -592,7 +595,7 @@ Position!AF39 = LET(x,IF(ISNUMBER(AF4:AF37),AF4:AF37,0),d,IF(ISNUMBER(D4:D37),D4
 Position!AH39 = LET(s,IF(ISNUMBER(S4:S37),S4:S37,0),c,IF(ISNUMBER(C4:C37),C4:C37,0),M39-SUM(s*c)-Z39-AD39)
 Position!AJ39 = LET(s,IF(ISNUMBER(S4:S37),S4:S37,0),d,IF(ISNUMBER(D4:D37),D4:D37,0),O39+SUM(s*d)-V39-AB39-AF39)
 Position!AL39 = AH39+AJ39
-Position!AU39 : "Swap: company risk (Raw_IR). Bond: Raw_JGB by duration (JGB sheet) + bond options (BondOpt sheet) + JGB futures options (FutOpt sheet, on the Setup I9 pillar; F = incl. futures options). ASW: ASW held (Raw_IR, Setup B23; + = bond +, swap -, not in Bond/Swap). DO 1M/3M/6M: DTIBOR - TONA basis risk (Raw_IR, Setup I22:I24, sign as in the file; not in Bond/Swap/Total). Delta: mn/bp, Gamma: mn/bp2"
+Position!AU39 : "Swap: company risk (Raw_IR) minus near-expiry swaptions (Swaption sheet). Bond: Raw_JGB by duration (JGB sheet) + bond options (BondOpt sheet) + JGB futures options (FutOpt sheet, on the Setup I9 pillar; F = incl. futures options). ASW: ASW held (Raw_IR, Setup B23; + = bond +, swap -, not in Bond/Swap). DO 1M/3M/6M: DTIBOR - TONA basis risk (Raw_IR, Setup I22:I24, sign as in the file; not in Bond/Swap/Total). Options expiring by Setup J4 (trade date + Setup I4 bd) are not in Close / PL (Expiry sheet). Delta: mn/bp, Gamma: mn/bp2"
 Position!CD39 = LET(l,XLOOKUP($CB39&"x"&CD$23,INDEX(ANCHORARRAY($CZ$4),,1),INDEX(ANCHORARRAY($CZ$4),,3),""),c,INDEX(ANCHORARRAY($DD$4),16,1),fl,INDEX(ANCHORARRAY($DO$4),16),fc,INDEX(ANCHORARRAY($DP$4),16),IF(OR(l="",c=""),"",l*fl-c*fc))
 Position!CE39 = LET(l,XLOOKUP($CB39&"x"&CE$23,INDEX(ANCHORARRAY($CZ$4),,1),INDEX(ANCHORARRAY($CZ$4),,3),""),c,INDEX(ANCHORARRAY($DD$4),16,2),fl,INDEX(ANCHORARRAY($DO$4),16),fc,INDEX(ANCHORARRAY($DP$4),16),IF(OR(l="",c=""),"",l*fl-c*fc))
 Position!CF39 = LET(l,XLOOKUP($CB39&"x"&CF$23,INDEX(ANCHORARRAY($CZ$4),,1),INDEX(ANCHORARRAY($CZ$4),,3),""),c,INDEX(ANCHORARRAY($DD$4),16,3),fl,INDEX(ANCHORARRAY($DO$4),16),fc,INDEX(ANCHORARRAY($DP$4),16),IF(OR(l="",c=""),"",l*fl-c*fc))
@@ -1086,9 +1089,14 @@ Position!W4:W37 format dataBar
 # Setup
 Setup!A1 : "Setup"
 Setup!A2 : "Paste the company sheets as they are into Raw_IR / Raw_IRVOL (cell A1). If the company renames or reorders columns, only change the yellow cells."
+Setup!H4 : "Near expiry (bd)"
+Setup!I4 : 0
+Setup!J4 = PosExpiryCutoff(TradeDate,I4)
+Setup!K4 : "Bond options, futures options (and swaptions) expiring after the base date and on or before this date (trade date + N business days; 0 = trade date only) are taken out of Close / PL and shown on the Expiry sheet."
 Setup!A6 : "IR (Raw_IR)"
 Setup!H6 : "Bond options (Raw_BondOption)"
 Setup!L6 : "JGB holdings (Raw_JGB)"
+Setup!P6 : "Swaptions (Raw_Swaption)"
 Setup!A7 : "Dataset"
 Setup!B7 : "CURVE.JPY.OIS"
 Setup!C7 = COUNTIF(INDEX(Raw_IR!$A:$CZ,0,$C$8),B7)&" rows"
@@ -1097,6 +1105,7 @@ Setup!H7 : "Repo (%, blank = O/N close)"
 Setup!J7 = IF(I7<>"",I7,XLOOKUP("O/N",Position!$B$4:$B$37,Position!$F$4:$F$37,""))
 Setup!K7 = IF(I7<>"","Override",IF(J7="","No O/N close in the DB: enter the repo","Default = O/N close"))
 Setup!L7 : "Nominal: mn JPY. Yield: simple %, blank = DB close."
+Setup!P7 : "Company values per trade (JPY, Buy/Sell sign included, delta as Raw_IR). Strike: decimal. Near-expiry rows are taken out of Close Swap and the vega grid."
 Setup!A8 : "Dataset column"
 Setup!B8 : "dataset"
 Setup!C8:C9 = XMATCH(B8,Raw_IR!$1:$1)
@@ -1113,6 +1122,9 @@ Setup!J10 : "Column no."
 Setup!L10 : "Item"
 Setup!M10 : "Raw column"
 Setup!N10 : "Column no."
+Setup!P10 : "Item"
+Setup!Q10 : "Raw column"
+Setup!R10 : "Column no."
 Setup!A11 : "Item"
 Setup!B11 : "Raw column"
 Setup!C11 : "Column no."
@@ -1124,15 +1136,19 @@ Setup!J11:J18 = XMATCH(I11,Raw_BondOption!$1:$1)
 Setup!L11 : "ID"
 Setup!M11 : "Instrument ID"
 Setup!N11:N17 = XMATCH(M11,Raw_JGB!$1:$1)
+Setup!P11:Q11 : "ID"
+Setup!R11:R25 = XMATCH(Q11,Raw_Swaption!$1:$1)
 Setup!A12 : "Delta Swap"
 Setup!B12 : "delta_derivative_base"
 Setup!C12:C15 = XMATCH(B12,Raw_IR!$1:$1)
 Setup!D12:D15 = SUMIFS(INDEX(Raw_IR!$A:$CZ,0,C12),INDEX(Raw_IR!$A:$CZ,0,$C$8),$B$7)/10^6
-Setup!E12 = Position!AW38
+Setup!E12 = Position!AW38+Swaption!$L$3
 Setup!F12:F15 = E12-D12
 Setup!H12 : "Bond"
 Setup!I12 : "JGB Code"
 Setup!L12:M12 : "Maturity"
+Setup!P12 : "Type"
+Setup!Q12 : "OptionType"
 Setup!A13 : "Delta Bond"
 Setup!B13 : "delta_bond_base"
 Setup!E13 = JGB!$U$38
@@ -1140,23 +1156,31 @@ Setup!H13 : "Type"
 Setup!I13 : "OptionType"
 Setup!L13 : "Nominal"
 Setup!M13 : "Yesterday"
+Setup!P13 : "Side"
+Setup!Q13 : "BuySell"
 Setup!A14 : "Gamma Swap"
 Setup!B14 : "gamma_derivative_base"
-Setup!E14 = Position!BJ38
+Setup!E14 = Position!BJ38+Swaption!$M$3
 Setup!H14 : "Side"
 Setup!I14 : "BuySell"
 Setup!L14 : "Yield"
 Setup!M14 : "Closing Mark S Yld"
+Setup!P14 : "Expiry"
+Setup!Q14 : "ExerciseDate"
 Setup!A15 : "Gamma Bond"
 Setup!B15 : "gamma_bond_base"
 Setup!E15 = JGB!$V$38
 Setup!H15 : "Expiry"
 Setup!I15 : "ExerciseDate"
 Setup!L15:M15 : "Name"
+Setup!P15 : "Start"
+Setup!Q15 : "EffectiveDate"
 Setup!H16 : "Settle"
 Setup!I16 : "EffectiveDate"
 Setup!L16 : "Holding type"
 Setup!M16 : "Holding Type"
+Setup!P16 : "End"
+Setup!Q16 : "EndDate"
 Setup!A17 : "Vol (Raw_IRVOL)"
 Setup!D17 : "Raw total"
 Setup!E17 : "Grid total"
@@ -1164,16 +1188,22 @@ Setup!F17 : "Diff"
 Setup!H17:I17 : "Strike"
 Setup!L17 : "Mark price"
 Setup!M17 : "Closing Mark Pr"
+Setup!P17:Q17 : "Strike"
 Setup!A18 : "Dataset"
 Setup!B18 : "VOLCUBE.JPY.ZABR.SWAPTION_NormalATMVol"
 Setup!C18 = COUNTIF(INDEX(Raw_IRVOL!$A:$CZ,0,$C$19),B18)&" rows"
 Setup!H18:I18 : "Notional"
+Setup!P18 : "Expiry (years)"
+Setup!Q18 : "Lifetime"
 Setup!A19 : "Dataset column"
 Setup!B19 : "dataset"
 Setup!C19:C22 = XMATCH(B19,Raw_IRVOL!$1:$1)
+Setup!P19 : "Tail (years)"
+Setup!Q19 : "UnderlyingMaturity"
 Setup!A20 : "Expiry column"
 Setup!B20 : "exp_tenor"
 Setup!H20 : "TIBOR DO (Raw_IR, risk in the Delta Swap column)"
+Setup!P20:Q20 : "Notional"
 Setup!A21 : "Tail column"
 Setup!B21 : "swap_tenor"
 Setup!H21 : "Index"
@@ -1182,10 +1212,11 @@ Setup!J21 : "Rows"
 Setup!K21 : "Raw total (mn)"
 Setup!L21 : "Grid total (mn)"
 Setup!M21 : "Diff"
+Setup!P21:Q21 : "PV"
 Setup!A22 : "Vega column"
 Setup!B22 : "vega_base"
 Setup!D22 = SUMIFS(INDEX(Raw_IRVOL!$A:$CZ,0,C22),INDEX(Raw_IRVOL!$A:$CZ,0,$C$19),$B$18)/10^6
-Setup!E22 = SUM(Position!$CC$4:$CM$20)
+Setup!E22 = SUM(Position!$CC$4:$CM$20)+Swaption!$O$3
 Setup!F22 = E22-D22
 Setup!H22 : "1M"
 Setup!I22 : "CURVE.JPY.DTIBOR.1M"
@@ -1193,12 +1224,14 @@ Setup!J22:J24 = COUNTIF(INDEX(Raw_IR!$A:$CZ,0,$C$8),I22)&" rows"
 Setup!K22:K24 = SUMIFS(INDEX(Raw_IR!$A:$CZ,0,$C$12),INDEX(Raw_IR!$A:$CZ,0,$C$8),I22)/10^6
 Setup!L22 = Position!$BA$38
 Setup!M22:M24 = L22-K22
+Setup!P22:Q22 : "Delta"
 Setup!A23 : "ASW held dataset"
 Setup!B23 : "CURVE.JPY.GOVT"
 Setup!C23 = COUNTIF(INDEX(Raw_IR!$A:$CZ,0,$C$8),B23)&" rows"
 Setup!H23 : "3M"
 Setup!I23 : "CURVE.JPY.DTIBOR.3M"
 Setup!L23 = Position!$BC$38
+Setup!P23:Q23 : "Gamma"
 Setup!A24 : "ASW held delta"
 Setup!B24 : "delta_derivative_base"
 Setup!C24 = XMATCH(B24,Raw_IR!$1:$1)
@@ -1208,8 +1241,10 @@ Setup!F24 = E24-D24
 Setup!H24 : "6M"
 Setup!I24 : "CURVE.JPY.DTIBOR.6M"
 Setup!L24 = Position!$BE$38
+Setup!P24:Q24 : "Theta"
 Setup!A25 : "Pillars (Curve: 1 = used for the live curve. Company tenor: tenor in the tenor column of Raw_IR, blank = not in the file)"
 Setup!G25 : "Vega buckets (rows must follow the Position vega grid order)"
+Setup!P25:Q25 : "Vega"
 Setup!A26 : "Pillar"
 Setup!B26 : "Curve"
 Setup!C26 : "Company tenor"
@@ -1320,11 +1355,11 @@ Setup!C60 : "40Y"
 # BondOpt
 BondOpt!A1 : "Bond options (Raw_BondOption, valued at the close of the base date)"
 BondOpt!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Repo: "&IF(Setup!$J$7="","?",TEXT(Setup!$J$7,"0.000")&"% ("&IF(Setup!$I$7="","O/N close","override")&")")&"   HV window: "&Setup!$I$8
-BondOpt!BA2 : "Pillar risk (rows 4-37 = Position pillars, mn/bp, mn/bp2, theta mn/business day)"
-BondOpt!Z3 : "Total"
-BondOpt!AA3:AE3 = SUM(AA6:AA205)
+BondOpt!BA2 : "Pillar risk (rows 4-37 = Position pillars, mn/bp, mn/bp2, theta mn/business day; near-expiry rows (AG) are left out)"
+BondOpt!Z3 : "Total in Close"
+BondOpt!AA3:AE3 = SUMIFS(AA6:AA205,$AG$6:$AG$205,"")
 BondOpt!BA3 : "Pillar"
-BondOpt!BB3 = PosBondRiskGrid($B$6:$B$205,$AB$6:$AB$205,$AC$6:$AC$205,Position!$B$4:$B$37,Position!$CV$4:$CX$37,BaseDate,$AE$6:$AE$205)
+BondOpt!BB3 = PosBondRiskGrid($B$6:$B$205,IF($AG$6:$AG$205="",$AB$6:$AB$205,""),IF($AG$6:$AG$205="",$AC$6:$AC$205,""),Position!$B$4:$B$37,Position!$CV$4:$CX$37,BaseDate,IF($AG$6:$AG$205="",$AE$6:$AE$205,""))
 BondOpt!A4 : "Trade"
 BondOpt!J4 : "Market (close)"
 BondOpt!V4 : "Per 100 face"
@@ -1333,6 +1368,7 @@ BondOpt!AF4:AF5 : "Message"
 BondOpt!AH4 : "Calc: PosBondOptMarket"
 BondOpt!AU4 : "Calc: PosBondOptGreeks"
 BondOpt!BA4:BA37 = Position!$B4
+BondOpt!BF4 : "Calc: PosBondOptPillars (underlying pillar, dP / d2P per 100 face per 1bp compound)"
 BondOpt!A5 : "ID"
 BondOpt!B5 : "Bond"
 BondOpt!C5 : "Type"
@@ -1364,6 +1400,7 @@ BondOpt!AB5 : "Delta face"
 BondOpt!AC5 : "Price gamma"
 BondOpt!AD5 : "Vega (bp vol)"
 BondOpt!AE5 : "Theta (day)"
+BondOpt!AG5 : "Near expiry"
 BondOpt!AH5 : "Coupon"
 BondOpt!AI5 : "Maturity"
 BondOpt!AJ5 : "Close yield"
@@ -1382,6 +1419,7 @@ BondOpt!AW5 : "Gamma"
 BondOpt!AX5 : "Vega"
 BondOpt!AY5 : "Theta"
 BondOpt!AZ5 : "Message"
+BondOpt!BF5 = PosBondOptPillars($B$6:$B$205,Position!$CV$4:$CX$37,BaseDate)
 BondOpt!A6:A205 = LET(v,INDEX(Raw_BondOption!$A$1:$CZ$2000,ROW()-4,Setup!$J$11),IF(v="","",v))
 BondOpt!B6:B205 = LET(v,INDEX(Raw_BondOption!$A$1:$CZ$2000,ROW()-4,Setup!$J$12),IF(v="","",v))
 BondOpt!C6:C205 = LET(v,INDEX(Raw_BondOption!$A$1:$CZ$2000,ROW()-4,Setup!$J$13),IF(v="","",v))
@@ -1403,6 +1441,7 @@ BondOpt!AC6:AC205 = IF(X6="","",I6*X6*H6)
 BondOpt!AD6:AD205 = IF(OR(Y6="",R6=""),"",I6*Y6*P6/100*R6*H6/100)
 BondOpt!AE6:AE205 = IF(Z6="","",I6*Z6/100*H6)
 BondOpt!AF6:AF205 = AS6&IF(AND(AS6<>"",AZ6<>"")," / ","")&AZ6
+BondOpt!AG6:AG205 = IF(OR($B6="",$E6=""),"",IF(AND(ISNUMBER($E6),$E6>BaseDate,$E6<=ExpiryCutoff),"Near",""))
 BondOpt!AH6 = PosBondOptMarket($B$6:$B$205,$E$6:$E$205,$F$6:$F$205,BaseDate,Setup!$J$7,Setup!$I$8)
 BondOpt!AU6 = PosBondOptGreeks($C$6:$C$205,$O$6:$O$205,$G$6:$G$205,$T$6:$T$205,$U$6:$U$205)
 BondOpt!AS6:AS205 format expression: AS6<>""
@@ -1440,8 +1479,8 @@ JGB!P6:P505 format expression: P6<>""
 # FutOpt
 FutOpt!A1 : "JGB futures options (Raw_JGB rows with Holding Type OPT..., valued at the close of the base date)"
 FutOpt!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Repo: "&IF(Setup!$J$7="","?",TEXT(Setup!$J$7,"0.000")&"% ("&IF(Setup!$I$7="","O/N close","override")&")")&"   Pillar: "&Setup!$I$9&"   Lots: 1 lot = 100 mn face of the futures"
-FutOpt!X3 : "Total"
-FutOpt!Y3:AC3 = SUM(Y6:Y205)
+FutOpt!X3 : "Total in Close"
+FutOpt!Y3:AC3 = SUMIFS(Y6:Y205,$AD$6:$AD$205,"")
 FutOpt!A4 : "Holding (Raw_JGB)"
 FutOpt!F4 : "Calc: PosFutOptRisk (futures settle from the DB, vol implied from the mark, Black w/o discount, CTD = min net basis; per 100 face)"
 FutOpt!W4 : "Risk: CTD face = lots x 100 x delta / CF, delta = CTD face x dP / 100, gamma = (lots x 100 x gamma / CF^2 x dP^2 + CTD face x d2P) / 100"
@@ -1458,6 +1497,7 @@ FutOpt!Z5 : "Gamma (mn/bp2)"
 FutOpt!AA5 : "Theta (mn/day)"
 FutOpt!AB5 : "Vega (mn / 1% vol)"
 FutOpt!AC5 : "PV (mn)"
+FutOpt!AD5 : "Near expiry"
 FutOpt!A6 = LET(r,Raw_JGB!$A$2:$CZ$2000,h,INDEX(r,0,Setup!$N$16),IFERROR(FILTER(HSTACK(INDEX(r,0,Setup!$N$15),h,INDEX(r,0,Setup!$N$13),INDEX(r,0,Setup!$N$12),INDEX(r,0,Setup!$N$17)),LEFT(h,3)="OPT"),""))
 FutOpt!W6:W205 = IF(OR($F6="",$U6<>""),"",$C6*100*$M6/$R6)
 FutOpt!X6:X205 = IF(W6="","",$C6*100*$N6/$R6^2)
@@ -1466,7 +1506,137 @@ FutOpt!Z6:Z205 = IF(W6="","",(X6*$S6^2+W6*$T6)/100)
 FutOpt!AA6:AA205 = IF(W6="","",$C6*$P6)
 FutOpt!AB6:AB205 = IF(W6="","",$C6*$O6)
 FutOpt!AC6:AC205 = IF(W6="","",$C6*$L6)
+FutOpt!AD6:AD205 = IF($A6="","",IF(AND(ISNUMBER($D6),$D6>BaseDate,$D6<=ExpiryCutoff),"Near",""))
 FutOpt!U6:U205 format expression: U6<>""
+# Swaption
+Swaption!A1 : "Swaptions (Raw_Swaption, company values at the close of the base date). Near-expiry rows (P) are taken out of Close Swap (Z:AA) and the vega grid (AC:AM)."
+Swaption!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Cutoff: "&IF(ISERROR(ExpiryCutoff),"?",TEXT(ExpiryCutoff,"yyyy-mm-dd"))&"   Units: mn JPY (delta mn/bp, gamma mn/bp2, theta mn/day, vega mn / bp vol)"
+Swaption!Y2 : "Near-expiry company delta / gamma split on the pillars by the forward swap's delta (mn)"
+Swaption!AC2 : "Near-expiry company vega on the Position vega grid (mn / bp vol; expiry x tail by years)"
+Swaption!J3 : "Near total"
+Swaption!K3:O3 = SUMIFS(K6:K205,$P$6:$P$205,"Near")
+Swaption!Y3 : "Pillar"
+Swaption!Z3 = PosSwaptionGrid(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),IF($P$6:$P$205="Near",$L$6:$L$205,""),IF($P$6:$P$205="Near",$M$6:$M$205,""),Position!$B$4:$B$37,Position!$CV$4:$CX$37,BaseDate)
+Swaption!AC3 : "Rows = Position CB4:CB20, columns = CC3:CM3"
+Swaption!R4 : "Calc: PosSwaptionRates at the close (BaseDate), near-expiry rows"
+Swaption!V4 : "Calc: PosSwaptionRates now (TradeDate)"
+Swaption!Y4:Y37 = Position!$B4
+Swaption!AC4 = PosVegaGrid(IF($P$6:$P$205="Near","near",""),$H$6:$H$205&"Y",$I$6:$I$205&"Y",$O$6:$O$205,"near",Position!$CB$4:$CB$20,Position!$CC$3:$CM$3)
+Swaption!A5 : "ID"
+Swaption!B5 : "Type"
+Swaption!C5 : "Side"
+Swaption!D5 : "Expiry"
+Swaption!E5 : "Start"
+Swaption!F5 : "End"
+Swaption!G5 : "Strike (%)"
+Swaption!H5 : "Expiry (y)"
+Swaption!I5 : "Tail (y)"
+Swaption!J5 : "Notional (mn)"
+Swaption!K5 : "PV"
+Swaption!L5 : "Delta"
+Swaption!M5 : "Gamma"
+Swaption!N5 : "Theta"
+Swaption!O5 : "Vega"
+Swaption!P5 : "Near expiry"
+Swaption!R5 = PosSwaptionRates(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),Position!$CV$4:$CX$37,BaseDate)
+Swaption!V5 = PosSwaptionRates(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),Position!$CV$4:$CX$37,TradeDate)
+Swaption!A6:A205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$11),IF(v="","",v))
+Swaption!B6:B205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$12),IF(v="","",v))
+Swaption!C6:C205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$13),IF(v="","",v))
+Swaption!D6:D205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$14),IF(v="","",v))
+Swaption!E6:E205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$15),IF(v="","",v))
+Swaption!F6:F205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$16),IF(v="","",v))
+Swaption!G6:G205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$17),IF(v="","",v*100))
+Swaption!H6:H205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$18),IF(v="","",v))
+Swaption!I6:I205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$19),IF(v="","",v))
+Swaption!J6:J205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$20),IF(v="","",v/10^6))
+Swaption!K6:K205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$21),IF(v="","",v/10^6))
+Swaption!L6:L205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$22),IF(v="","",v/10^6))
+Swaption!M6:M205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$23),IF(v="","",v/10^6))
+Swaption!N6:N205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$24),IF(v="","",v/10^6))
+Swaption!O6:O205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$25),IF(v="","",v/10^6))
+Swaption!P6:P205 = IF($D6="","",IF(AND(ISNUMBER($D6),$D6>BaseDate,$D6<=ExpiryCutoff),"Near",""))
+# Expiry
+Expiry!A1 : "Near-expiry options (taken out of Close / PL on Position; valued at the base-date close)"
+Expiry!A2 = "Trade date: "&TEXT(TradeDate,"yyyy-mm-dd")&"   Base date: "&TEXT(BaseDate,"yyyy-mm-dd")&"   Cutoff: "&TEXT(ExpiryCutoff,"yyyy-mm-dd")&" (Setup I4 = "&Setup!$I$4&" bd)"&"   Distance = compound yield bp from the close to the strike (now = minus the Bond move of the pillar). Delta: mn/bp, Gamma: mn/bp2, PV / PL: mn"
+Expiry!N3 : "Total"
+Expiry!O3:V3 = SUM(O6:O205)
+Expiry!AM3 : "Total"
+Expiry!AN3:AU3 = SUM(AN6:AN205)
+Expiry!BJ3 : "Total"
+Expiry!BK3:BQ3 = SUM(BK6:BK205)
+Expiry!A4 : "Bond options (BondOpt)"
+Expiry!Y4 : "JGB futures options (FutOpt; exercise = futures, delta via CTD / CF on the Setup I9 pillar)"
+Expiry!AW4 : "Swaptions (Swaption sheet; company greeks; exercise = the underlying swap, distance = strike - forward swap rate)"
+Expiry!A5 : "ID"
+Expiry!B5 : "Bond"
+Expiry!C5 : "Type"
+Expiry!D5 : "Side"
+Expiry!E5 : "Expiry"
+Expiry!F5 : "Days (bd)"
+Expiry!G5 : "Strike"
+Expiry!H5 : "Notional (mn)"
+Expiry!I5 : "Fwd close"
+Expiry!J5 : "Pillar"
+Expiry!K5 : "Bond move (bp)"
+Expiry!L5 : "Dist. close (bp)"
+Expiry!M5 : "Dist. now (bp)"
+Expiry!N5 : "Now"
+Expiry!O5 : "Delta if exercised"
+Expiry!P5 : "Delta now"
+Expiry!Q5 : "Close delta"
+Expiry!R5 : "Close gamma"
+Expiry!S5 : "Theta (day)"
+Expiry!T5 : "PV close"
+Expiry!U5 : "Intrinsic now"
+Expiry!V5 : "PL vs close"
+Expiry!Y5 : "Name"
+Expiry!Z5 : "Contract"
+Expiry!AA5 : "Type"
+Expiry!AB5 : "Last trade"
+Expiry!AC5 : "Days (bd)"
+Expiry!AD5 : "Strike"
+Expiry!AE5 : "Lots"
+Expiry!AF5 : "Futures close"
+Expiry!AG5 : "CTD"
+Expiry!AH5 : "CF"
+Expiry!AI5 : "Pillar"
+Expiry!AJ5 : "Bond move (bp)"
+Expiry!AK5 : "Dist. close (bp)"
+Expiry!AL5 : "Dist. now (bp)"
+Expiry!AM5 : "Now"
+Expiry!AN5 : "Delta if exercised"
+Expiry!AO5 : "Delta now"
+Expiry!AP5 : "Close delta"
+Expiry!AQ5 : "Close gamma"
+Expiry!AR5 : "Theta (day)"
+Expiry!AS5 : "PV close"
+Expiry!AT5 : "Intrinsic now"
+Expiry!AU5 : "PL vs close"
+Expiry!AW5 : "ID"
+Expiry!AX5 : "Type"
+Expiry!AY5 : "Side"
+Expiry!AZ5 : "Expiry"
+Expiry!BA5 : "Days (bd)"
+Expiry!BB5 : "Start"
+Expiry!BC5 : "End"
+Expiry!BD5 : "Strike (%)"
+Expiry!BE5 : "Notional (mn)"
+Expiry!BF5 : "Fwd close (%)"
+Expiry!BG5 : "Fwd now (%)"
+Expiry!BH5 : "Dist. close (bp)"
+Expiry!BI5 : "Dist. now (bp)"
+Expiry!BJ5 : "Now"
+Expiry!BK5 : "Delta if exercised"
+Expiry!BL5 : "Delta now"
+Expiry!BM5 : "Close delta"
+Expiry!BN5 : "Close gamma"
+Expiry!BO5 : "Theta (day)"
+Expiry!BP5 : "Vega"
+Expiry!BQ5 : "PV close"
+Expiry!A6 = IF(COUNTIF(BondOpt!$AG$6:$AG$205,"Near")=0,"(none)",LET(t,FILTER(HSTACK(BondOpt!$A$6:$I$205,BondOpt!$O$6:$O$205,BondOpt!$AA$6:$AC$205,BondOpt!$AE$6:$AE$205,BondOpt!$BF$6:$BH$205),BondOpt!$AG$6:$AG$205="Near"),sg,INDEX(t,,9),cp,IF(UPPER(LEFT(INDEX(t,,3),1))="C",1,-1),k,INDEX(t,,7),f,INDEX(t,,10),h,INDEX(t,,8),e,INDEX(t,,12),pil,INDEX(t,,15),dp,INDEX(t,,16),ddp,INDEX(t,,17),mv,XLOOKUP(pil,Position!$B$4:$B$37,Position!$C$4:$C$37,0)*1,dist,(k-f)/dp,x,cp*(f+dp*mv-k),dex,sg*cp*h*dp/100,iv,sg*IF(x>0,x,0)/100*h,HSTACK(INDEX(t,,1),INDEX(t,,2),INDEX(t,,3),INDEX(t,,4),INDEX(t,,5),PosBusinessDaysTo(TradeDate,INDEX(t,,5)),k,h,f,pil,mv,dist,dist-mv,IF(x>0,"ITM","OTM"),dex,IF(x>0,dex,0),e*dp/100,(INDEX(t,,13)*dp^2+e*ddp)/100,INDEX(t,,14),INDEX(t,,11),iv,iv-INDEX(t,,11))))
+Expiry!Y6 = IF(COUNTIF(FutOpt!$AD$6:$AD$205,"Near")=0,"(none)",LET(t,FILTER(HSTACK(FutOpt!$A$6:$E$205,FutOpt!$F$6:$U$205,FutOpt!$Y$6:$AC$205),FutOpt!$AD$6:$AD$205="Near"),n,INDEX(t,,3),cp,IF(UPPER(LEFT(INDEX(t,,7),1))="C",1,-1),k,INDEX(t,,8),f,INDEX(t,,9),cf,INDEX(t,,18),dp,INDEX(t,,19),mv,XLOOKUP(Setup!$I$9,Position!$B$4:$B$37,Position!$C$4:$C$37,0)*1+0*n,dist,(k-f)*cf/dp,x,cp*(f+dp/cf*mv-k),dex,cp*n*100/cf*dp/100,iv,n*IF(x>0,x,0),HSTACK(INDEX(t,,1),INDEX(t,,6),INDEX(t,,7),INDEX(t,,4),PosBusinessDaysTo(TradeDate,INDEX(t,,4)),k,n,f,INDEX(t,,17),cf,IF(ISNUMBER(n),Setup!$I$9,Setup!$I$9),mv,dist,dist-mv,IF(x>0,"ITM","OTM"),dex,IF(x>0,dex,0),INDEX(t,,22),INDEX(t,,23),INDEX(t,,24),INDEX(t,,26),iv,iv-INDEX(t,,26))))
+Expiry!AW6 = IF(COUNTIF(Swaption!$P$6:$P$205,"Near")=0,"(none)",LET(t,FILTER(HSTACK(Swaption!$A$6:$O$205,Swaption!$R$6:$S$205,Swaption!$V$6:$V$205),Swaption!$P$6:$P$205="Near"),bs,IF(UPPER(LEFT(INDEX(t,,3),1))="B",1,-1),cp,IF(UPPER(LEFT(INDEX(t,,2),1))="P",1,-1),k,INDEX(t,,7),fc,INDEX(t,,16),fn,INDEX(t,,18),n,INDEX(t,,10),x,cp*(fn-k),dex,-bs*cp*n*INDEX(t,,17),HSTACK(INDEX(t,,1),INDEX(t,,2),INDEX(t,,3),INDEX(t,,4),PosBusinessDaysTo(TradeDate,INDEX(t,,4)),INDEX(t,,5),INDEX(t,,6),k,n,fc,fn,(k-fc)*100,(k-fn)*100,IF(x>0,"ITM","OTM"),dex,IF(x>0,dex,0),INDEX(t,,12),INDEX(t,,13),INDEX(t,,14),INDEX(t,,15),INDEX(t,,11))))
 # Raw_IR
 # Raw_IRVOL
 # Raw_Swaption
