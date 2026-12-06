@@ -11,7 +11,7 @@
 ■ 計算(すべて基準日の引け)
   1. 先物の価格 F = DBの基準日の清算値(fut_settles、朝バッチが期近から3限月を取る)。
   2. 期間 T = 取引最終日までの営業日数 / 252(現物オプションと同じ term.option_term)。
-  3. ボラ = 会社の評価値を再現するBlack式(割引なし)の価格ボラ(pricer.implied_price_vol。LiveScreenと共用)。
+  3. ボラ = 会社の評価値を再現するBlack式(割引なし)の価格ボラ(pricer.implied_price_vol。BondOption.xlsmのFutOptシートと共用)。
      大阪取引所の先物オプションはアメリカン型だが、ヨーロピアンで近似する(2026-11-23、ユーザー了承)。
   4. グリークス = 現物オプションと同じ pricer.black_greeks(先物の価格での デルタ・ガンマ・ベガ・セータ)。
   5. 金利のリスクへの換算: 先物 ≈ CTDの単価 ÷ 交換係数(CF)なので、CTDの複利1bpあたりの単価の変化 dP・2階 d2P
@@ -27,7 +27,7 @@ import re
 from datetime import date
 from typing import List, NamedTuple, Optional, Sequence
 
-from engine.common import jgb_futures
+from engine.common import futures_ctd, jgb_futures
 from engine.common.option import term
 from engine.common.option.bond import pricer
 from engine.position.bonds import BondPosition, bond_risk
@@ -68,15 +68,8 @@ class Ctd(NamedTuple):
 
 
 def ctd_for(store, contract: jgb_futures.Contract, futures_price: float, base_date: date, repo: float) -> Ctd:
-    """基準日の受渡適格銘柄(DBの引け値)からCTDを決め、その dP・d2P を返す。"""
-    quotes = [
-        jgb_futures.BondQuote(b.code, b.coupon, b.maturity, b.close_yield)
-        for b in store.jgb_master(base_date)
-        if b.code.upper().startswith(jgb_futures.DELIVERABLE_PREFIX) and b.close_date == base_date
-    ]
-    row = jgb_futures.cheapest(jgb_futures.basis_table(contract, futures_price, base_date, quotes, repo))
-    if row is None:
-        raise ValueError(f"{contract.label}限の受渡適格銘柄の{base_date}の引け値がDBにありません")
+    """基準日の受渡適格銘柄(DBの引け値)からCTDを決め(engine/common/futures_ctd.py)、その dP・d2P を返す。"""
+    row = futures_ctd.ctd_row(store, contract, futures_price, base_date, repo)
     r = bond_risk(store, BondPosition(row.code, 100.0), base_date)
     return Ctd(row.code, row.conversion_factor, r.dp, r.d2p)
 

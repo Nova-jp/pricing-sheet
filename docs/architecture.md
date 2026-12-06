@@ -151,9 +151,9 @@ engine/
   fwd/             # SwapAnalysis.xlsm固有のFwd(NyMy)の監視とヒストリカル(3方式)
   fut/             # SwapAnalysis.xlsm固有の長期国債先物(つなぎ足・CTDのベーシスのヒストリカル・限月の重ね合わせ)
   boj/             # SwapAnalysis.xlsm固有のBOJ会合スワップとスポットのずれ
-  bond_option/     # BondOption.xlsm固有の現物オプションの表UDF(計算の部品は common/option/bond/)
+  bond_option/     # BondOption.xlsm固有の現物オプションの表UDFと国債先物オプションの板(FutOpt。計算の部品は common/option/bond/)
   position/        # PositionSheet.xlsm固有のポジション・リスク管理(会社のリスクの抽出+日中の取引のデルタ・ガンマ+現物オプションのグリークス+国債先物オプション+Fwdのスポット換算)
-  live_screen/     # LiveScreen.xlsm固有のリアルタイムの画面(スポットの日付・日数の調整幅・プレミアム→σ√T・国債先物オプションの板のボラ。自動計算+RtGet)
+  live_screen/     # LiveScreen.xlsm固有のリアルタイムの画面(スポットの日付・日数の調整幅・プレミアム→σ√T。自動計算+RtGet)
 ```
 
 
@@ -179,6 +179,7 @@ engine/
 | `jgb_source.py` | LSEG(`lseg.data`のデスクトップセッション)からJGB全銘柄の銘柄情報と引け値(みずほ`=MZST`の履歴の単利、無い日は大和`=DWAT`→`{RIC}JCL`で補う)を取得する(朝バッチの④。毎朝は昨日までの直近10日分、`settings.toml`の開始日からの過去分が足りなければそれも同じ取り方) |
 | `asw.py` | JGBのASW = 現物の複利 − MMSの部品(T+1受渡の単価・複利`spot_bond`、T+2起算・償還日満期のMMS`mms_rate`。ASWPricerシートも使う)と、朝バッチの⑨(カーブと引け値のそろう全日付×全銘柄のPA/SAのASWを`asw_quotes`に保存。入力が変わった日だけ計算し、全日付で約40秒・以後は1日0.1秒程度)。定義はNeonの`ASW_data`と同じ(現物側はJSDAの平均値の代わりにDBの引け値) |
 | `jgb_futures.py` | 長期国債先物の規約と計算(LSEGに依存しない): 限月・受渡適格銘柄・交換係数・ベーシス・CTD(ネットベーシス最小)・レポの階段・つなぎ足・先物オプションの原資産と取引最終日。規則はモジュールのdocstring、判断の理由は[analysis.md](analysis.md)の「長期国債先物のベーシス」 |
+| `futures_ctd.py` | 長期国債先物のCTD(基準日の引けでネットベーシス最小)とCTDを決めるレポの推定(TONA実績の段)をDBから決める。PositionSheetのFutOptとBondOptionのFutOptが共用 |
 | `invoice_spread.py` | 長期国債先物のインボイススプレッド = CTDの先物インプライド複利(受渡日に先物×CFで受け渡す複利)− フォワードMMS(受渡日起算・CTD償還日満期、ASWのMMSと同じ規約)。ASWPricerの上の欄と、朝バッチの日次の値(`fut_invoice`、FutInvoiceシートが読む)が使う。定義の理由は[analysis.md](analysis.md)の「インボイススプレッド」 |
 | `reference_rate.py` | ASWのリファレンス: 償還日に一番近い1Y以上の年限のスポットのスワップと、カーブに使ったそのレート(ASWPricerの銘柄の表・インボイススプレッドの欄のref tenor・ref rate)。選び方は[pricing.md](pricing.md)の「ASWPricerシート」 |
 | `futures_source.py` | LSEGから長期国債先物の限月ごとの清算値を取得する(朝バッチの⑤) |
@@ -227,7 +228,8 @@ engine/
 | `test_bond_option.py` | 現物オプション(ローカルにサンプルがあればプライサーとの一致も) |
 | `test_bond_option_hv.py` | 現物オプションのVol ratio(現物とスワップのHVの比) |
 | `test_position.py` | ポジション・リスク管理 |
-| `test_live_screen.py` | LiveScreen(スポットの日付・日数の調整幅・プレミアム→σ√Tと日数・先物オプションの気配→価格ボラ) |
+| `test_live_screen.py` | LiveScreen(スポットの日付・日数の調整幅・プレミアム→σ√Tと日数) |
+| `test_bond_option_futopt.py` | BondOptionのFutOpt(限月の規則・気配→価格ボラ・残りの営業日数・レポの推定・CTD) |
 | `test_position_bond_option.py` | ポジション・リスク管理の現物オプション(グリークス・ピラーへの分解)と会社のベガの振り分け |
 | `test_position_futopt.py` | ポジション・リスク管理の国債先物オプション(銘柄名の読み方・評価値からのボラ・CTDでの換算) |
 | `test_template.py`・`test_udf_arg_names.py` | 雛形の作成と検査、UDFの引数名 |
