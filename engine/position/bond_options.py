@@ -11,6 +11,8 @@ Bondのデルタ・ガンマとセータに足す(ユーザー決定、2026-11-1
                 スワップションのボラ(補間), Vol ratio, T, message]
   greeks_rows : 行ごとの [プレミアム, デルタ, ガンマ, ベガ, セータ, message](額面100円あたり、Black式)
   pillar_risk : 銘柄ごとの「デルタ換算の額面」「価格のガンマ」「セータ」→ ピラーごとの [デルタ, ガンマ, セータ]
+                (満期が近い行はシートが空欄にして渡す = Closeから外す。docs/position.md の「満期が近いオプション」)
+  row_pillars : 行ごとの [載せるピラー, dP, d2P](Expiryシートの行使されたときのデルタ・ストライクまでの距離)
 
 ■ 日付・市場データ(すべて基準日 = 会社のリスクの基準日の引け)
   取引日 t0 = 基準日、スポット受渡日 = t0のT+1、行使後の受渡日 se = 約定のEffectiveDate。
@@ -211,6 +213,31 @@ class PillarRisk(NamedTuple):
 
 def _float_or_zero(value) -> float:
     return 0.0 if udf_common._is_blank(value) else float(value)
+
+
+ROW_PILLAR_HEADER = ["Pillar", "dP", "d2P"]
+
+
+def row_pillars(curves: CurveSet, store, codes: Sequence) -> List[list]:
+    """行ごとの [載せるピラー, dP, d2P](額面100円あたりの複利1bpの単価の変化とその2階。pillar_risk と同じ値)。
+    満期が近いオプションの一覧(Expiryシート)で、行使されたときのデルタ・ストライクまでの距離(bp)に使う。
+    銘柄が空欄の行は空欄、エラーの行はピラーの列にメッセージ。"""
+    pillars = pillar_dates(curves.bump_labels, curves.spot_date)
+    cache: Dict[str, list] = {}
+    out: List[list] = []
+    for code in _column(codes):
+        if udf_common._is_blank(code):
+            out.append(["", "", ""])
+            continue
+        key = _code(code)
+        if key not in cache:
+            try:
+                r = bond_risk(store, BondPosition(key, 100.0), curves.valuation_date)
+                cache[key] = [bucket(r.maturity, pillars).upper(), r.dp, r.d2p]
+            except Exception as ex:  # 行ごとにメッセージを出して他の行は続ける
+                cache[key] = [f"{key}: {ex}", "", ""]
+        out.append(list(cache[key]))
+    return out
 
 
 def pillar_risk(curves: CurveSet, store, codes: Sequence, faces: Sequence, price_gammas: Sequence,

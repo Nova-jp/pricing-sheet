@@ -255,6 +255,19 @@ class CloseRatesTest(unittest.TestCase):
         with mock.patch.object(udf_common, "_today", lambda: date(2026, 9, 28)):
             self.assertEqual(udf.PosBusinessDays(FRIDAY), 1)  # 空欄 = 今日
 
+    def test_expiry_cutoff_and_days_to(self):
+        monday, friday = date(2026, 10, 5), date(2026, 10, 9)
+        self.assertEqual(udf.PosExpiryCutoff(monday, 0), monday)  # 0 = 取引日に満期のものだけ
+        self.assertEqual(udf.PosExpiryCutoff(monday, 3), date(2026, 10, 8))
+        self.assertEqual(udf.PosExpiryCutoff(friday, 1), date(2026, 10, 13))  # 週末と10/12(スポーツの日)を飛ばす
+        for bad in (-1, 1.5, "x"):
+            with self.assertRaises(ValueError):
+                udf.PosExpiryCutoff(monday, bad)
+        with self.assertRaises(ValueError):
+            udf.PosExpiryCutoff(None, 1)
+        out = udf.PosBusinessDaysTo(friday, [friday, date(2026, 10, 13), None, date(2026, 10, 8)])
+        self.assertEqual(out, [[0], [1], [""], [-1]])
+
     def test_company_vega_grid_udf(self):
         out = udf.PosVegaGrid(["A", "A"], ["1M", "3D"], ["1Y", "1Y"], [2e6, 1e6], "A", ["1W", "2W", "1M"], ["1Y"])
         self.assertEqual(out, [[1e6], [""], [2e6]])
