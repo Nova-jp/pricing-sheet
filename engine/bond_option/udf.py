@@ -84,7 +84,7 @@ def JapanHolidays(start_date, end_date) -> List[list]:
 @xw.func
 def JgbForwardRisk(coupon, maturity, forward_dirty, forward_settle) -> List[list]:
     """[先渡複利(%), 先渡DD, 先渡MD, 先渡のd²P/dy²(利回り1%の2乗あたり)](横にスピル)。
-    forward_dirty は先渡dirty、forward_settle は行使後の受渡日。"""
+    forward_dirty は先渡dirty、forward_settle は行使後の受渡日。単独の確認用(FutOptシートは FutOptRisk)。"""
     d = pricer.forward_duration(
         _jgb(coupon, maturity), _number(forward_dirty, "先渡dirty"), _date(forward_settle, "行使後の受渡日"),
     )
@@ -279,7 +279,7 @@ def _price(value, name: str) -> float:
 def FutOptContract(option_month) -> List[list]:
     """
     先物オプションの限月 → 縦に [Underlying(原資産の先物のRIC。1・2月限は3月限), Expiry(取引最終日 = 限月の前月の
-    最終営業日), Delivery(原資産の先物の受渡日 = CTDの先渡の起点)]。option_month: 限月の月の日付(日は使わない)。
+    最終営業日), Delivery(原資産の先物の受渡日 = CTDの先渡複利の起点)]。option_month: 限月の月の日付(日は使わない)。
     暦だけで決まる(大阪取引所の規則)ので日付を受け取らない。
     """
     d = udf_common._to_date(option_month)
@@ -318,6 +318,21 @@ def FutOptVol(option_type, futures, strikes, bids, asks, bus_days) -> List[list]
         option_type, _price(futures, "先物の値"), strikes or [], bids or [], asks or [], days / term.TRADING_DAYS,
     )
     return [["" if v is None else v for v in row] for row in rows] or [[""]]
+
+
+@xw.func
+def FutOptRisk(coupon, maturity, forward_dirty, delivery, risk_start) -> List[list]:
+    """
+    CTDの [先渡複利(%), DD, MD, d²P/dy²](横にスピル。bp vol の換算に使う)。
+    利回りは先物の受渡日(delivery)起点の先渡dirty(先物 × CF + 受渡日の経過利子)から、DD・MD・CXはその利回りのまま
+    risk_start(取引最終日の翌営業日)起点。先物を「持った日のCTDの現物」とみなす取り決め(docs/decisions.md)。
+    結果は引数だけで決まる(日付を受け取らない)。
+    """
+    d = pricer.futures_option_duration(
+        _jgb(coupon, maturity), _number(forward_dirty, "先渡dirty"), _date(delivery, "先物の受渡日"),
+        _date(risk_start, "リスクの起点"),
+    )
+    return [list(d)]
 
 
 @xw.func

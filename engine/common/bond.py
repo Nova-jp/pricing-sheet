@@ -120,6 +120,14 @@ def compound_yield(bond: Jgb, dirty: float, settle: date, truncate: bool = True)
     return truncate3(y * 100) if truncate else y * 100
 
 
+def dirty_price(bond: Jgb, compound_yield_pct: float, settle: date) -> float:
+    """半年複利(%、compound_yieldの値)での利含み単価(額面100円、受渡日起点。dollar_durationと同じ利回り・日数)。"""
+    b = ql_bond(bond, "no_leap")
+    rate = ql.InterestRate(compound_yield_pct / 100, NO_LEAP, ql.Compounded, ql.Semiannual)
+    qd = _qd(settle)
+    return ql.BondFunctions.cleanPrice(b, rate, qd) + ql.BondFunctions.accruedAmount(b, qd)
+
+
 def dollar_duration(bond: Jgb, compound_yield_pct: float, settle: date) -> float:
     """半年複利(%、compound_yieldの値)での DD = −dP/dy(利含み単価、額面100円、利回り1%あたり)。"""
     b = ql_bond(bond, "no_leap")

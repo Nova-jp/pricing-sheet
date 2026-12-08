@@ -517,7 +517,7 @@ RangeFwd!K8:K107 validation list: "Call,Put"
 FutOpt!A1 : "JGB futures options (manual calc: F9)"
 FutOpt!D1 : "Calculated"
 FutOpt!E1 = NOW()
-FutOpt!A2 : "Yellow = input. Option month: any date in the month (monthly; Jan/Feb options are on the Mar futures). Code = JB + month code (F G H J K M N Q U V X Z) + last digit of the year, C/P = call/put. Futures used = override (yellow) if entered, else the last trade (LSEG CF_LAST); purple = override. A Bid/Ask premium can be typed over its formula: the premium and its bp vol turn purple with a dotted box (restore: copy the formula from the row above, Ctrl+D). Center strike: blank = ATM, 15 strikes each side (0.25 steps). Quotes = LSEG RtGet (OSE), updated on F9 (press F9 twice after opening). Each Bid/Ask set = quoted premium and its bp vol (bp/business day = Black price vol x Fwd clean / DD / sqrt(252)); bp vol columns are heat-mapped per column (red = high, blue = low: red bid = rich bid, blue ask = cheap offer). Last = last trade (LSEG CF_LAST, grey = an earlier day). CTD = net basis min on the previous close (fixed intraday), Fwd clean = futures x CF, DD = forward DD of the CTD from the futures delivery date. Price vols, RICs and reference fields are grouped on the right."
+FutOpt!A2 : "Yellow = input. Option month: any date in the month (monthly; Jan/Feb options are on the Mar futures). Code = JB + month code (F G H J K M N Q U V X Z) + last digit of the year, C/P = call/put. Futures used = override (yellow) if entered, else the last trade (LSEG CF_LAST); purple = override. A Bid/Ask premium can be typed over its formula: the premium and its bp vol turn purple with a dotted box (restore: copy the formula from the row above, Ctrl+D). Center strike: blank = ATM, 15 strikes each side (0.25 steps). Quotes = LSEG RtGet (OSE), updated on F9 (press F9 twice after opening). Each Bid/Ask set = quoted premium and its bp vol (bp/business day = Black price vol x Fwd clean / DD / sqrt(252)); bp vol columns are heat-mapped per column (red = high, blue = low: red bid = rich bid, blue ask = cheap offer). Last = last trade (LSEG CF_LAST, grey = an earlier day). CTD = net basis min on the previous close (fixed intraday), Fwd clean = futures x CF, DD = DD of the CTD from the risk start (expiry + 1 business day: the futures are treated as the CTD bond held from then, the same axis as the cash options), at the forward yield from the futures delivery date. Price vols, RICs and reference fields are grouped on the right."
 FutOpt!A3 : "Option month"
 FutOpt!C3 : 46388
 FutOpt!E3 : "Center strike"
@@ -657,73 +657,79 @@ FutOpt!A11 : "Option code"
 FutOpt!C11 = "JB"&MID("FGHJKMNQUVXZ",MONTH($C$3),1)&RIGHT(YEAR($C$3),1)
 FutOpt!E11 : "Coupon (%)"
 FutOpt!I11 : "Fwd yield (%)"
-FutOpt!K11 = TRANSPOSE(JgbForwardRisk($G$11,$G$12,$K$10,$C$10))
+FutOpt!K11 = TRANSPOSE(FutOptRisk($G$11,$G$12,$K$10,$C$10,$K$15))
 FutOpt!M11 : "Step start"
 FutOpt!Q11 : "Option code"
 FutOpt!S11 = "JB"&MID("FGHJKMNQUVXZ",MONTH($S$3),1)&RIGHT(YEAR($S$3),1)
 FutOpt!U11 : "Coupon (%)"
 FutOpt!Y11 : "Fwd yield (%)"
-FutOpt!AA11 = TRANSPOSE(JgbForwardRisk($W$11,$W$12,$AA$10,$S$10))
+FutOpt!AA11 = TRANSPOSE(FutOptRisk($W$11,$W$12,$AA$10,$S$10,$AA$15))
 FutOpt!AG11 : "Option code"
 FutOpt!AI11 = "JB"&MID("FGHJKMNQUVXZ",MONTH($AI$3),1)&RIGHT(YEAR($AI$3),1)
 FutOpt!AK11 : "Coupon (%)"
 FutOpt!AO11 : "Fwd yield (%)"
-FutOpt!AQ11 = TRANSPOSE(JgbForwardRisk($AM$11,$AM$12,$AQ$10,$AI$10))
+FutOpt!AQ11 = TRANSPOSE(FutOptRisk($AM$11,$AM$12,$AQ$10,$AI$10,$AQ$15))
 FutOpt!A12 : "Futures Bid"
 FutOpt!C12 = _xll.RtGet("IDN",$C$8,"BID")
 FutOpt!E12 : "Maturity"
-FutOpt!I12 : "Fwd DD"
+FutOpt!I12 : "DD"
 FutOpt!M12 : "TONA as of"
 FutOpt!Q12 : "Futures Bid"
 FutOpt!S12 = _xll.RtGet("IDN",$S$8,"BID")
 FutOpt!U12 : "Maturity"
-FutOpt!Y12 : "Fwd DD"
+FutOpt!Y12 : "DD"
 FutOpt!AG12 : "Futures Bid"
 FutOpt!AI12 = _xll.RtGet("IDN",$AI$8,"BID")
 FutOpt!AK12 : "Maturity"
-FutOpt!AO12 : "Fwd DD"
+FutOpt!AO12 : "DD"
 FutOpt!A13 : "Futures Ask"
 FutOpt!C13 = _xll.RtGet("IDN",$C$8,"ASK")
 FutOpt!E13 : "CF"
-FutOpt!I13 : "Fwd MD"
+FutOpt!I13 : "MD"
 FutOpt!M13 : "Repo override (%)"
 FutOpt!Q13 : "Futures Ask"
 FutOpt!S13 = _xll.RtGet("IDN",$S$8,"ASK")
 FutOpt!U13 : "CF"
-FutOpt!Y13 : "Fwd MD"
+FutOpt!Y13 : "MD"
 FutOpt!AG13 : "Futures Ask"
 FutOpt!AI13 = _xll.RtGet("IDN",$AI$8,"ASK")
 FutOpt!AK13 : "CF"
-FutOpt!AO13 : "Fwd MD"
+FutOpt!AO13 : "MD"
 FutOpt!A14 : "Futures Last"
 FutOpt!C14 = _xll.RtGet("IDN",$C$8,"CF_LAST")
 FutOpt!E14 : "ATM strike"
 FutOpt!G14 = MROUND($K$4,0.25)
-FutOpt!I14 : "Fwd CX"
+FutOpt!I14 : "CX"
 FutOpt!M14 : "Repo used (%)"
 FutOpt!O14 = IF($O$13="",$O$10,$O$13)
 FutOpt!Q14 : "Futures Last"
 FutOpt!S14 = _xll.RtGet("IDN",$S$8,"CF_LAST")
 FutOpt!U14 : "ATM strike"
 FutOpt!W14 = MROUND($AA$4,0.25)
-FutOpt!Y14 : "Fwd CX"
+FutOpt!Y14 : "CX"
 FutOpt!AG14 : "Futures Last"
 FutOpt!AI14 = _xll.RtGet("IDN",$AI$8,"CF_LAST")
 FutOpt!AK14 : "ATM strike"
 FutOpt!AM14 = MROUND($AQ$4,0.25)
-FutOpt!AO14 : "Fwd CX"
+FutOpt!AO14 : "CX"
 FutOpt!A15 : "Futures settle"
 FutOpt!C15 = _xll.RtGet("IDN",$C$8,"SETTLE")
 FutOpt!E15 : "Center used"
 FutOpt!G15 = IF($G$3="",$G$14,$G$3)
+FutOpt!I15 : "Risk start"
+FutOpt!K15 = WORKDAY($C$9,1,Holidays)
 FutOpt!Q15 : "Futures settle"
 FutOpt!S15 = _xll.RtGet("IDN",$S$8,"SETTLE")
 FutOpt!U15 : "Center used"
 FutOpt!W15 = IF($W$3="",$W$14,$W$3)
+FutOpt!Y15 : "Risk start"
+FutOpt!AA15 = WORKDAY($S$9,1,Holidays)
 FutOpt!AG15 : "Futures settle"
 FutOpt!AI15 = _xll.RtGet("IDN",$AI$8,"SETTLE")
 FutOpt!AK15 : "Center used"
 FutOpt!AM15 = IF($AM$3="",$AM$14,$AM$3)
+FutOpt!AO15 : "Risk start"
+FutOpt!AQ15 = WORKDAY($AI$9,1,Holidays)
 FutOpt!A17 = $C$11&"C (Call)"
 FutOpt!H17 = TEXT($C$3,"mmm yy")
 FutOpt!I17 = $C$11&"P (Put)"

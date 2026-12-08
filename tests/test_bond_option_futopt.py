@@ -18,7 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from engine.bond_option import futures_options, udf  # noqa: E402
-from engine.common import futures_ctd, jgb_futures, udf_common  # noqa: E402
+from engine.common import bond, futures_ctd, jgb_futures, udf_common  # noqa: E402
 from engine.common.historical_store import HistoricalStore  # noqa: E402
 from engine.common.jgb_source import JgbClose, JgbRecord  # noqa: E402
 from engine.common.option import term  # noqa: E402
@@ -75,6 +75,27 @@ class ContractAndVolTest(unittest.TestCase):
             udf.FutOptVol("Call", 128.08, [128.0], [0.4], [0.45], 0)
         with self.assertRaisesRegex(ValueError, "行数"):
             futures_options.vol_rows("Call", 128.0, [128.0], [0.4], [], t)
+
+    def test_risk_from_expiry(self):
+        """FutOptRisk: 利回りは先物の受渡日起点の先渡複利、DD・MD・CXはその利回りのまま取引最終日の翌営業日起点。"""
+        coupon, maturity = 0.8, date(2034, 3, 20)
+        jgb = pricer.Jgb(coupon, maturity)
+        delivery, risk_start = date(2027, 3, 23), date(2027, 1, 4)
+        dirty = 125.72 * 0.706302 + bond.accrued_interest(jgb, delivery)
+        y, dd, md, cx = udf.FutOptRisk(coupon, maturity, dirty, delivery, risk_start)[0]
+        at_delivery = pricer.forward_duration(jgb, dirty, delivery)
+        self.assertEqual(y, at_delivery.compound_yield)  # 利回りは受渡日起点のまま
+        self.assertAlmostEqual(dd, pricer.dollar_duration(jgb, y, risk_start), places=12)
+        self.assertAlmostEqual(md, dd / pricer.dirty_price(jgb, y, risk_start) * 100, places=12)
+        self.assertAlmostEqual(cx, pricer.dollar_convexity(jgb, y, risk_start), places=12)
+        self.assertGreater(dd, at_delivery.dollar_duration)  # 起点が早いぶん長い
+        # 起点を受渡日にすれば利回り・DD・CXは現物オプションと同じ forward_duration(MDの分母は切り捨てた利回りでの単価)
+        same = udf.FutOptRisk(coupon, maturity, dirty, delivery, delivery)[0]
+        self.assertEqual([same[0], same[1], same[3]],
+                         [at_delivery.compound_yield, at_delivery.dollar_duration, at_delivery.dollar_convexity])
+        self.assertAlmostEqual(same[2], at_delivery.modified_duration, places=3)
+        with self.assertRaisesRegex(ValueError, "リスクの起点"):
+            udf.FutOptRisk(coupon, maturity, dirty, delivery, "")
 
 
 class RepoAndCtdTest(unittest.TestCase):
