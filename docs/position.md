@@ -368,6 +368,8 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
 - **範囲**: 満期(現物オプションは行使日、先物オプションは取引最終日)が基準日より後で、取引日の N 営業日後以前
   (SetupのI4 = N、黄色。0なら取引日に満期のものだけ。J4が境目の日付 `ExpiryCutoff` = `PosExpiryCutoff(TradeDate, N)`)。
   営業日で数える(ユーザー決定)。基準日以前のものは今までどおり`Expired`で計算しない。
+  J4が日付でない(エラー・文字列)ときは、Nearの列(BondOpt AG・FutOpt AD・Swaption P)が`#N/A`になり、Closeの合計もエラーになる
+  (数値と文字列の比較は常にTRUEなので、確かめないと全部Nearになって黙って外れる)。
 - **外し方**: 基準日の引けで計算したグリークス(Closeに入っていた値そのもの)を、PositionのCloseのBond(デルタ・ガンマ)と
   PLのセータに渡す合計から外す(BondOptのBB3・AA3:AE3、FutOptのY3:AC3)。Now total・PLはCloseから計算するので一緒に外れる。
 - **Expiryシート**: 外した約定を1行ずつ並べる(A6が現物オプション、Y6が先物オプション。FILTERのスピル)。3行目が合計。
