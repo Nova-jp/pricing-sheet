@@ -8,10 +8,12 @@
 限月の規則(原資産・取引最終日・受渡日)は engine/common/jgb_futures.py。RICの組み立てはシートの数式。
 
 ■ 利回りのボラ(bp vol)への換算(式はシート。docs/bond_option.md の「FutOpt」)
-  先物 ≈ CTDの先渡clean ÷ 交換係数(CF)とみなし、CTDの先渡(先物の受渡日起点)のDDで価格ボラを利回りのボラに直す:
+  先物 ≈ CTDの先渡clean ÷ 交換係数(CF)とみなし、CTDのDDで価格ボラを利回りのボラに直す:
     bp vol(bp/営業日)= 価格ボラ(%)× F × CF / DD / √252
+  DDの起点はオプションの取引最終日の翌営業日(行使で持つ先物を、その日のCTDの現物とみなす。現物オプションの
+  「行使後の受渡日」と同じ軸。docs/decisions.md の「先物のデュレーション」)。利回りは先物の受渡日起点の先渡複利。
   ここで作るのはCTD(前日の引けで決めて1日固定。engine/common/futures_ctd.py)まで。先渡clean = F × CF・
-  受渡日の経過利子・先渡dirtyはシートの式、DDは JgbForwardRisk(現物オプションと同じ pricer.forward_duration)。
+  受渡日の経過利子・先渡dirty・DDの起点はシートの式、DDは FutOptRisk(pricer.futures_option_duration)。
 """
 
 from datetime import date
@@ -24,7 +26,7 @@ from engine.common.option.bond import pricer
 class Contract(NamedTuple):
     underlying: str  # 原資産の先物のRIC(JGBZ6)
     expiry: date  # 取引最終日
-    delivery: date  # 原資産の先物の受渡日(CTDの先渡の起点)
+    delivery: date  # 原資産の先物の受渡日(CTDの先渡複利の起点)
 
 
 def contract(option_month: date) -> Contract:
