@@ -162,7 +162,7 @@ def PosBusinessDays(start_date, end_date=None) -> int:
 
 
 @xw.func
-def PosExpiryCutoff(trade_date, days) -> object:
+def PosExpiryCutoff(trade_date, days):
     """満期が近いとしてCloseから外すオプションの境目の日付 = 取引日の days 営業日後(ql.Japan。0なら取引日)。
     満期(行使日・取引最終日)がこの日以前で基準日より後のオプションは、CloseのリスクとPLから外してExpiryシートで見る。"""
     d = _to_date(trade_date)
