@@ -7,6 +7,36 @@ JPY OIS(TONA)スワップのプライシング(`PricingSheet.xlsm`)を中心に�
 LSEG Workspaceのデータを、日中はライブのフィードから、過去分は朝バッチが作るローカルのDBから読む。
 設計判断は[decisions.md](decisions.md)、ブックごとの構成は下の「ブックごとのドキュメント」。
 
+## 層と依存の向き
+
+ディレクトリ(ファイルの置き場所)とは別に、**何が何を使ってよいか**を3つの層で決めている。上の層は下の層の
+どこを使ってもよく、下から上は使わない。同じ層の兄弟(ブックごとのパッケージ)は使い合わない。
+理由は[decisions.md](decisions.md)の「パッケージ構成」。
+
+```
+ 層3  research/              分析(私用PC)。engine のどこを使ってもよい
+      └ research/sources/    Neon・LSEG検索などへの直接の接続は research の中でここだけ
+ ───────────────────────────────────────────
+ 層2  ブックごと              swap_pricing・pca・vol・boj・fwd・fut・bond_option・position・live_screen
+      (+直下のブックの.py)  兄弟どうしは使い合わない。直下の .py はそのブックのUDFを並べるだけ
+ ───────────────────────────────────────────
+ 層1  engine/common/          全員の土台(規約・カーブ・プライサー・DB・朝バッチ・フィード)。
+                              外部は LSEG と手元の SQLite だけ
+```
+
+| 決まり | 理由 | 確かめるテスト |
+|---|---|---|
+| 本体(`engine/`・`tools/`・直下のブックの`.py`)は`research`とNeonを使わない | 本体は会社PCで動く(Neonには繋がらず、研究用のパッケージも無い) | `tests/test_layers.py` |
+| `engine/common`はブックごとのパッケージを使わない。ブックごとのパッケージどうしも使い合わない | あるブックの変更が別のブックを壊さないため | `tests/test_layers.py` |
+| `research`で外部に直接繋ぐのは`research/sources/`だけ | 計算の部品をデータを引数で受け取る形に保ち、いつでも本体へ移せるようにするため | `tests/test_layers.py` |
+
+**新しいコードの置き場所**
+- 1つのブックだけが使う計算・UDF → そのブックのパッケージ(`engine/<ブック>/`)
+- 複数のブックが使う計算、ブックの計算を別のブックでも使いたくなったもの → `engine/common/`へ移す
+- 研究だけで使う計算 → `research/`。後でブックでも使うことになったら`engine/`へ移す(移す前に、Neonや
+  `research/requirements.txt`のパッケージに頼っていないかを確かめる)
+- Neon・LSEG検索など、研究のための外部への接続 → `research/sources/`
+
 ## データフロー
 
 ```
@@ -234,6 +264,8 @@ engine/
 | `test_position_bond_option.py` | ポジション・リスク管理の現物オプション(グリークス・ピラーへの分解)と会社のベガの振り分け |
 | `test_position_futopt.py` | ポジション・リスク管理の国債先物オプション(銘柄名の読み方・評価値からのボラ・CTDでの換算) |
 | `test_template.py`・`test_udf_arg_names.py` | 雛形の作成と検査、UDFの引数名 |
+| `test_layers.py` | 層と依存の向き(上の「層と依存の向き」の3つの決まり。import を構文木で調べる) |
+| `test_research_swap_panel.py` | 分析のOISの固定年限(パーが気配に戻る・ゼロとフォワードの整合・表とPCAはpandasのある環境だけ) |
 | `test_raw_sample.py` | 生シートの見本(CSVとセルの値の変換、置いてある見本の読み込み) |
 
 ## ヒストリカル生データブック(`historical_data.xlsx`)
@@ -333,13 +365,16 @@ HistChart chart "…": HistChart!$Q$29 | …
 非表示の別のExcel・マクロ無効・再計算せずに保存。`load`は空の生シートにだけ貼り、`dump`は空の生シートがあれば止まる。
 置くのは作り物の値だけ(`templates/raw_samples/README.md`)。テストは`tests/test_raw_sample.py`。
 
-## 分析ノートブック(`notebooks/`)
+## 分析(`research/`)
 
-ブックとは別の、手元で動かす分析用のJupyterノートブック。`data/historical.db`を読むだけで、UDF・ブックには
-関わらない。追加のパッケージは`notebooks/requirements.txt`(matplotlib・jupyterlab等)。
+ブックとは別の、私用PCで動かす分析の区画(上の「層と依存の向き」の層3)。カーブの引き方・規約・プライサーや
+ブックごとの計算は`engine`のものをそのまま使う(ブックと同じ値)。Neon・LSEG検索への接続と
+追加のパッケージ(`research/requirements.txt`)は`research`の中だけで、会社PCの本体には持ち込まない。
+構成と使い方は`research/README.md`、決まりは`research/CLAUDE.md`。
 
-- `vol_strategies.ipynb` — ボラサーフェスの戦略(1M売り・1M/1Y比のタイミング・PC2売り・日銀会合の前後・
+- `research/curves/swap_panel.py` — 保存カーブからOISの固定年限(スポット日からACT/365Fの暦日)のゼロ・フォワード・パー、
+  日次変化のPCA
+- `research/notebooks/vol_strategies.ipynb` — ボラサーフェスの戦略(1M売り・1M/1Y比のタイミング・PC2売り・日銀会合の前後・
   週末とIVの形)の可視化と検証。部品は`vol_lab.py`(Traditionのプレミアム→IV、ATMストラドルの一括の時価評価、
   ローリングPCA)。P&Lは建てた時のベガ1単位あたりのボラbp。
-
-出力にはLSEG・Traditionのデータが入るので、**出力を消してからコミットする**(`tools.template --check`が止める)。
+  出力にはLSEG・Traditionのデータが入るので、**出力を消してからコミットする**(`tools.template --check`が止める)。

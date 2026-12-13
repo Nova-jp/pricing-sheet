@@ -21,7 +21,7 @@ Python/QuantLib + LSEG Workspace(データの供給元、詳細は`docs/decision
 
 - `engine/`(共有の`common/`と、ブックごとの並列パッケージ)、`PricingSheet.py`、
   `PricingSheet.xlsm`、`historical_data.xlsx`、`historical_curve.toml`、`settings.toml`、`tests/`、`docs/`、
-  `tools/`、`templates/`が本プロジェクト。分析ブック`SwapAnalysis.xlsm`・`SwapAnalysis.py`
+  `tools/`、`templates/`、`research/`が本プロジェクト。分析ブック`SwapAnalysis.xlsm`・`SwapAnalysis.py`
   (`engine/pca/`・`engine/vol/`・`engine/boj/`・`engine/fwd/`・`engine/fut/`、PCA・IV vs HV・BOJ会合・
   Fwdの監視・国債先物のベーシス等、pricingとは別ブック)も含む。
   - `engine/common/` — pricing/historical/boj/pcaのどこからも使う共有エンジン・データ層
@@ -32,13 +32,27 @@ Python/QuantLib + LSEG Workspace(データの供給元、詳細は`docs/decision
   - `engine/boj/` — SwapAnalysis.xlsm固有のBOJ会合スワップとスポットのずれ(meeting_curve/udf)
   - `engine/fwd/` — SwapAnalysis.xlsm固有のFwdの監視(FwdMonitor。history/udf)
   - `engine/fut/` — SwapAnalysis.xlsm固有の長期国債先物のベーシス・インボイススプレッド(FutBasis・FutInvoice。history/udf)。先物の規約は`engine/common/jgb_futures.py`
-  - 分析ブック(`pca/`・`vol/`・`boj/`・`fwd/`・`fut/`)は`swap_pricing/`に依存させず、`common/`だけを使う
-    (ブック同士を参照させない。PricingSheetのUDFが必要なら`common/`の部品で組む)
   - `engine/bond_option/` — BondOption.xlsm固有の現物オプション(table/udf)と国債先物オプションの板(futures_options)。計算の部品は`engine/common/option/bond/`(pricer/vol/hv、PositionSheetも使う)、JGBの規約は`engine/common/bond.py`
   - `engine/position/` — PositionSheet.xlsm固有のポジション・リスク管理(intraday/bonds/bond_options/futures_options/trades/forwards/vega/udf)。
     `common/`だけを使う
   - `engine/live_screen/` — LiveScreen.xlsm固有のリアルタイムの画面(day_length/vol/udf)。`common/`だけを使う
-- `notebooks/` — 手元で動かす分析ノートブック(ブック・UDFとは無関係、DBを読むだけ)。**出力を消してからコミットする**
+- `research/` — 私用PCで動かす分析(ブック・UDFとは別の区画。決まりは`research/CLAUDE.md`)。
+  ノートブック(`research/notebooks/`)は**出力を消してからコミットする**
+
+## 層と依存の向き(必ず守る。詳しくは`docs/architecture.md`、`tests/test_layers.py`が確かめる)
+
+ディレクトリとは別に、何が何を使ってよいかを層で決めている。上は下のどこを使ってもよく、下から上は使わない。
+
+```
+ research/(私用PC)       engine のどこを使ってもよい。Neon・LSEG検索への直接の接続は research/sources/ だけ
+ ───────────────
+ ブックごとのパッケージ    swap_pricing・pca・fwd・position…。兄弟どうしは使い合わない(要るものは common へ)
+ ───────────────
+ engine/common/           全員の土台。外部は LSEG と手元の SQLite だけ
+```
+
+- 本体(`engine/`・`tools/`・直下のブックの`.py`)は`research`とNeonを使わない(本体は会社PCで動く)。
+- 研究で作った計算をブックでも使うときは`engine/`へ移す(Neon・研究用のパッケージに頼っていないかを確かめる)。
 
 ## 設計方針(必ず守る)
 
