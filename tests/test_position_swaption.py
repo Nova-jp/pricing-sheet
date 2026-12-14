@@ -54,6 +54,17 @@ class SwaptionTest(unittest.TestCase):
         self.assertGreater(out["12m"][0], 0.1)
         self.assertLess(out["6y"][0], -0.5)
         self.assertEqual(swaptions.pillar_split(self.curves, [START], [END], [""], [""]), {})
+
+        # 満期が近い行の行使されたときのデルタ(SwaptionシートのQ列 = −売買 × Payer+1/Receiver−1 × 想定元本 ×
+        # 固定受けのデルタ/百万円、ガンマ0)をピラーに分けると、原資産のスワップ(Payerの買い = 固定払い)のデルタそのもの
+        notional = 5400.0
+        rec_delta = swaptions.rate_rows(self.curves, [START], [END])[0][1]
+        exercised = -1 * 1 * notional * rec_delta
+        out = swaptions.pillar_split(self.curves, [START], [END], [exercised], [0])
+        pay = trades.trade_risks(self.curves, [trades.Trade(START, END, notional, "PAY")])[0].deltas
+        for k, v in pay.items():
+            self.assertAlmostEqual(out[k][0], v, delta=1e-6 * abs(v) + 1e-6)
+            self.assertEqual(out[k][1], 0.0)
         with self.assertRaises(ValueError):
             swaptions.pillar_split(self.curves, [START], [None], [1.0], [0.0])
 
