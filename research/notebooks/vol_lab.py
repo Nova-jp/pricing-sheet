@@ -1,4 +1,4 @@
-"""ボラサーフェスの戦略ノートブック(notebooks/vol_strategies.ipynb)の部品。
+"""ボラサーフェスの戦略ノートブック(research/notebooks/vol_strategies.ipynb)の部品。
 
 2026-10-28〜29の探索(PCA×ガンマ・ボラの傾向)で使った処理を1か所にまとめたもの。ブックのUDFとは無関係で、
 DB(data/historical.db)を読むだけ。価格の計算はノーマル(Bachelier)のATMストラドル。
@@ -62,8 +62,9 @@ def straddle_delta(f, K, s):
 # ---------------------------------------------------------------- データ
 
 def default_db() -> Path:
-    """worktreeでも直下でも、リポジトリの data/historical.db。"""
-    return Path(__file__).resolve().parent.parent / "data" / "historical.db"
+    """worktreeでも直下でも、リポジトリの data/historical.db(engine.common.paths と同じ場所)。"""
+    from engine.common.paths import HISTORICAL_DB_PATH
+    return HISTORICAL_DB_PATH
 
 
 def _tenor_years(ten: str) -> int:

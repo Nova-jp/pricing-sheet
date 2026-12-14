@@ -64,6 +64,13 @@ UDFの作り方の決まり(何をUDFにするか・評価日の受け取り方�
     `swap_pricing/`以外のパッケージは`common/`だけに依存させる。PricingSheetのUDFと同じ計算が要るときは
     `common/`の部品で組み、同じ値になることをテストで確かめる(例 `BojSpotForwards`)。
   - 複数のブックが使う計算は`common/`に置く(例 現物の規約`bond.py`はBondOption・SwapAnalysis・PositionSheetが共有)。
+- **分析(`research/`)は同じリポジトリの、ブックより上の層に置く**(層の図は[architecture.md](architecture.md)の
+  「層と依存の向き」)。同じリポジトリなのは、カーブの引き方・規約・プライサーを`engine`の1か所にそろえるため
+  (リポジトリを分けると共有の計算が2つに育ち、ずれる)。上の層なので`engine`のどこ(ブックごとの計算も)を使ってよいが、
+  `engine`からは`research`を使わない。本体は会社PCで動き、Neonには繋がらない・研究用のパッケージも無いので、
+  Neonへの接続と研究用のパッケージは`research`の中だけに置く。`research`の中でも外部への接続は`research/sources/`に
+  集め、計算の部品はデータを引数で受け取る形にする(ブックでも使うことになったとき`engine`へそのまま移せる)。
+  層はディレクトリではなく依存の向きで決まり、決まりは`tests/test_layers.py`が確かめる。
 - **UDFの共有部分(Excel境界の型変換・日付の引数の検査・`_market`)は`engine/common/udf_common.py`に置き、
   各UDFモジュールは`udf_common.xxx(...)`の属性参照で呼ぶ**。`from … import xxx`で名前をコピーすると呼び出し側で
   別の束縛になり、テストの`mock.patch.object(udf_common, "xxx", …)`が効かなくなる。

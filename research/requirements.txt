@@ -1,0 +1,6 @@
+# 分析(research/)で追加で要るもの。私用PCの分析用のvenvにだけ入れる(会社PCには入れない)。
+# 本体は ../requirements.txt。
+scipy
+pandas
+matplotlib
+jupyterlab

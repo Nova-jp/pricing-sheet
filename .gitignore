@@ -24,3 +24,6 @@ __pycache__/
 
 # リアルタイムのフィードのログ(python -m engine.common.live_feed)
 /data/live_feed.log
+
+# 分析の手元のキャッシュ・計算結果(DB・Neon・LSEGの値が入る)
+/research/data/
