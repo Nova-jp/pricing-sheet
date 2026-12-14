@@ -15,7 +15,7 @@ LSEG Workspaceのデータを、日中はライブのフィードから、過去
 
 ```
  層3  research/              分析(私用PC)。engine のどこを使ってもよい
-      └ research/sources/    Neon・LSEG検索などへの直接の接続は research の中でここだけ
+      └ research/quant/sources/  Neon・LSEG検索などへの直接の接続は research の中でここだけ
  ───────────────────────────────────────────
  層2  ブックごと              swap_pricing・pca・vol・boj・fwd・fut・bond_option・position・live_screen
       (+直下のブックの.py)  兄弟どうしは使い合わない。直下の .py はそのブックのUDFを並べるだけ
@@ -28,14 +28,14 @@ LSEG Workspaceのデータを、日中はライブのフィードから、過去
 |---|---|---|
 | 本体(`engine/`・`tools/`・直下のブックの`.py`)は`research`とNeonを使わない | 本体は会社PCで動く(Neonには繋がらず、研究用のパッケージも無い) | `tests/test_layers.py` |
 | `engine/common`はブックごとのパッケージを使わない。ブックごとのパッケージどうしも使い合わない | あるブックの変更が別のブックを壊さないため | `tests/test_layers.py` |
-| `research`で外部に直接繋ぐのは`research/sources/`だけ | 計算の部品をデータを引数で受け取る形に保ち、いつでも本体へ移せるようにするため | `tests/test_layers.py` |
+| `research`で外部に直接繋ぐのは`research/quant/sources/`だけ | 計算の部品をデータを引数で受け取る形に保ち、いつでも本体へ移せるようにするため | `tests/test_layers.py` |
 
 **新しいコードの置き場所**
 - 1つのブックだけが使う計算・UDF → そのブックのパッケージ(`engine/<ブック>/`)
 - 複数のブックが使う計算、ブックの計算を別のブックでも使いたくなったもの → `engine/common/`へ移す
 - 研究だけで使う計算 → `research/`。後でブックでも使うことになったら`engine/`へ移す(移す前に、Neonや
   `research/requirements.txt`のパッケージに頼っていないかを確かめる)
-- Neon・LSEG検索など、研究のための外部への接続 → `research/sources/`
+- Neon・LSEG検索など、研究のための外部への接続 → `research/quant/sources/`
 
 ## データフロー
 
@@ -372,11 +372,13 @@ HistChart chart "…": HistChart!$Q$29 | …
 追加のパッケージ(`research/requirements.txt`)は`research`の中だけで、会社PCの本体には持ち込まない。
 構成と使い方は`research/README.md`、決まりは`research/CLAUDE.md`。
 
-- `research/sources/` — LSEGのOISの引け値→本体と同じ引き方のカーブ(`lseg_swaps.py`)、Neonの国債・発行量・日銀保有の
-  書き出し(`neon.py`)。分析は手元に書き出したDB(`research/data/`)だけを読む
-- `research/curves/` — OISの固定年限(`swap_panel.py`、スポット日からACT/365Fの暦日)、国債の日次カーブのフィットと
-  銘柄ごとのずれ(`jgb_fit.py`、割引関数のB-スプラインを価格で最小二乗)
-- `research/models/` — ローリングPCAのずれ(`pca_rv.py`)、GBDTの方向の予測(`direction.py`、walk-forward・purge)
+- `research/quant/` — 分析の部品(ノートブックはここを呼んで図を見るだけ)。
+  - `sources/` — LSEGのOISの引け値→本体と同じ引き方のカーブ(`lseg_swaps.py`)、Neonの国債・発行量・日銀保有の
+    書き出し(`neon.py`)。分析は手元に書き出したDB(`research/data/`、置き場所は`paths.py`)だけを読む
+  - `swap_panel.py` — OISの固定年限(スポット日からACT/365Fの暦日)。`jgb_fit.py` — 国債の日次カーブのフィットと
+    銘柄ごとのずれ(割引関数のB-スプラインを価格で最小二乗)。`jgb_tenor.py` — 種類ごとの代表年限の利回り
+    (新発を外した既発2本の内挿)
+  - `pca_rv.py` — ローリングPCAのずれ。`direction.py` — GBDTの方向の予測(walk-forward・purge)
 - `research/notebooks/vol_strategies.ipynb` — ボラサーフェスの戦略(1M売り・1M/1Y比のタイミング・PC2売り・日銀会合の前後・
   週末とIVの形)の可視化と検証。部品は`vol_lab.py`(Traditionのプレミアム→IV、ATMストラドルの一括の時価評価、
   ローリングPCA)。P&Lは建てた時のベガ1単位あたりのボラbp。

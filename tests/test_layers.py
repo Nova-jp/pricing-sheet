@@ -6,7 +6,7 @@
     ソースの構文木で import を調べる(実行はしない)。決まりは3つ:
     1. 本体(engine/・tools/・直下のブックの .py)は research と Neon を使わない(下から上を使わない)
     2. engine/common はブックごとのパッケージを使わない。ブックごとのパッケージどうしも使い合わない(独立)
-    3. research で外部(Neon・LSEG)に直接繋ぐのは research/sources/ だけ
+    3. research で外部(Neon・LSEG)に直接繋ぐのは research/quant/sources/ だけ
        (engine の部品を通して LSEG・SQLite を読むのはよい。research は engine のどこを使ってもよい)
 """
 
@@ -87,7 +87,7 @@ class MainDoesNotUseResearchOrNeonTest(unittest.TestCase):
         bad += [
             f"{_rel(p)}: {s!r}" for p in self.files() for s in _strings(p) if any(k in s for k in NEON_STRINGS)
         ]
-        self.assertEqual(bad, [], "本体から Neon に繋がない(Neon は research/sources/ だけ)")
+        self.assertEqual(bad, [], "本体から Neon に繋がない(Neon は research/quant/sources/ だけ)")
 
 
 class EnginePackagesTest(unittest.TestCase):
@@ -111,13 +111,13 @@ class EnginePackagesTest(unittest.TestCase):
 
 
 class ResearchExternalAccessTest(unittest.TestCase):
-    """決まり3: research で外部に直接繋ぐのは sources/ だけ。"""
+    """決まり3: research で外部に直接繋ぐのは quant/sources/ だけ。"""
 
     def test_only_sources_connect(self):
-        files = [p for p in _py(RESEARCH) if (RESEARCH / "sources") not in p.parents]
+        files = [p for p in _py(RESEARCH) if (RESEARCH / "quant" / "sources") not in p.parents]
         self.assertTrue(files)
         bad = [f"{_rel(p)}: {n}" for p in files for n in _imports(p) if _is(n, EXTERNAL_MODULES)]
-        self.assertEqual(bad, [], "research で Neon・LSEG等に直接繋ぐのは research/sources/ だけ")
+        self.assertEqual(bad, [], "research で Neon・LSEG等に直接繋ぐのは research/quant/sources/ だけ")
 
 
 if __name__ == "__main__":

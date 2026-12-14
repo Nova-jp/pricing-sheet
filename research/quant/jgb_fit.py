@@ -187,6 +187,6 @@ def fit_range(neon_db, out_db, start: Optional[date] = None, end: Optional[date]
 
 
 if __name__ == "__main__":
-    from research.sources.paths import DATA_DIR, NEON_DB_PATH
+    from research.quant.paths import DATA_DIR, NEON_DB_PATH
 
     fit_range(NEON_DB_PATH, DATA_DIR / "jgb_fit.db", start=date(2021, 12, 1))

@@ -1,5 +1,5 @@
 """
-分析の固定年限の系列(research.curves.swap_panel)のテスト。
+分析の固定年限の系列(research.quant.swap_panel)のテスト。
 
 実行方法:
     python -m unittest tests.test_research_swap_panel -v
@@ -21,7 +21,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from engine.common.curve import spot_date_for  # noqa: E402
 from engine.common.historical_store import HistoricalStore, discount_grid  # noqa: E402
-from research.curves import swap_panel as sp  # noqa: E402
+from research.quant import swap_panel as sp  # noqa: E402
 from tests.test_curve_repricing import SPOT_RATES  # noqa: E402
 from tests.test_swaption_forward import BootstrapSource  # noqa: E402
 
