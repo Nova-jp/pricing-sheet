@@ -4,7 +4,8 @@ JPY OIS(TONA)スワップのプライシングシート。Excel(UDF専用、VBA�
 Python/QuantLib + LSEG Workspace(データの供給元、詳細は`docs/decisions.md`)。現物オプションのブック
 `BondOption.xlsm`(`engine/bond_option/`、`docs/bond_option.md`)と、ポジション・リスク管理の
 `PositionSheet.xlsm`(`engine/position/`、`docs/position.md`)、リアルタイムの画面`LiveScreen.xlsm`(`engine/live_screen/`、
-`docs/live_screen.md`。自動計算・RtGet)も含む。
+`docs/live_screen.md`。自動計算・RtGet)、国債先物オプションの板`FutOption.xlsm`(`engine/fut_option/`、`docs/fut_option.md`。
+自動計算・RtGet)も含む。
 詳細設計・運用情報は`docs/`配下を参照(このファイルは要点のみ、肥大化させない)。
 
 - 全体構成・データフロー・モジュール一覧: `docs/architecture.md`
@@ -32,10 +33,11 @@ Python/QuantLib + LSEG Workspace(データの供給元、詳細は`docs/decision
   - `engine/boj/` — SwapAnalysis.xlsm固有のBOJ会合スワップとスポットのずれ(meeting_curve/udf)
   - `engine/fwd/` — SwapAnalysis.xlsm固有のFwdの監視(FwdMonitor。history/udf)
   - `engine/fut/` — SwapAnalysis.xlsm固有の長期国債先物のベーシス・インボイススプレッド(FutBasis・FutInvoice。history/udf)。先物の規約は`engine/common/jgb_futures.py`
-  - `engine/bond_option/` — BondOption.xlsm固有の現物オプション(table/udf)と国債先物オプションの板(futures_options)。計算の部品は`engine/common/option/bond/`(pricer/vol/hv、PositionSheetも使う)、JGBの規約は`engine/common/bond.py`
+  - `engine/bond_option/` — BondOption.xlsm固有の現物オプション(table/udf)。計算の部品は`engine/common/option/bond/`(pricer/vol/hv、PositionSheetも使う)、JGBの規約は`engine/common/bond.py`
   - `engine/position/` — PositionSheet.xlsm固有のポジション・リスク管理(intraday/bonds/bond_options/futures_options/trades/forwards/vega/udf)。
     `common/`だけを使う
   - `engine/live_screen/` — LiveScreen.xlsm固有のリアルタイムの画面(day_length/vol/udf)。`common/`だけを使う
+  - `engine/fut_option/` — FutOption.xlsm固有の国債先物オプションの板と約定のグリークス(board/udf)。`common/`だけを使う
 - `research/` — 私用PCで動かす分析(ブック・UDFとは別の区画。決まりは`research/CLAUDE.md`)。
   ノートブック(`research/notebooks/`)は**出力を消してからコミットする**
 

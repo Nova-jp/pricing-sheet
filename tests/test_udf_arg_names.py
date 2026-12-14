@@ -72,7 +72,7 @@ class UdfArgNamesTest(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_reads_udfs(self):
-        self.assertIn(("udf.py", "JapanHolidays", "start_date"), set(_udf_params()))
+        self.assertIn(("calendar_udf.py", "JapanHolidays", "start_date"), set(_udf_params()))
 
 
 if __name__ == "__main__":

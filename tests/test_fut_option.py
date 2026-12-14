@@ -1,9 +1,9 @@
 """
-BondOption.xlsm のFutOptシート(国債先物オプションの板。engine/bond_option/futures_options.py と udf.py の FutOpt*)の
+FutOption.xlsm のFutOptシート(国債先物オプションの板。engine/fut_option/board.py と udf.py の FutOpt*)の
 テスト: 限月の規則、気配 → 価格ボラ、残りの営業日数、CTDを決めるレポの推定(TONA)、CTD(前日の引け)。
 
 実行方法:
-    python -m unittest tests.test_bond_option_futopt -v
+    python -m unittest tests.test_fut_option -v
 """
 
 import sys
@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from engine.bond_option import futures_options, udf  # noqa: E402
-from engine.common import bond, futures_ctd, jgb_futures, udf_common  # noqa: E402
+from engine.fut_option import board as futures_options, udf  # noqa: E402
+from engine.common import bond, futures_ctd, jgb_futures, tick_source, udf_common  # noqa: E402
 from engine.common.historical_store import HistoricalStore  # noqa: E402
 from engine.common.jgb_source import JgbClose, JgbRecord  # noqa: E402
 from engine.common.option import term  # noqa: E402
@@ -144,18 +144,137 @@ class RepoAndCtdTest(unittest.TestCase):
         self.assertIn(c.code, ("JB375", "JB380"))
         with mock.patch.object(udf_common, "_historical_store", lambda: self.store), \
                 mock.patch.object(udf_common, "_today", return_value=T0):
-            out = udf.FutOptCtd("JGBZ6", REPO, T0)
+            out = udf.FutOptCtd("JGBZ6", REPO, "", T0)
             self.assertEqual(out, [[BASE], [FUT], [c.code], [c.coupon], [c.maturity], [c.conversion_factor]])
-            self.assertEqual(udf.FutOptCtd("2026-12", REPO, T0), out)  # 限月の表記でもよい
+            self.assertEqual(udf.FutOptCtd("2026-12", REPO, None, T0), out)  # 限月の表記でもよい
             with self.assertRaisesRegex(ValueError, "Repo"):
-                udf.FutOptCtd("JGBZ6", "", T0)
+                udf.FutOptCtd("JGBZ6", "", "", T0)
             with self.assertRaisesRegex(ValueError, "清算値"):
-                udf.FutOptCtd("JGBH7", REPO, T0)
+                udf.FutOptCtd("JGBH7", REPO, "", T0)
+
+    def test_ctd_override(self):
+        """CTDの上書き: その銘柄で、清算値・基準日は同じ。受渡適格でない・DBに無い銘柄はエラー。"""
+        fut = jgb_futures.Contract(2026, 12)
+        with self.store:
+            auto = futures_options.ctd(self.store, "JGBZ6", T0, REPO)
+            other = "JB380" if auto.code == "JB375" else "JB375"
+            c = futures_options.ctd(self.store, "JGBZ6", T0, REPO, other.lower())
+            self.assertEqual((c.base_date, c.settle, c.code), (BASE, FUT, other))
+            b = {"JB375": (1.1, date(2034, 6, 20)), "JB380": (1.7, date(2035, 9, 20))}[other]
+            self.assertEqual((c.coupon, c.maturity), b)
+            self.assertEqual(c.conversion_factor, jgb_futures.conversion_factor(b[0], b[1], fut))
+            with self.assertRaisesRegex(ValueError, "受渡適格"):
+                futures_options.ctd(self.store, "JGBZ6", T0, REPO, "JB360")
+            with self.assertRaisesRegex(ValueError, "銘柄情報"):
+                futures_options.ctd(self.store, "JGBZ6", T0, REPO, "JB999")
+        with mock.patch.object(udf_common, "_historical_store", lambda: self.store), \
+                mock.patch.object(udf_common, "_today", return_value=T0):
+            self.assertEqual(udf.FutOptCtd("JGBZ6", REPO, " " + other + " ", T0)[2], [other])
 
     def test_ctd_needs_closes_on_base_date(self):
         self.store.save_fut_settles([(date(2026, 10, 21), "2027-03", 127.0)])
         with self.store, self.assertRaisesRegex(ValueError, "引け値"):
             futures_options.ctd(self.store, "JGBH7", T0, REPO)
+
+
+class GreeksTest(unittest.TestCase):
+    def test_greeks_from_premium(self):
+        """プレミアム → 逆算した価格ボラでのBlack式のグリークス(額面100円あたり)。"""
+        days = 20.5
+        t = days / term.TRADING_DAYS
+        prem = pricer.black_premium("Put", 128.10, 128.0, 4.5, t)
+        out = udf.FutOptGreeks("P", 128.10, 128.0, prem, days)
+        self.assertEqual(len(out), 1)
+        vol, d, g, v, th = out[0]
+        self.assertAlmostEqual(vol, 4.5, places=6)
+        ref = pricer.black_greeks("Put", 128.10, 128.0, vol, t)
+        self.assertEqual([d, g, v, th], [ref.delta, ref.gamma, ref.vega, ref.theta])
+        self.assertLess(d, 0)
+        with self.assertRaises(ValueError):  # 本源的価値以下
+            udf.FutOptGreeks("Call", 128.10, 127.0, 1.0, days)
+        with self.assertRaisesRegex(ValueError, "プレミアム"):
+            udf.FutOptGreeks("Call", 128.10, 128.0, "", days)
+
+
+class _Frame:
+    """get_history の表の代わり(index と列だけ)。"""
+
+    def __init__(self, index, **cols):
+        self.index, self._cols, self.columns = index, cols, list(cols)
+
+    def __len__(self):
+        return len(self.index)
+
+    def __getitem__(self, name):
+        return self._cols[name]
+
+
+class TradesTest(unittest.TestCase):
+    def test_frames(self):
+        """ティックの表 → 約定(EVENT_TYPE=trade だけ)と、ある時刻の直前の気配のミッド。時刻はUTC → JST。"""
+        utc = [datetime(2026, 12, 14, 1, 0, 0), datetime(2026, 12, 14, 2, 0, 0), datetime(2026, 12, 14, 6, 13, 11)]
+        df = _Frame(utc, EVENT_TYPE=["trade", "trade", "settlement price"], TRDPRC_1=[0.25, 0.26, 0.28],
+                    TRDVOL_1=[5, 10, None])
+        trades = tick_source.trades_from_frame(df)
+        self.assertEqual(trades, [tick_source.Trade(datetime(2026, 12, 14, 10, 0), 0.25, 5.0),
+                                  tick_source.Trade(datetime(2026, 12, 14, 11, 0), 0.26, 10.0)])
+        q = _Frame([datetime(2026, 12, 14, 1, 59, 50), datetime(2026, 12, 14, 1, 59, 58), datetime(2026, 12, 14, 2, 0, 1)],
+                   BID=[128.27, None, 128.30], ASK=[128.29, 128.28, 128.31], TRDPRC_1=[None, 128.28, None])
+        self.assertAlmostEqual(tick_source.mid_from_frame(q, datetime(2026, 12, 14, 11, 0)), 128.275)  # Bidを持ち越す
+        only_trade = _Frame([datetime(2026, 12, 14, 1, 59, 58)], BID=[None], ASK=[None], TRDPRC_1=[128.28])
+        self.assertEqual(tick_source.mid_from_frame(only_trade, datetime(2026, 12, 14, 11, 0)), 128.28)
+        self.assertIsNone(tick_source.mid_from_frame(q, datetime(2026, 12, 14, 10, 0)))
+
+    def test_trades_udf(self):
+        """出来高のある行だけLSEGを読み、出来高が変わるまで読み直さない。価格ボラは約定時の先物と残りの期間から。"""
+        today, now = date(2026, 12, 14), datetime(2026, 12, 14, 14, 0)
+        expiry = date(2027, 1, 29)
+        when = datetime(2026, 12, 14, 10, 30)
+        trade = tick_source.Trade(when, 0.26, 10.0)
+        calls = []
+
+        def last_trade(ric, since, until):
+            calls.append((ric, since, until))
+            return trade if ric == "JGB1290A7" else None
+
+        udf._trade_cache.clear()
+        with mock.patch.object(udf_common, "_today", return_value=today), \
+                mock.patch.object(udf_common, "_now", return_value=now), \
+                mock.patch.object(tick_source, "last_trade", side_effect=last_trade), \
+                mock.patch.object(tick_source, "mid_at", return_value=128.275) as mid:
+            args = ("Call", [128.75, 129.0, 129.25], ["JGB1288A7", "JGB1290A7", "JGB1292A7"])
+            out = udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, today)
+            self.assertEqual(out[0], ["", "", "", "", "", ""])  # 出来高なし → 読まない
+            t = term.remaining_days(when, expiry) / term.TRADING_DAYS
+            self.assertEqual(out[1][:4], [when, 0.26, 10.0, 128.275])
+            self.assertAlmostEqual(out[1][4], pricer.implied_price_vol("Call", 128.275, 129.0, 0.26, t))
+            self.assertEqual(out[1][5], "")
+            self.assertTrue(out[2][5].startswith("No trade since 2026-12-11 15:30"))  # 前営業日の15:30から
+            self.assertEqual(calls[0][1:], (datetime(2026, 12, 11, 15, 30), now))
+            self.assertEqual(udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, today), out)
+            self.assertEqual(len(calls), 2)  # 出来高が同じなら読み直さない
+            udf.FutOptTrades(*args, ["", 13, 3], "JGBH7", expiry, today)
+            self.assertEqual(len(calls), 3)
+            mid.assert_called_with("JGBH7", when)
+            with self.assertRaisesRegex(ValueError, "今日"):
+                udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, date(2026, 12, 11))
+
+    def test_trades_error_row(self):
+        """LSEGの失敗はその行のMessageに出し、少し後に読み直す。"""
+        today = date(2026, 12, 14)
+        udf._trade_cache.clear()
+        clock = [datetime(2026, 12, 14, 14, 0)]
+        with mock.patch.object(udf_common, "_today", return_value=today), \
+                mock.patch.object(udf_common, "_now", side_effect=lambda: clock[0]), \
+                mock.patch.object(tick_source, "last_trade", side_effect=RuntimeError("session")) as lt:
+            out = udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), today)
+            self.assertEqual(out[0][:5], ["", "", "", "", ""])
+            self.assertIn("LSEG: session", out[0][5])
+            udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), today)
+            self.assertEqual(lt.call_count, 1)
+            clock[0] += timedelta(seconds=61)
+            udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), today)
+            self.assertEqual(lt.call_count, 2)
 
 
 if __name__ == "__main__":

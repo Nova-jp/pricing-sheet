@@ -56,6 +56,7 @@ RECEIVE_AREAS: Dict[str, Dict[str, Area]] = {
         "Position": "B44:J93",
     },
     "LiveScreen.xlsm": {},
+    "FutOption.xlsm": {"Control": "B3"},
     "historical_data.xlsx": {"Raw": 3, "RawFixing": 3, "RawVol": 3},
 }
 
@@ -119,6 +120,8 @@ UDF_MODULES = (
     ROOT / "engine" / "bond_option" / "udf.py",
     ROOT / "engine" / "position" / "udf.py",
     ROOT / "engine" / "live_screen" / "udf.py",
+    ROOT / "engine" / "fut_option" / "udf.py",
+    ROOT / "engine" / "common" / "calendar_udf.py",
     ROOT / "engine" / "common" / "live_udf.py",
     ROOT / "engine" / "common" / "status_udf.py",
 )
