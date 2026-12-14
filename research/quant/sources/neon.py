@@ -1,7 +1,7 @@
 """Neon(読むだけ)から国債の引け値・銘柄・発行量・市中残存額・日銀保有を research/data/neon.db に書き出す。
 
-    python -m research.sources.neon                  # 2021-06-01 以降(足りない分と直近14日を取り直す)
-    python -m research.sources.neon --start 2018-01-01
+    python -m research.quant.sources.neon                  # 2021-06-01 以降(足りない分と直近14日を取り直す)
+    python -m research.quant.sources.neon --start 2018-01-01
 
 接続文字列は直下の .env の NEON_CONNECTION_STRING(gitignore)。Neon の HTTPS(/sql)で SELECT だけを送る
 (psycopg 等のドライバは使わない)。分析は書き出した neon.db だけを読み、Neon には直接行かない。
@@ -27,7 +27,7 @@ from typing import Iterable, List, Sequence
 from urllib.parse import urlparse
 
 from engine.common.paths import MAIN_ROOT
-from research.sources.paths import NEON_DB_PATH
+from research.quant.paths import NEON_DB_PATH
 
 DEFAULT_START = date(2021, 6, 1)
 ENV_PATH = MAIN_ROOT / ".env"

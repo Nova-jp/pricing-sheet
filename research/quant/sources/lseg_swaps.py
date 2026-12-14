@@ -1,8 +1,8 @@
 """LSEG(Python API)から OIS の引け値と TONA 実績を取り、本体と同じ引き方でカーブを作って
 research/data/swap.db(HistoricalStore と同じ形式)に保存する。
 
-    python -m research.sources.lseg_swaps            # 2022-01-04 から昨日まで(足りない日だけ取る)
-    python -m research.sources.lseg_swaps --start 2022-01-04 --rebuild
+    python -m research.quant.sources.lseg_swaps            # 2022-01-04 から昨日まで(足りない日だけ取る)
+    python -m research.quant.sources.lseg_swaps --start 2022-01-04 --rebuild
 
 ■ 系列はブックと同じ
   1M〜40Y は JP{テナー}ONIPE=TRDT の MID_PRICE(15時ごろの引けの確定値。historical_data.xlsx の Mid と同じ)、
@@ -25,7 +25,7 @@ from engine.common.conventions import CALENDAR
 from engine.common.curve import get_curve_builder
 from engine.common.historical_store import HistoricalStore, discount_grid
 from engine.common.morning_batch import DEFAULT_CONFIG, ON_TENOR, input_hash, load_config, select_quotes
-from research.sources.paths import SWAP_DB_PATH
+from research.quant.paths import SWAP_DB_PATH
 
 DEFAULT_START = date(2022, 1, 4)
 FIXING_RIC = "JPONMU=RR"

@@ -44,7 +44,7 @@ Python/QuantLib + LSEG Workspace(データの供給元、詳細は`docs/decision
 ディレクトリとは別に、何が何を使ってよいかを層で決めている。上は下のどこを使ってもよく、下から上は使わない。
 
 ```
- research/(私用PC)       engine のどこを使ってもよい。Neon・LSEG検索への直接の接続は research/sources/ だけ
+ research/(私用PC)       engine のどこを使ってもよい。Neon・LSEG検索への直接の接続は research/quant/sources/ だけ
  ───────────────
  ブックごとのパッケージ    swap_pricing・pca・fwd・position…。兄弟どうしは使い合わない(要るものは common へ)
  ───────────────

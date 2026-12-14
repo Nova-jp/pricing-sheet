@@ -1,5 +1,5 @@
 """
-国債のカーブのフィット(research.curves.jgb_fit)と、ローリングPCAのずれ(research.models.pca_rv)のテスト。
+国債のカーブのフィット(research.quant.jgb_fit)と、ローリングPCAのずれ(research.quant.pca_rv)のテスト。
 
 実行方法:
     python -m unittest tests.test_research_jgb_fit -v
@@ -32,7 +32,7 @@ class JgbFitTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from engine.common.bond import Jgb, accrued_interest, coupon_dates, settlement_date
-        from research.curves import jgb_fit as jf
+        from research.quant import jgb_fit as jf
 
         cls.jf = jf
         settle = settlement_date(TRADE, 1)
@@ -78,7 +78,7 @@ class PcaResidualTest(unittest.TestCase):
         import numpy as np
         import pandas as pd
 
-        from research.models import pca_rv
+        from research.quant import pca_rv
 
         rng = np.random.default_rng(0)
         n, m = 400, 8
