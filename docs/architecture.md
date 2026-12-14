@@ -265,7 +265,7 @@ engine/
 | `test_position_futopt.py` | ポジション・リスク管理の国債先物オプション(銘柄名の読み方・評価値からのボラ・CTDでの換算) |
 | `test_template.py`・`test_udf_arg_names.py` | 雛形の作成と検査、UDFの引数名 |
 | `test_layers.py` | 層と依存の向き(上の「層と依存の向き」の3つの決まり。import を構文木で調べる) |
-| `test_research_swap_panel.py` | 分析のOISの固定年限(パーが気配に戻る・ゼロとフォワードの整合・表とPCAはpandasのある環境だけ) |
+| `test_research_swap_panel.py`・`test_research_jgb_fit.py` | 分析のOISの固定年限(パーが気配に戻る・ゼロとフォワードの整合)、国債のフィット(既知のカーブが戻る・割安の符号)、ローリングPCAのずれ。scipy・pandasが無い環境ではskip |
 | `test_raw_sample.py` | 生シートの見本(CSVとセルの値の変換、置いてある見本の読み込み) |
 
 ## ヒストリカル生データブック(`historical_data.xlsx`)
@@ -372,8 +372,11 @@ HistChart chart "…": HistChart!$Q$29 | …
 追加のパッケージ(`research/requirements.txt`)は`research`の中だけで、会社PCの本体には持ち込まない。
 構成と使い方は`research/README.md`、決まりは`research/CLAUDE.md`。
 
-- `research/curves/swap_panel.py` — 保存カーブからOISの固定年限(スポット日からACT/365Fの暦日)のゼロ・フォワード・パー、
-  日次変化のPCA
+- `research/sources/` — LSEGのOISの引け値→本体と同じ引き方のカーブ(`lseg_swaps.py`)、Neonの国債・発行量・日銀保有の
+  書き出し(`neon.py`)。分析は手元に書き出したDB(`research/data/`)だけを読む
+- `research/curves/` — OISの固定年限(`swap_panel.py`、スポット日からACT/365Fの暦日)、国債の日次カーブのフィットと
+  銘柄ごとのずれ(`jgb_fit.py`、割引関数のB-スプラインを価格で最小二乗)
+- `research/models/` — ローリングPCAのずれ(`pca_rv.py`)、GBDTの方向の予測(`direction.py`、walk-forward・purge)
 - `research/notebooks/vol_strategies.ipynb` — ボラサーフェスの戦略(1M売り・1M/1Y比のタイミング・PC2売り・日銀会合の前後・
   週末とIVの形)の可視化と検証。部品は`vol_lab.py`(Traditionのプレミアム→IV、ATMストラドルの一括の時価評価、
   ローリングPCA)。P&Lは建てた時のベガ1単位あたりのボラbp。
