@@ -265,7 +265,7 @@ engine/
 | `test_position_futopt.py` | ポジション・リスク管理の国債先物オプション(銘柄名の読み方・評価値からのボラ・CTDでの換算) |
 | `test_template.py`・`test_udf_arg_names.py` | 雛形の作成と検査、UDFの引数名 |
 | `test_layers.py` | 層と依存の向き(上の「層と依存の向き」の3つの決まり。import を構文木で調べる) |
-| `test_research_swap_panel.py`・`test_research_jgb_fit.py` | 分析のOISの固定年限(パーが気配に戻る・ゼロとフォワードの整合)、国債のフィット(既知のカーブが戻る・割安の符号)、ローリングPCAのずれ。scipy・pandasが無い環境ではskip |
+| `test_research_swap_panel.py`・`test_research_jgb_tenor.py`・`test_research_pca_rv.py` | 分析のOISの固定年限(パーが気配に戻る・ゼロとフォワードの整合)、国債の代表年限(新発の枠を外す・残存で按分)、国債−OISと近くの銘柄との差、ローリングPCAのずれ。pandasが無い環境ではskip |
 | `test_raw_sample.py` | 生シートの見本(CSVとセルの値の変換、置いてある見本の読み込み) |
 
 ## ヒストリカル生データブック(`historical_data.xlsx`)
@@ -375,9 +375,8 @@ HistChart chart "…": HistChart!$Q$29 | …
 - `research/quant/` — 分析の部品(ノートブックはここを呼んで図を見るだけ)。
   - `sources/` — LSEGのOISの引け値→本体と同じ引き方のカーブ(`lseg_swaps.py`)、Neonの国債・発行量・日銀保有の
     書き出し(`neon.py`)。分析は手元に書き出したDB(`research/data/`、置き場所は`paths.py`)だけを読む
-  - `swap_panel.py` — OISの固定年限(スポット日からACT/365Fの暦日)。`jgb_fit.py` — 国債の日次カーブのフィットと
-    銘柄ごとのずれ(割引関数のB-スプラインを価格で最小二乗)。`jgb_tenor.py` — 種類ごとの代表年限の利回り
-    (新発を外した既発2本の内挿)
+  - `swap_panel.py` — OISの固定年限(スポット日からACT/365Fの暦日)。`jgb_tenor.py` — 種類ごとの代表年限の利回り
+    (新発を外した既発2本の内挿)。`jgb_ois.py` — 国債−OIS(代表年限・銘柄ごと)と近くの銘柄との差
   - `pca_rv.py` — ローリングPCAのずれ。`direction.py` — GBDTの方向の予測(walk-forward・purge)
 - `research/notebooks/vol_strategies.ipynb` — ボラサーフェスの戦略(1M売り・1M/1Y比のタイミング・PC2売り・日銀会合の前後・
   週末とIVの形)の可視化と検証。部品は`vol_lab.py`(Traditionのプレミアム→IV、ATMストラドルの一括の時価評価、

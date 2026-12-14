@@ -8,7 +8,7 @@ JGB現物・OIS(TONA)スワップ・ASW・発行量の分析(PCA・GBDT等)。�
 |---|---|
 | `quant/` | 分析の部品。ノートブックはここを呼んで図を見るだけにする |
 | `quant/sources/` | 外部からの取得(ここだけが外部に繋ぐ)。`lseg_swaps.py`=LSEGのOIS引け値→本体と同じ引き方のカーブ(`data/swap.db`)、`neon.py`=Neonの国債の引け値・銘柄・発行量・市中残存額・日銀保有(`data/neon.db`) |
-| `quant/*.py` | `paths.py`=手元のDBの置き場所、`swap_panel.py`=OISの固定年限のゼロ・フォワード・パー、`jgb_fit.py`=国債の日次カーブのフィット(B-スプライン)と銘柄ごとのずれ(`data/jgb_fit.db`)、`jgb_tenor.py`=種類ごとの代表年限の利回り(新発を外した既発2本の内挿、`docs/jgb_curve.md`)、`pca_rv.py`=ローリングPCAで説明できないずれ(z)と戻り方、`direction.py`=GBDTの方向の予測(walk-forward・purge) |
+| `quant/*.py` | `paths.py`=手元のDBの置き場所、`swap_panel.py`=OISの固定年限のゼロ・フォワード・パー、`jgb_tenor.py`=種類ごとの代表年限の利回り(新発を外した既発2本の内挿、`docs/jgb_curve.md`)、`jgb_ois.py`=国債−OIS(代表年限・銘柄ごと)と近くの銘柄との差、`pca_rv.py`=ローリングPCAで説明できないずれ(z)と戻り方、`direction.py`=GBDTの方向の予測(walk-forward・purge) |
 | `notebooks/` | `first_look.ipynb`=叩き台の分析(可視化・PCAのずれ・GBDT)、`vol_strategies.ipynb`・`vol_lab.py`=ボラサーフェスの戦略 |
 | `data/` | 手元のDB・計算結果(gitignore) |
 | `docs/` | 研究の決めごと・理由・文献・結果(`docs/README.md`) |
@@ -19,10 +19,9 @@ JGB現物・OIS(TONA)スワップ・ASW・発行量の分析(PCA・GBDT等)。�
 ```
 python -m research.quant.sources.lseg_swaps   # LSEG Workspace を起動しておく。2022-01-04〜昨日、足りない分だけ
 python -m research.quant.sources.neon         # 2021-06-01〜、足りない分と直近14日
-python -m research.quant.jgb_fit              # 国債のフィット(まだの日だけ、1日0.4秒)
 ```
 
-分析はこの3つのDBだけを読み、LSEG・Neonには行かない(重さと、取るたびに値が変わるのを避ける)。
+分析はこの2つのDBだけを読み、LSEG・Neonには行かない(重さと、取るたびに値が変わるのを避ける)。
 
 ## 環境
 
