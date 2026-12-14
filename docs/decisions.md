@@ -88,6 +88,11 @@ UDFの作り方の決まり(何をUDFにするか・評価日の受け取り方�
 
 - **補間はHagan-West Monotone Convex(`ql.PiecewiseConvexMonotoneForward`)**。市場スポットレートを精度良く
   逆算できること(機械精度〜0.1bp未満)がハード要件のため。回帰テストは`tests/test_curve_repricing.py`。
+  - **マイナスのフォワードを許す**(`ql.ConvexMonotone(0.3, 0.7, forcePositive=False)`、`curve.convex_monotone`)。
+    QuantLibの既定(True)はフォワードを0以上に抑えるので、マイナス金利の日は気配に合うカーブが無く、短期のピラーで
+    ブートストラップが止まる(root not bracketed。2022-01〜2024-02のLSEGの引け値で231日)。Falseにすると全日引けて
+    気配に機械精度で戻る。プラスのフォワードしか無い日は既定と同じカーブ(本体のDB 2024-10〜2026-10の487日でDFの差2e-12以下)。
+    マイナス期間で既定でも引けていた日は、ピラーの間でフォワードを0に切り詰めていた分だけ形が変わる(DFで最大4e-6程度)。
 - **日付・スケジュール生成を含め、プライシングはQuantLibに委ねる**(ユーザー指示)。自前で持つのは表記の対応表と
   Excel境界の型変換だけ。スワップは`ql.MakeOIS`、スポット日はダミーの`ql.MakeOIS`の開始日を読む
   (`OISRateHelper`と同じ設定日ロジックになる)。QuantLibの既定値が想定と違い、許容誤差を超えていた設定:

@@ -22,7 +22,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 import QuantLib as ql  # noqa: E402
 
-from engine.common.curve import bootstrap_curve  # noqa: E402
+from engine.common.curve import bootstrap_curve, normalize_tenor  # noqa: E402
 from engine.common.market_data import Market  # noqa: E402
 from engine.common.swap_pricer import _build_swap, price_swap  # noqa: E402
 from engine.common.terms import STANDARD, SwapConvention, SwapTerms  # noqa: E402
@@ -90,6 +90,55 @@ class RepricingTest(unittest.TestCase):
         index = ql.Tonar()
         probe = ql.MakeOIS(ql.Period(1, ql.Years), index, 0.0, settlementDays=2)
         self.assertEqual(boot.spot_date, probe.startDate().to_date())
+
+
+class NegativeRateTest(unittest.TestCase):
+    """マイナス金利の日もカーブが引け、気配に戻ること(補間の forcePositive=False)。
+
+    既定の forcePositive=True ではフォワードが0以上に抑えられ、このレートでは短期のピラーで
+    ブートストラップが止まっていた(root not bracketed。2022〜2023年の実データで231日)。
+    レートは2022年初めの形を丸めた架空の値。
+    """
+
+    NEGATIVE_RATES = {
+        "O/N": -0.01, "1M": -0.03, "2M": -0.03, "3M": -0.03, "4M": -0.03, "5M": -0.03, "6M": -0.03,
+        "7M": -0.03, "8M": -0.03, "9M": -0.03, "10M": -0.03, "11M": -0.03, "12M": -0.03, "18M": -0.03,
+        "24M": -0.025, "36M": -0.02, "4Y": -0.01, "5Y": 0.0, "6Y": 0.01, "7Y": 0.025, "8Y": 0.04, "9Y": 0.06,
+        "10Y": 0.08, "12Y": 0.13, "15Y": 0.21, "20Y": 0.34, "25Y": 0.43, "30Y": 0.51, "40Y": 0.56,
+    }
+
+    def test_repricing_with_negative_rates(self) -> None:
+        valuation_date = date(2022, 1, 4)
+        boot = bootstrap_curve(valuation_date, self.NEGATIVE_RATES)
+        for tenor, rate in self.NEGATIVE_RATES.items():
+            if tenor == "O/N":
+                continue
+            with self.subTest(tenor=tenor):
+                result = price_swap(
+                    Market(valuation_date, boot.curve, boot.index),
+                    SwapTerms(boot.spot_date, STANDARD, tenor=tenor.lower()), notional=1.0, pay_rec="PAY",
+                )
+                self.assertAlmostEqual(result.target_fixrate, rate, delta=TOLERANCE_PCT)
+        # 短期のフォワードはマイナスのまま(0に切り詰めない)
+        d = ql.Date.from_date(boot.spot_date) + 45
+        self.assertLess(boot.curve.forwardRate(d, d + 1, ql.Actual365Fixed(), ql.Simple).rate(), 0.0)
+
+    def test_positive_rates_unchanged(self) -> None:
+        """プラスのフォワードしか無い日は、既定(forcePositive=True)と同じカーブ。"""
+        valuation_date = date(2026, 9, 4)
+        boot = bootstrap_curve(valuation_date, SPOT_RATES)
+        helpers_curve = ql.PiecewiseConvexMonotoneForward(
+            ql.Date.from_date(valuation_date),
+            [ql.OISRateHelper(2, ql.PeriodParser.parse(t), ql.QuoteHandle(ql.SimpleQuote(r / 100.0)), ql.Tonar(),
+                              rule=ql.DateGeneration.Forward, endOfMonth=False)
+             for t, r in sorted(((normalize_tenor(k).upper(), v) for k, v in SPOT_RATES.items() if k != "1W"),
+                                key=lambda kv: ql.PeriodParser.parse(kv[0]))]
+            + [ql.OISRateHelper(2, ql.Period(1, ql.Weeks), ql.QuoteHandle(ql.SimpleQuote(SPOT_RATES["1W"] / 100.0)),
+                                ql.Tonar(), rule=ql.DateGeneration.Forward, endOfMonth=False)],
+            ql.Actual365Fixed(),
+        )
+        for t in (0.1, 0.5, 1.0, 5.0, 10.0, 30.0, 40.0):
+            self.assertAlmostEqual(boot.curve.discount(t), helpers_curve.discount(t), delta=1e-12)
 
 
 class ExplicitEndAndConventionTest(unittest.TestCase):
