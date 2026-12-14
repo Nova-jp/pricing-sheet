@@ -165,3 +165,20 @@ SwapAnalysisでは、UDFの日付の引数を必須(空欄はエラー)にし、
   15:00 JSTの値で代えている([decisions.md](decisions.md)の「データの供給元」)。会社のTIBORの引け値は会社が独自に管理しているので、
   朝バッチで会社のシートを取り込む形にしたときに、その値で`do_spreads`を作る(TRDTの取得の⑩は外すか、ライブとの差の確認用に残すかを相談)。
 - 会社のTIBORのデルタがDO spreadの1bpかTIBORのレートの1bpか(未確認。[position.md](position.md)の「前提・未確認」)。
+
+## 26. Neonの発行量データの旧テーブル・旧ジョブの片付け(早めに済ませる、ユーザー指示 2026-12-14)
+
+取り込み元は別リポジトリのmarket-analysis。2026-12-14に発行量を新しい`jgb`スキーマ(`jgb.bond`・`auction`・`tap_round`・
+`tap_issue`・`shinmado`・`buyback`・`supply_event`・`market_amount`・`check_result`)に作り直し、毎日の更新を「直近の
+ウィンドウでDBに無いものだけ足す」形にしてデプロイした(market-analysisの`152f9a9`、Cloud Runの18時のジョブ)。
+**今は旧テーブル(`public.bond_auction`・`public.bond_market_amount`)と、それを書く旧ジョブが並行して残っている(二重)。**
+書き換え前のバックアップは直下の`backups/`にある。
+
+1. 新しい毎日の更新が正しく回ったかを確かめる(初回は2026-12-14 18:00): 足した件数、市中残存額を作り直した開始日、
+   照合の記録(`jgb.check_result`)に新しい行が増えていないか。数日続けて問題が無いこと。
+2. 旧テーブルを読んでいるもの(APIのエンドポイント・画面・`research/quant/sources/neon.py`等)が残っていないかを確かめ、
+   新しいスキーマに切り替える。
+3. 旧ジョブをスケジューラーから外し、旧テーブルを消す(Neonへの書き込みなので、ユーザーの了承を得てから。消す前に
+   もう一度バックアップ)。済んだらバックアップを消すかを相談する。
+4. 未決: 財務省のExcelに翌月載る分(`source='mof_html'`→`mof_excel`)の4銘柄の小さな差を、翌月のExcelで確かめる。
+   10年350回はLSEGの誤り。
