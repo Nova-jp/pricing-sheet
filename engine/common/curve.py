@@ -13,7 +13,8 @@ JPY OIS(TONA)ディスカウントカーブのブートストラップモジュ�
   T→スポットの期間にそのまま延長する近似」は不要になった。
 
 ■ 補間法
-  ql.PiecewiseConvexMonotoneForward (Hagan-West Convex Monotone)。
+  ql.PiecewiseConvexMonotoneForward (Hagan-West Convex Monotone)。マイナスのフォワードを許す
+  (forcePositive=False、convex_monotone)。
   QuantLibのブートストラップは全pillar確定後の整合性も含めて解くため、
   以前の自前実装で必要だった精緻化パス(_refine_gap_tenors)は不要。
 
@@ -54,6 +55,13 @@ WEEK_TENORS = ["1w", "2w", "3w"]
 EXCLUDED_MEETING_TENORS = {"rd"} | {f"m{i}" for i in range(1, 13)}
 ON_KEYS = ("o/n", "on", "1d")
 SPOT_SETTLEMENT_DAYS = 2
+
+
+def convex_monotone() -> "ql.ConvexMonotone":
+    """補間の設定。quadraticity・monotonicity は QuantLib の既定(0.3・0.7)のまま、forcePositive だけ False。
+    既定の True はフォワードを0以上に抑えるので、マイナス金利の日(2022〜2023年等)は気配に合うカーブが無く
+    ブートストラップが止まる。プラスのフォワードしか無い日は True と同じカーブになる(docs/decisions.md)。"""
+    return ql.ConvexMonotone(0.3, 0.7, False)
 
 
 class BootstrapResult(NamedTuple):
@@ -184,7 +192,9 @@ def bootstrap_curve(
     if not helpers:
         raise ValueError("ブートストラップに使えるレートがありません")
 
-    term_structure = ql.PiecewiseConvexMonotoneForward(valuation_ql, helpers, ql.Actual365Fixed())
+    term_structure = ql.PiecewiseConvexMonotoneForward(
+        valuation_ql, helpers, ql.Actual365Fixed(), [], [], convex_monotone()
+    )
     term_structure.enableExtrapolation()
     curve_handle = ql.YieldTermStructureHandle(term_structure)
     index = ql.Tonar(curve_handle)
