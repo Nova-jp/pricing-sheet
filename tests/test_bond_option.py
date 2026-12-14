@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from engine.bond_option import udf as bo_udf  # noqa: E402
-from engine.common import udf_common  # noqa: E402
+from engine.common import calendar_udf, udf_common  # noqa: E402
 from engine.common.bond import (  # noqa: E402
     Jgb, accrued_interest, coupon_dates, dollar_duration, price_from_simple_yield, settlement_date,
     simple_yield_from_price, truncate3, years_to_maturity,
@@ -309,7 +309,7 @@ class UdfTest(unittest.TestCase):
 
     def test_holidays(self):
         self.assertEqual(
-            bo_udf.JapanHolidays(date(2026, 11, 1), date(2026, 11, 30)), [[date(2026, 11, 3)], [date(2026, 11, 23)]],
+            calendar_udf.JapanHolidays(date(2026, 11, 1), date(2026, 11, 30)), [[date(2026, 11, 3)], [date(2026, 11, 23)]],
         )
 
     def test_dates_only(self):

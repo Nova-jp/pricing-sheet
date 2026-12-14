@@ -84,7 +84,7 @@ Excelを再起動すると、リボンに「xlwings」タブが表示される�
 
 PricingSheet・SwapAnalysis・BondOptionはLSEGから直接取らず、各フロントシートが、常駐のフィード
 (`engine/common/live_feed.py`)が`data/live.db`に書いた値を読む(フィードは常に受信し続け、ブックは
-手動計算のまま。理由は[decisions.md](decisions.md))。Excelは1つでよい(LiveScreenだけは別のインスタンス、5.4)。
+手動計算のまま。理由は[decisions.md](decisions.md))。Excelは1つでよい(LiveScreen・FutOptionだけは別のインスタンス、5.4・5.5)。
 
 1. LSEG Workspaceを起動・ログインしておく(フィードはWorkspaceのデスクトップセッションで受信する。
    パスワード等の設定は要らない)。
@@ -195,6 +195,14 @@ PricingSheet・SwapAnalysis・BondOptionはLSEGから直接取らず、各フロ
   あり、そのExcelは自動計算になる。手動計算のブック(PricingSheet等)と同じExcelで開かない(計算方法はExcelごとに1つ)。
 - 初回とUDFの変更時は「Restart UDF Server」→「Import Functions」(`LiveScreen.py`から`SwapLengthAdjust`等を登録)。
 - レートはLSEGのアドインの`RtGet`で読む(フィードは要らない)。毎朝ControlのB3に今日の日付を入れる(Ctrl+;)。
+
+## 5.5 国債先物オプション(FutOption.xlsm)
+
+- 構成は[fut_option.md](fut_option.md)。開き方はLiveScreenと同じ(**別のExcelのインスタンス**、自動計算で保存してある)。
+  LiveScreenと同じExcelで開いてよい(どちらも自動計算)。
+- 初回とUDFの変更時は「Restart UDF Server」→「Import Functions」(`FutOption.py`から`FutOptVol`・`FutOptTrades`等を登録)。
+- 気配は`RtGet`、約定時刻はLSEGのティックの履歴(UDFサーバの中でWorkspaceのセッションを開く。Workspaceを起動しておく)。
+  毎朝ControlのB3に今日の日付を入れる(Ctrl+;)。約定の読み出しが重いときはControlのB8(Trade ticks)をOff。
 
 ## 6. コードを更新したとき(git pull後など)
 

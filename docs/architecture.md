@@ -3,7 +3,7 @@
 ## 目的
 
 JPY OIS(TONA)スワップのプライシング(`PricingSheet.xlsm`)を中心に、分析(`SwapAnalysis.xlsm`)・現物オプション
-(`BondOption.xlsm`)・ポジション管理(`PositionSheet.xlsm`)・リアルタイムの画面(`LiveScreen.xlsm`、自動計算・`RtGet`)のブックを、Python/QuantLibのUDF(xlwings)で計算する。
+(`BondOption.xlsm`)・ポジション管理(`PositionSheet.xlsm`)・リアルタイムの画面(`LiveScreen.xlsm`、自動計算・`RtGet`)・国債先物オプションの板(`FutOption.xlsm`、自動計算・`RtGet`)のブックを、Python/QuantLibのUDF(xlwings)で計算する。
 LSEG Workspaceのデータを、日中はライブのフィードから、過去分は朝バッチが作るローカルのDBから読む。
 設計判断は[decisions.md](decisions.md)、ブックごとの構成は下の「ブックごとのドキュメント」。
 
@@ -17,7 +17,7 @@ LSEG Workspaceのデータを、日中はライブのフィードから、過去
  層3  research/              分析(私用PC)。engine のどこを使ってもよい
       └ research/quant/sources/  Neon・LSEG検索などへの直接の接続は research の中でここだけ
  ───────────────────────────────────────────
- 層2  ブックごと              swap_pricing・pca・vol・boj・fwd・fut・bond_option・position・live_screen
+ 層2  ブックごと              swap_pricing・pca・vol・boj・fwd・fut・bond_option・position・live_screen・fut_option
       (+直下のブックの.py)  兄弟どうしは使い合わない。直下の .py はそのブックのUDFを並べるだけ
  ───────────────────────────────────────────
  層1  engine/common/          全員の土台(規約・カーブ・プライサー・DB・朝バッチ・フィード)。
@@ -182,9 +182,10 @@ engine/
   fwd/             # SwapAnalysis.xlsm固有のFwd(NyMy)の監視とヒストリカル(3方式)
   fut/             # SwapAnalysis.xlsm固有の長期国債先物(つなぎ足・CTDのベーシスのヒストリカル・限月の重ね合わせ)
   boj/             # SwapAnalysis.xlsm固有のBOJ会合スワップとスポットのずれ
-  bond_option/     # BondOption.xlsm固有の現物オプションの表UDFと国債先物オプションの板(FutOpt。計算の部品は common/option/bond/)
+  bond_option/     # BondOption.xlsm固有の現物オプションの表UDF(計算の部品は common/option/bond/)
   position/        # PositionSheet.xlsm固有のポジション・リスク管理(会社のリスクの抽出+日中の取引のデルタ・ガンマ+現物オプションのグリークス+国債先物オプション+Fwdのスポット換算)
   live_screen/     # LiveScreen.xlsm固有のリアルタイムの画面(スポットの日付・日数の調整幅・プレミアム→σ√T。自動計算+RtGet)
+  fut_option/      # FutOption.xlsm固有の国債先物オプションの板と約定のグリークス(board/udf。自動計算+RtGet、約定はLSEGのティック)
 ```
 
 
@@ -224,6 +225,8 @@ engine/
 | `history.py` | DBを日付×銘柄の表で読む。swap=`quotes`(生ミッド、M1〜M8を含む全テナー)+`fixings`(O/N=その日のTONA実績)、vol=`vol_quotes`(満期x原資産)。日本の営業日のみ。DBの更新時刻が変わるまでプロセス内にキャッシュ(PCA用。SwapAnalysisが使う) |
 | `pca.py` | PCA: windowの選び方(`estimate`)、復元日の実績(`observe`)、固有値分解。`principal_components`は「サンプル行列→固有値・固有ベクトル」だけの汎用関数(SwapAnalysisが使う) |
 | `paths.py` | リポジトリ内パス解決(クローン先の絶対パスに依存しない) |
+| `calendar_udf.py` | 日本の祝日の一覧のUDF(`JapanHolidays`、Holidaysシート)。BondOption・FutOptionが再エクスポート |
+| `tick_source.py` | LSEGのティックの履歴から日中の最後の約定とその時刻の気配を読む(FutOptionの`FutOptTrades`だけが使う。日中のUDFからLSEGを読む例外、[decisions.md](decisions.md)) |
 | `udf_common.py` | どのブックのUDFからも使う共有部分: Excel境界の型変換(`_to_date`等)、採否フラグでのレートの選別(`_rates_from_range`)、日付の引数の検査(`_required_date`・`_history_range`)、評価日時点のカーブ一式(`_market`)。各UDFモジュールは`udf_common.xxx(...)`の形(属性参照)で呼ぶ(理由は[decisions.md](decisions.md)の「パッケージ構成」) |
 
 
@@ -236,6 +239,7 @@ engine/
 | `BondOption.xlsm` | `engine/bond_option/` | [bond_option.md](bond_option.md) |
 | `PositionSheet.xlsm` | `engine/position/` | [position.md](position.md) |
 | `LiveScreen.xlsm` | `engine/live_screen/` | [live_screen.md](live_screen.md) |
+| `FutOption.xlsm` | `engine/fut_option/` | [fut_option.md](fut_option.md) |
 
 ## テスト(`tests/`)
 
@@ -260,7 +264,7 @@ engine/
 | `test_bond_option_hv.py` | 現物オプションのVol ratio(現物とスワップのHVの比) |
 | `test_position.py` | ポジション・リスク管理 |
 | `test_live_screen.py` | LiveScreen(スポットの日付・日数の調整幅・プレミアム→σ√Tと日数) |
-| `test_bond_option_futopt.py` | BondOptionのFutOpt(限月の規則・気配→価格ボラ・残りの営業日数・レポの推定・CTD) |
+| `test_fut_option.py` | FutOption(限月の規則・気配→価格ボラ・残りの営業日数・レポの推定・CTDと上書き・約定のグリークス・ティックからの約定) |
 | `test_position_bond_option.py` | ポジション・リスク管理の現物オプション(グリークス・ピラーへの分解)と会社のベガの振り分け |
 | `test_position_futopt.py` | ポジション・リスク管理の国債先物オプション(銘柄名の読み方・評価値からのボラ・CTDでの換算) |
 | `test_template.py`・`test_udf_arg_names.py` | 雛形の作成と検査、UDFの引数名 |

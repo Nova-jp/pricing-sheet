@@ -1,5 +1,5 @@
 """
-長期国債先物オプションの板のボラ(BondOption.xlsm のFutOptシート。計算方法は手動+F9)。
+長期国債先物オプションの板のボラ(FutOption.xlsm のFutOptシート。別のExcelのインスタンスで自動計算)。
 
 気配(Bid・Ask、LSEGの BID・ASK)をストライクごとに、Black式(割引なし)の価格ボラ(%/年)に直す。
 定義はPositionSheetの国債先物オプションと同じ(pricer.implied_price_vol。アメリカン型をヨーロピアンで近似):
@@ -7,7 +7,7 @@
   - 期間 T = 取引最終日の15時までの残りの営業日数 / 252(engine/common/option/term.py。日中も減る)。
 限月の規則(原資産・取引最終日・受渡日)は engine/common/jgb_futures.py。RICの組み立てはシートの数式。
 
-■ 利回りのボラ(bp vol)への換算(式はシート。docs/bond_option.md の「FutOpt」)
+■ 利回りのボラ(bp vol)への換算(式はシート。docs/fut_option.md)
   先物 ≈ CTDの先渡clean ÷ 交換係数(CF)とみなし、CTDのDDで価格ボラを利回りのボラに直す:
     bp vol(bp/営業日)= 価格ボラ(%)× F × CF / DD / √252
   DDの起点はオプションの取引最終日の翌営業日(行使で持つ先物を、その日のCTDの現物とみなす。現物オプションの
@@ -16,11 +16,21 @@
   受渡日の経過利子・先渡dirty・DDの起点はシートの式、DDは FutOptRisk(pricer.futures_option_duration)。
 """
 
-from datetime import date
+from datetime import date, time
 from typing import List, NamedTuple, Optional, Sequence
 
+import QuantLib as ql
+
 from engine.common import futures_ctd, jgb_futures
+from engine.common.conventions import CALENDAR
 from engine.common.option.bond import pricer
+
+
+NIGHT_SESSION_START = time(15, 30)  # 約定を探す起点(前営業日の日中の引けの後。夜間取引はその後に始まり、今日の取引日に入る)
+
+
+def previous_business_day(d: date) -> date:
+    return CALENDAR.advance(ql.Date.from_date(d), -1, ql.Days).to_date()
 
 
 class Contract(NamedTuple):
@@ -45,25 +55,45 @@ class Ctd(NamedTuple):
     conversion_factor: float
 
 
-def ctd(store, underlying, trade_date: date, repo: float) -> Ctd:
-    """原資産の先物(RIC "JGBZ6" か限月 "2026-12")のCTD(取引日より前で直近の清算値の日の引けで決める。日中は固定)。"""
+def ctd(store, underlying, trade_date: date, repo: float, override=None) -> Ctd:
+    """原資産の先物(RIC "JGBZ6" か限月 "2026-12")のCTD(取引日より前で直近の清算値の日の引けで決める。日中は固定)。
+    override: 銘柄コード(例 "JB373")を入れると、ネットベーシスで決めずにその銘柄を使う(受渡適格でなければエラー)。
+    清算値・基準日は同じ(引けのCTDの入れ替わりを、日中に手で先取りするため)。"""
     fut = jgb_futures.Contract.parse(underlying)
     found = futures_ctd.settle_before(store.fut_settles(), fut, trade_date)
     if found is None:
         raise ValueError(f"{fut.label}限の{trade_date}より前の清算値がDBにありません(朝バッチ)")
     base, settle = found
-    row = futures_ctd.ctd_row(store, fut, settle, base, repo)
-    return Ctd(base, settle, row.code, row.coupon, row.maturity, row.conversion_factor)
+    code = "" if override is None else str(override).strip().upper()
+    if not code:
+        row = futures_ctd.ctd_row(store, fut, settle, base, repo)
+        return Ctd(base, settle, row.code, row.coupon, row.maturity, row.conversion_factor)
+    bonds = {b.code.upper(): b for b in store.jgb_master(base)}
+    b = bonds.get(code)
+    if b is None:
+        raise ValueError(f"CTD override の銘柄 {code} がDBの銘柄情報にありません")
+    if not jgb_futures.is_deliverable(b.code, b.maturity, fut):
+        raise ValueError(f"CTD override の銘柄 {code} は{fut.label}限の受渡適格銘柄ではありません")
+    return Ctd(base, settle, b.code, b.coupon, b.maturity, jgb_futures.conversion_factor(b.coupon, b.maturity, fut))
 
 
-def _quote(value) -> Optional[float]:
+def greeks(option_type, futures: float, strike: float, premium: float, t: float) -> List[float]:
+    """プレミアム(額面100円あたり)→ [価格ボラ(%/年), デルタ, ガンマ, ベガ(価格ボラ1%), セータ(1営業日)]。
+    デルタ・ガンマは先物の価格について(先物1枚 = 先物の額面1億円あたり。先物の枚数への換算はそのまま、
+    金利1bpへの換算はシートで DD / CF を掛ける)。本源的価値以下のプレミアムはエラー。"""
+    vol = pricer.implied_price_vol(option_type, futures, strike, premium, t)
+    g = pricer.black_greeks(option_type, futures, strike, vol, t)
+    return [vol, g.delta, g.gamma, g.vega, g.theta]
+
+
+def quote(value) -> Optional[float]:
     """気配の値。数値でない(RtGetの空欄・エラー表示)・0以下は None。"""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return float(value) if value > 0 else None
 
 
-def _vol(option_type, forward: float, strike: float, premium: Optional[float], t: float) -> Optional[float]:
+def trade_vol(option_type, forward: float, strike: float, premium: Optional[float], t: float) -> Optional[float]:
     """気配が無い・本源的価値以下(ボラが無い)ときは None。"""
     if premium is None:
         return None
@@ -83,10 +113,10 @@ def vol_rows(option_type, forward: float, strikes: Sequence, bids: Sequence, ask
         raise ValueError("取引最終日を過ぎています")
     out = []
     for k, bid, ask in zip(strikes, bids, asks):
-        strike = _quote(k)
+        strike = quote(k)
         if strike is None:
             out.append([None, None])
             continue
-        out.append([_vol(option_type, forward, strike, _quote(bid), t),
-                    _vol(option_type, forward, strike, _quote(ask), t)])
+        out.append([trade_vol(option_type, forward, strike, quote(bid), t),
+                    trade_vol(option_type, forward, strike, quote(ask), t)])
     return out

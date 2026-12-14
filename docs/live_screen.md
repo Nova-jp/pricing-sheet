@@ -1,6 +1,6 @@
 # LiveScreen.xlsm(スワップとボラのリアルタイムの画面)
 
-スワップ(アウトライト・カーブ・フライ)とスワップションのボラを、リアルタイムで見るためのブック。長期国債先物オプションの板は、計算が重いのでBondOption.xlsm(手動計算)のFutOptシートに移した([bond_option.md](bond_option.md))。
+スワップ(アウトライト・カーブ・フライ)とスワップションのボラを、リアルタイムで見るためのブック。長期国債先物オプションの板は専用のブックFutOption.xlsm(同じく自動計算、[fut_option.md](fut_option.md))。
 プライシング・分析のブックとは別のExcelのインスタンスで開き、**計算方法を自動**にして使う。
 UDFは`engine/live_screen/`(`LiveScreen.py`は再エクスポートだけ)。`common/`だけに依存する。
 

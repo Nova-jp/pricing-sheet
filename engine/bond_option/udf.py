@@ -7,7 +7,7 @@ Excelの式では書きにくいものだけをUDFにし、それ以外(受渡�
 
   (ValuationDate・DbStamp・DataStatus は全ブック共通の engine/common/status_udf.py。BondOption.py が再エクスポートする)
   JgbMaster        : 全銘柄の [銘柄コード, 利率, 償還日, 引け値の単利, 引けの日付, RIC, ISIN](Bondsシート)
-  JapanHolidays    : 日本の祝日(土日を除く)の一覧(Holidaysシート。WORKDAY・NETWORKDAYSに渡す)
+  JapanHolidays    : 日本の祝日(土日を除く)の一覧(Holidaysシート。engine/common/calendar_udf.py、BondOption.py が再エクスポート)
   JgbForwardRisk   : [先渡複利, 先渡DD, 先渡MD, 先渡のd²P/dy²](F7・F8・F12。利回りの解の探索とQuantLibの
                      デュレーション・コンベクシティ)
   SwaptionVol      : スワップションのノーマルvol(bp/年)を満期×テナーで補間
@@ -21,10 +21,6 @@ Excelの式では書きにくいものだけをUDFにし、それ以外(受渡�
   GreeksTable      : 全行のBlack式のデルタ・ガンマ・ベガ・セータ(額面100円あたりの円。金利1bp・ノーマルvol 1bp・
                      銭への換算はシートの式)
   VolRatioTable    : 全行の現物とスワップのヒストリカル・ボラとその比(Vol ratio。本体は hv.py)
-  FutOptContract / FutOptBusDays / FutOptVol / FutOptRepo / FutOptCtd:
-                     国債先物オプションの板(FutOptシート): 限月の規則、残りの営業日数、気配→価格ボラ、
-                     CTDを決めるレポの推定(TONA)、CTD(前日の引け)。bp volへの換算はシートの式
-                     (engine/bond_option/futures_options.py)
 式の詳細とシートの構成は docs/bond_option.md。
 
 ■ データ
@@ -33,17 +29,14 @@ Excelの式では書きにくいものだけをUDFにし、それ以外(受渡�
   計算方法は「手動」+F9。評価日はControlシートのTradeDate(空欄・未来日はエラー)。TODAY()は使わない。
 """
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Dict, List, Optional
 
-import QuantLib as ql
 import xlwings as xw
 
-from engine.bond_option import futures_options, table
+from engine.bond_option import table
 from engine.bond_option.table import as_date as _date, as_number as _number
-from engine.common import bond, futures_ctd, udf_common
-from engine.common.conventions import CALENDAR
-from engine.common.option import term
+from engine.common import bond, udf_common
 from engine.common.option.bond import hv, pricer, vol
 
 
@@ -71,20 +64,9 @@ def JgbMaster(valuation_date=None) -> List[list]:
 
 
 @xw.func
-def JapanHolidays(start_date, end_date) -> List[list]:
-    """start_date〜end_date の日本の祝日(土日に当たるものは除く、ql.Japan())を縦に並べる。
-    引数名に end は使えない(VBAの予約語 End と衝突し、xlwingsのラッパーがコンパイルできない)。"""
-    first, last = _date(start_date, "開始日"), _date(end_date, "終了日")
-    if last < first:
-        raise ValueError(f"終了日 {last} が開始日 {first} より前です")
-    days = ql.Calendar.holidayList(CALENDAR, ql.Date.from_date(first), ql.Date.from_date(last), False)
-    return [[d.to_date()] for d in days] or [[""]]
-
-
-@xw.func
 def JgbForwardRisk(coupon, maturity, forward_dirty, forward_settle) -> List[list]:
     """[先渡複利(%), 先渡DD, 先渡MD, 先渡のd²P/dy²(利回り1%の2乗あたり)](横にスピル)。
-    forward_dirty は先渡dirty、forward_settle は行使後の受渡日。単独の確認用(FutOptシートは FutOptRisk)。"""
+    forward_dirty は先渡dirty、forward_settle は行使後の受渡日。単独の確認用。"""
     d = pricer.forward_duration(
         _jgb(coupon, maturity), _number(forward_dirty, "先渡dirty"), _date(forward_settle, "行使後の受渡日"),
     )
@@ -257,113 +239,3 @@ def _closes_by_code(by_date) -> Dict[str, dict]:
         for code, y in codes.items():
             out.setdefault(code.upper(), {})[d] = y
     return out
-
-
-# ── 国債先物オプション(FutOptシート。engine/bond_option/futures_options.py) ─────────────────────
-
-def _live_date(trade_date) -> date:
-    """気配(ライブ)で計算するUDFの取引日。空欄・未来日・過去日はエラー(気配は今の値なので、過去の評価日と混ぜない)。"""
-    d = udf_common._required_date(trade_date, "取引日(TradeDate)")
-    if d != udf_common._today():
-        raise ValueError(f"FutOptは今の気配で計算します。取引日を今日にしてください: {d}")
-    return d
-
-
-def _price(value, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
-        raise ValueError(f"{name}が数値ではありません: {value!r}")
-    return float(value)
-
-
-@xw.func
-def FutOptContract(option_month) -> List[list]:
-    """
-    先物オプションの限月 → 縦に [Underlying(原資産の先物のRIC。1・2月限は3月限), Expiry(取引最終日 = 限月の前月の
-    最終営業日), Delivery(原資産の先物の受渡日 = CTDの先渡複利の起点)]。option_month: 限月の月の日付(日は使わない)。
-    暦だけで決まる(大阪取引所の規則)ので日付を受け取らない。
-    """
-    d = udf_common._to_date(option_month)
-    if d is None:
-        raise ValueError(f"限月(Option month)を日付で入れてください(例 2026-12): {option_month!r}")
-    c = futures_options.contract(d)
-    return [[c.underlying], [c.expiry], [c.delivery]]
-
-
-@xw.func(volatile=True)
-def FutOptBusDays(expiry, trade_date) -> float:
-    """
-    取引最終日の15時までの残りの営業日数(今の時刻で数える。日中の残りも減るので volatile。F9のたびに数え直す)。
-    T = この値 / 252(FutOptVol に渡す)。trade_date: TradeDate(今日だけ)。
-    """
-    _live_date(trade_date)
-    d = udf_common._to_date(expiry)
-    if d is None:
-        raise ValueError(f"取引最終日(Expiry)が日付ではありません: {expiry!r}")
-    return term.remaining_days(udf_common._now(), d)
-
-
-@xw.func
-@xw.arg("strikes", ndim=1)
-@xw.arg("bids", ndim=1)
-@xw.arg("asks", ndim=1)
-def FutOptVol(option_type, futures, strikes, bids, asks, bus_days) -> List[list]:
-    """
-    ストライクごとの [Vol Bid, Vol Ask](Black式・割引なしの価格ボラ、%/年)。
-    option_type: "Call" / "Put"。futures: 先物の値(シートでは先物のMid)。strikes・bids・asks: 縦の範囲(行をそろえる)。
-    bus_days: 残りの営業日数(FutOptBusDays のセル)。T = bus_days / 252。
-    気配が無い・本質的価値以下(ボラが無い)のセルは空欄。結果は引数だけで決まる(日付を受け取らない)。
-    """
-    days = _price(bus_days, "残りの営業日数")
-    rows = futures_options.vol_rows(
-        option_type, _price(futures, "先物の値"), strikes or [], bids or [], asks or [], days / term.TRADING_DAYS,
-    )
-    return [["" if v is None else v for v in row] for row in rows] or [[""]]
-
-
-@xw.func
-def FutOptRisk(coupon, maturity, forward_dirty, delivery, risk_start) -> List[list]:
-    """
-    CTDの [先渡複利(%), DD, MD, d²P/dy²](横にスピル。bp vol の換算に使う)。
-    利回りは先物の受渡日(delivery)起点の先渡dirty(先物 × CF + 受渡日の経過利子)から、DD・MD・CXはその利回りのまま
-    risk_start(取引最終日の翌営業日)起点。先物を「持った日のCTDの現物」とみなす取り決め(docs/decisions.md)。
-    結果は引数だけで決まる(日付を受け取らない)。
-    """
-    d = pricer.futures_option_duration(
-        _jgb(coupon, maturity), _number(forward_dirty, "先渡dirty"), _date(delivery, "先物の受渡日"),
-        _date(risk_start, "リスクの起点"),
-    )
-    return [list(d)]
-
-
-@xw.func
-def FutOptRepo(trade_date) -> List[list]:
-    """
-    CTDを決めるときのレポの推定(%)。縦に [Rate, Step start(その段の最初の日), TONA as of(使った実績の最後の日)]。
-    取引日より前のTONA実績(DB)から作った段(FutBasisシートの自動の段と同じ。engine/common/futures_ctd.py)の、
-    最後の実績の日の値。シートでは手入力(Override)があればそちらを使う(式で選ぶ)。
-    """
-    d = udf_common._required_date(trade_date, "取引日(TradeDate)")
-    r = futures_ctd.tona_repo(udf_common._db_fixings(), d - timedelta(days=1))
-    return [[r.rate], [r.step_start], [r.as_of]]
-
-
-_ctd_cache: Dict[tuple, futures_options.Ctd] = {}
-
-
-@xw.func
-def FutOptCtd(underlying, repo, trade_date) -> List[list]:
-    """
-    原資産の先物のCTD。縦に [Base date(取引日より前で直近の清算値の日), Settle(その日の清算値), CTD(銘柄コード),
-    Coupon(%), Maturity, CF]。基準日の受渡適格銘柄のうちネットベーシス最小(PositionSheetと同じ定義)。
-    日中は固定(前日の引けで決める)。underlying: 原資産の先物のRIC(FutOptContract の Underlying)。repo: レポ(%)。
-    """
-    d = udf_common._required_date(trade_date, "取引日(TradeDate)")
-    if udf_common._is_blank(underlying):
-        raise ValueError("原資産の先物(Underlying)が空です")
-    rate = _number(repo, "Repo")
-    with udf_common._historical_store() as store:
-        key = (str(underlying).strip().upper(), d, rate, udf_common._db_version(store))
-        if key not in _ctd_cache:
-            _ctd_cache[key] = futures_options.ctd(store, underlying, d, rate)
-    c = _ctd_cache[key]
-    return [[c.base_date], [c.settle], [c.code], [c.coupon], [c.maturity], [c.conversion_factor]]
