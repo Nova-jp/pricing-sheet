@@ -30,9 +30,9 @@ Control!B6 format cellIs notEqual: "OK"
 FutOpt!A1 : "JGB futures options (auto calc)"
 FutOpt!D1 : "Calculated"
 FutOpt!E1 = NOW()
-FutOpt!A2 : "Yellow = input. Option month: any date in the month (monthly; Jan/Feb options are on the Mar futures). Code = JB + month code (F G H J K M N Q U V X Z) + last digit of the year, C/P = call/put. Futures used = override (yellow) if entered, else the last trade (LSEG CF_LAST); purple = override. A Bid/Ask premium can be typed over its formula: the premium and its bp vol turn purple with a dotted box (restore: copy the formula from the row above, Ctrl+D). Center strike: blank = ATM, 15 strikes each side (0.25 steps). Quotes = LSEG RtGet (OSE), recalculated whenever a quote arrives (open in a separate Excel instance: auto calc). Each Bid/Ask set = quoted premium and its bp vol (bp/business day = Black price vol x Fwd clean / DD / sqrt(252)); bp vol columns are heat-mapped per column (red = high, blue = low: red bid = rich bid, blue ask = cheap offer). Last = last trade (LSEG CF_LAST, grey = an earlier day). CTD = net basis min on the previous close (fixed intraday), Fwd clean = futures x CF, DD = DD of the CTD from the risk start (expiry + 1 business day: the futures are treated as the CTD bond held from then, the same axis as the cash options), at the forward yield from the futures delivery date. Price vols, RICs and reference fields are grouped on the right. Trades (rows 5-7): code (e.g. JBH7), C/P, strike, Buy/Sell, lots; premium = override or the Mid; greeks at the implied price vol (the board's CTD/DD convention: CTD on the previous close, override by code; DD from expiry + 1 business day). Hedge (lots) = futures to trade to flatten the delta (+ = buy). Last trade = today's last trade from LSEG tick history (Control Trade ticks) and its bp vol at the futures mid at that time; per strike on the right (calc area)."
+FutOpt!A2 : "Yellow = input. Option month: any date in the month (monthly; Jan/Feb options are on the Mar futures). Code = JB + month code (F G H J K M N Q U V X Z) + last digit of the year, C/P = call/put. Futures used = override (yellow) if entered, else the last trade (LSEG CF_LAST); purple = override. A Bid/Ask premium can be typed over its formula: the premium and its bp vol turn purple with a dotted box (restore: copy the formula from the row above, Ctrl+D). Center strike: blank = the previous settle rounded to 0.25 (fixed intraday: the strikes do not move with the futures), 15 strikes each side (0.25 steps). Quotes = LSEG RtGet (OSE), recalculated whenever a quote arrives (open in a separate Excel instance: auto calc). Each Bid/Ask set = quoted premium and its bp vol (from the inside: bp vol, premium, size) (bp/business day = Black price vol x Fwd clean / DD / sqrt(252)); bp vol columns are heat-mapped per column (red = high, blue = low: red bid = rich bid, blue ask = cheap offer). Last trade today (both ends, from the inside: Last, bp Last, Futures, Time) = today's last trade from LSEG tick history (since the previous night session; blank = no trade today, or Control Trade ticks = Off), the last futures trade at or before it and the bp vol at that futures price (read again only when the volume changes). CTD = net basis min on the previous close (fixed intraday), Fwd clean = futures x CF, DD = DD of the CTD from the risk start (expiry + 1 business day: the futures are treated as the CTD bond held from then, the same axis as the cash options), at the forward yield from the futures delivery date. Price vols, RICs, volume/OI and the trade lookups are grouped on the right. Trades (rows 5-7): code (e.g. JBH7), C/P, strike, Buy/Sell, lots; premium = override or the Mid; greeks at the implied price vol (the board's CTD/DD convention: CTD on the previous close, override by code; DD from expiry + 1 business day). Hedge (lots) = futures to trade to flatten the delta (+ = buy). Last trade = today's last trade from LSEG tick history (Control Trade ticks) and its bp vol at the last futures trade at or before that time."
 FutOpt!A3 : "Trades (greeks at entry, up to 3 rows. Delta % per option; others x lots (1 lot = 100mn face), mn JPY; + = long risk)"
-FutOpt!EQ3 : "Trade rows calc"
+FutOpt!FF3 : "Trade rows calc"
 FutOpt!A4 : "Code"
 FutOpt!B4 : "C/P"
 FutOpt!C4 : "Strike"
@@ -63,79 +63,80 @@ FutOpt!AB4 : "Last trade time"
 FutOpt!AC4 : "Last trade price"
 FutOpt!AD4 : "Last trade bp vol"
 FutOpt!AE4 : "Message"
-FutOpt!EQ4 : "Option month"
-FutOpt!ER4 : "Underlying"
-FutOpt!ES4 : "Expiry"
-FutOpt!ET4 : "Delivery"
-FutOpt!EU4 : "Option RIC"
-FutOpt!EV4 : "Bid"
-FutOpt!EW4 : "Ask"
-FutOpt!EX4 : "Volume"
-FutOpt!EY4 : "Mid"
-FutOpt!EZ4 : "Futures last"
-FutOpt!FA4 : "Base date"
-FutOpt!FB4 : "Settle (base)"
-FutOpt!FC4 : "CTD"
-FutOpt!FD4 : "Coupon (%)"
-FutOpt!FE4 : "Maturity"
-FutOpt!FF4 : "CF"
-FutOpt!FG4 : "Fwd clean"
-FutOpt!FH4 : "AI at delivery"
-FutOpt!FI4 : "Fwd dirty"
-FutOpt!FJ4 : "Risk start"
-FutOpt!FK4 : "Fwd yield (%)"
-FutOpt!FL4 : "DD"
-FutOpt!FM4 : "MD"
-FutOpt!FN4 : "CX"
-FutOpt!FO4 : "Price vol (%)"
-FutOpt!FP4 : "Delta"
-FutOpt!FQ4 : "Gamma"
-FutOpt!FR4 : "Vega (price vol 1%)"
-FutOpt!FS4 : "Theta (1bd)"
-FutOpt!FT4 : "Trade time"
-FutOpt!FU4 : "Trade price"
-FutOpt!FV4 : "Trade size"
-FutOpt!FW4 : "Futures at trade"
-FutOpt!FX4 : "Vol at trade"
-FutOpt!FY4 : "Trade message"
-FutOpt!FZ4 : "Signed lots"
-FutOpt!G5:G7 = IF($A5="","",IF(ISNUMBER($F5),$F5,EY5))
+FutOpt!FF4 : "Option month"
+FutOpt!FG4 : "Underlying"
+FutOpt!FH4 : "Expiry"
+FutOpt!FI4 : "Delivery"
+FutOpt!FJ4 : "Option RIC"
+FutOpt!FK4 : "Bid"
+FutOpt!FL4 : "Ask"
+FutOpt!FM4 : "Volume"
+FutOpt!FN4 : "Mid"
+FutOpt!FO4 : "Futures last"
+FutOpt!FP4 : "Base date"
+FutOpt!FQ4 : "Settle (base)"
+FutOpt!FR4 : "CTD"
+FutOpt!FS4 : "Coupon (%)"
+FutOpt!FT4 : "Maturity"
+FutOpt!FU4 : "CF"
+FutOpt!FV4 : "Fwd clean"
+FutOpt!FW4 : "AI at delivery"
+FutOpt!FX4 : "Fwd dirty"
+FutOpt!FY4 : "Risk start"
+FutOpt!FZ4 : "Fwd yield (%)"
+FutOpt!GA4 : "DD"
+FutOpt!GB4 : "MD"
+FutOpt!GC4 : "CX"
+FutOpt!GD4 : "Price vol (%)"
+FutOpt!GE4 : "Delta"
+FutOpt!GF4 : "Gamma"
+FutOpt!GG4 : "Vega (price vol 1%)"
+FutOpt!GH4 : "Theta (1bd)"
+FutOpt!GI4 : "Bus days"
+FutOpt!GJ4 : "Risk message"
+FutOpt!GK4 : "Trade time"
+FutOpt!GL4 : "Trade price"
+FutOpt!GM4 : "Trade size"
+FutOpt!GN4 : "Futures at trade"
+FutOpt!GO4 : "Vol at trade"
+FutOpt!GP4 : "Trade message"
+FutOpt!GQ4 : "Signed lots"
+FutOpt!G5:G7 = IF($A5="","",IF(ISNUMBER($F5),$F5,FN5))
 FutOpt!H5:H7 = IF($A5="","",$AA5*$V5*$Y5/$Z5/SQRT(252))
-FutOpt!I5:I7 = IF($A5="","",FP5*100)
-FutOpt!J5:J7 = IF($A5="","",-FP5*FZ5)
-FutOpt!K5:K7 = IF($A5="","",-FP5*$Z5/$Y5*FZ5/100)
-FutOpt!L5:L7 = IF($A5="","",(FQ5*($Z5/$Y5/100)^2+FP5*FN5/$Y5/10000)*FZ5)
-FutOpt!M5:M7 = IF($A5="","",FQ5*$Z5/$Y5/100*FZ5)
-FutOpt!N5:N7 = IF($A5="","",FR5*$Z5/($V5*$Y5)*FZ5)
-FutOpt!O5:O7 = IF($A5="","",FS5*FZ5)
-FutOpt!Q5:Q7 = IF($A5="","",$G5*FZ5)
-FutOpt!R5:S7 = IF($A5="","",ER5)
-FutOpt!T5:T7 = IF($A5="","",FutOptBusDays($S5,TradeDate))
-FutOpt!V5:V7 = IF($A5="","",IF(ISNUMBER($U5),$U5,EZ5))
-FutOpt!X5:X7 = IF($A5="","",FC5)
-FutOpt!Y5:Y7 = IF($A5="","",FF5)
-FutOpt!Z5:Z7 = IF($A5="","",FL5)
-FutOpt!AA5:AA7 = IF($A5="","",FO5)
-FutOpt!AB5:AC7 = IF($A5="","",FT5)
-FutOpt!AD5:AD7 = IF($A5="","",IF(ISNUMBER(FX5),FX5*FW5*$Y5/$Z5/SQRT(252),""))
-FutOpt!AE5:AE7 = IF($A5="","",TEXTJOIN(", ",TRUE,IF(ISERROR(EQ5),"Code: JB + month code + year digit",""),IF(ISERROR(ER5),"Contract",""),IF(AND(NOT(ISNUMBER($F5)),ISERROR(EY5)),"No Bid/Ask: enter premium",""),IF(ISERROR(FA5),"CTD (check override / morning batch)",""),IF(ISERROR(FL5),"DD",""),IF(ISERROR(FO5),"No vol (premium vs intrinsic, strike, C/P)",""),IF(ISERROR(FY5),"Trade ticks",FY5)))
-FutOpt!EQ5:EQ7 = IF($A5="","",LET(c,UPPER(TRIM($A5)),m,FIND(MID(c,3,1),"FGHJKMNQUVXZ"),d,--RIGHT(c,1),y0,YEAR(TradeDate),y,y0-MOD(y0,10)+d,yy,IF(DATE(y,m,1)<DATE(y0,MONTH(TradeDate),1),y+10,y),IF(AND(LEFT(c,2)="JB",LEN(c)=4),DATE(yy,m,1),NA())))
-FutOpt!ER5:ER7 = IF($A5="","",TRANSPOSE(FutOptContract(EQ5)))
-FutOpt!EU5:EU7 = IF($A5="","","JGB"&TEXT(TRUNC($C5*10+0.000001),"0000")&CHAR(IF(UPPER(LEFT($B5,1))="P",76,64)+MONTH(EQ5))&RIGHT(YEAR(EQ5),1))
-FutOpt!EV5:EV7 = IF($A5="","",_xll.RtGet("IDN",EU5,"BID"))
-FutOpt!EW5:EW7 = IF($A5="","",_xll.RtGet("IDN",EU5,"ASK"))
-FutOpt!EX5:EX7 = IF($A5="","",_xll.RtGet("IDN",EU5,"ACVOL_1"))
-FutOpt!EY5:EY7 = IF($A5="","",IF(AND(ISNUMBER(EV5),ISNUMBER(EW5)),(EV5+EW5)/2,NA()))
-FutOpt!EZ5:EZ7 = IF($A5="","",_xll.RtGet("IDN",ER5,"CF_LAST"))
-FutOpt!FA5:FA7 = IF($A5="","",TRANSPOSE(FutOptCtd(ER5,$O$21,$W5,TradeDate)))
-FutOpt!FG5:FG7 = IF($A5="","",$V5*FF5)
-FutOpt!FH5:FH7 = IF($A5="","",JGB_AI(FD5,ET5,FE5))
-FutOpt!FI5:FI7 = IF($A5="","",FG5+FH5)
-FutOpt!FJ5:FJ7 = IF($A5="","",WORKDAY(ES5,1,Holidays))
-FutOpt!FK5:FK7 = IF($A5="","",FutOptRisk(FD5,FE5,FI5,ET5,FJ5))
-FutOpt!FO5:FO7 = IF($A5="","",FutOptGreeks($B5,$V5,$C5,$G5,$T5))
-FutOpt!FT5:FT7 = IF(OR($A5="",TradeTicks<>"On"),"",FutOptTrades($B5,$C5,EU5,EX5,ER5,ES5,TradeDate))
-FutOpt!FZ5:FZ7 = IF($A5="","",IF($D5="Sell",-1,1)*$E5)
+FutOpt!I5:I7 = IF($A5="","",GE5*100)
+FutOpt!J5:J7 = IF($A5="","",-GE5*GQ5)
+FutOpt!K5:K7 = IF($A5="","",-GE5*$Z5/$Y5*GQ5/100)
+FutOpt!L5:L7 = IF($A5="","",(GF5*($Z5/$Y5/100)^2+GE5*GC5/$Y5/10000)*GQ5)
+FutOpt!M5:M7 = IF($A5="","",GF5*$Z5/$Y5/100*GQ5)
+FutOpt!N5:N7 = IF($A5="","",GG5*$Z5/($V5*$Y5)*GQ5)
+FutOpt!O5:O7 = IF($A5="","",GH5*GQ5)
+FutOpt!Q5:Q7 = IF($A5="","",$G5*GQ5)
+FutOpt!R5:S7 = IF($A5="","",FG5)
+FutOpt!T5:T7 = IF($A5="","",GI5)
+FutOpt!V5:V7 = IF($A5="","",IF(ISNUMBER($U5),$U5,FO5))
+FutOpt!X5:X7 = IF($A5="","",FR5)
+FutOpt!Y5:Y7 = IF($A5="","",FU5)
+FutOpt!Z5:Z7 = IF($A5="","",GA5)
+FutOpt!AA5:AA7 = IF($A5="","",GD5)
+FutOpt!AB5:AC7 = IF($A5="","",GK5)
+FutOpt!AD5:AD7 = IF($A5="","",IF(ISNUMBER(GO5),GO5*GN5*$Y5/$Z5/SQRT(252),""))
+FutOpt!AE5:AE7 = IF($A5="","",TEXTJOIN(", ",TRUE,IF(ISERROR(FF5),"Code: JB + month code + year digit",""),IF(ISERROR(FG5),"Contract",""),IF(AND(NOT(ISNUMBER($F5)),ISERROR(FN5)),"No Bid/Ask: enter premium",""),IF(ISERROR(FP5),"CTD (check override / morning batch)",""),GJ5,IF(ISERROR(GP5),"Trade ticks",GP5)))
+FutOpt!FF5:FF7 = IF($A5="","",LET(c,UPPER(TRIM($A5)),m,FIND(MID(c,3,1),"FGHJKMNQUVXZ"),d,--RIGHT(c,1),y0,YEAR(TradeDate),y,y0-MOD(y0,10)+d,yy,IF(DATE(y,m,1)<DATE(y0,MONTH(TradeDate),1),y+10,y),IF(AND(LEFT(c,2)="JB",LEN(c)=4),DATE(yy,m,1),NA())))
+FutOpt!FG5:FG7 = IF($A5="","",TRANSPOSE(FutOptContract(FF5)))
+FutOpt!FJ5:FJ7 = IF($A5="","","JGB"&TEXT(TRUNC($C5*10+0.000001),"0000")&CHAR(IF(UPPER(LEFT($B5,1))="P",76,64)+MONTH(FF5))&RIGHT(YEAR(FF5),1))
+FutOpt!FK5:FK7 = IF($A5="","",_xll.RtGet("IDN",FJ5,"BID"))
+FutOpt!FL5:FL7 = IF($A5="","",_xll.RtGet("IDN",FJ5,"ASK"))
+FutOpt!FM5:FM7 = IF($A5="","",_xll.RtGet("IDN",FJ5,"ACVOL_1"))
+FutOpt!FN5:FN7 = IF($A5="","",IF(AND(ISNUMBER(FK5),ISNUMBER(FL5)),(FK5+FL5)/2,NA()))
+FutOpt!FO5:FO7 = IF($A5="","",_xll.RtGet("IDN",FG5,"CF_LAST"))
+FutOpt!FP5:FP7 = IF($A5="","",TRANSPOSE(FutOptCtd(FG5,$O$21,$W5,TradeDate)))
+FutOpt!FV5:FV7 = IF($A5="","",$V5*FU5)
+FutOpt!FW5:FW7 = IF($A5="","",JGB_AI(FS5,FI5,FT5))
+FutOpt!FX5:FX7 = IF($A5="","",FV5+FW5)
+FutOpt!FY5:FY7 = IF($A5="","",WORKDAY(FH5,1,Holidays))
+FutOpt!FZ5 = FutOptTradeRisk($B$5:$B$7,$C$5:$C$7,$G$5:$G$7,$V$5:$V$7,FS5:FS7,FT5:FT7,FX5:FX7,FI5:FI7,FY5:FY7,FH5:FH7,TradeDate)
+FutOpt!GK5:GK7 = IF(OR($A5="",TradeTicks<>"On"),"",FutOptTrades($B5,$C5,FJ5,FM5,FG5,FH5,TradeDate))
+FutOpt!GQ5:GQ7 = IF($A5="","",IF($D5="Sell",-1,1)*$E5)
 FutOpt!A8 : "Total"
 FutOpt!J8:O8 = SUM(J5:J7)
 FutOpt!Q8 = SUM(Q5:Q7)
@@ -146,20 +147,20 @@ FutOpt!I10 : "Underlying"
 FutOpt!K10 = $C$15
 FutOpt!M10 : "Status"
 FutOpt!O10 = IFERROR(LET(m,TEXTJOIN(", ",TRUE,IF($O$15<>$C$15,"LSEG underlying",""),IF(INT($O$16)<>$C$16,"LSEG expiry",""),IF($G$15<WORKDAY(TradeDate,-1,Holidays),"CTD base "&TEXT($G$15,"yyyy-mm-dd"),"")),IF(m="","OK",m)),"Check")
-FutOpt!Q10 : "Option month"
-FutOpt!S10 : 46419
-FutOpt!U10 : "Center strike"
-FutOpt!Y10 : "Underlying"
-FutOpt!AA10 = $S$15
-FutOpt!AC10 : "Status"
-FutOpt!AE10 = IFERROR(LET(m,TEXTJOIN(", ",TRUE,IF($AE$15<>$S$15,"LSEG underlying",""),IF(INT($AE$16)<>$S$16,"LSEG expiry",""),IF($W$15<WORKDAY(TradeDate,-1,Holidays),"CTD base "&TEXT($W$15,"yyyy-mm-dd"),"")),IF(m="","OK",m)),"Check")
-FutOpt!AG10 : "Option month"
-FutOpt!AI10 : 46447
-FutOpt!AK10 : "Center strike"
-FutOpt!AO10 : "Underlying"
-FutOpt!AQ10 = $AI$15
-FutOpt!AS10 : "Status"
-FutOpt!AU10 = IFERROR(LET(m,TEXTJOIN(", ",TRUE,IF($AU$15<>$AI$15,"LSEG underlying",""),IF(INT($AU$16)<>$AI$16,"LSEG expiry",""),IF($AM$15<WORKDAY(TradeDate,-1,Holidays),"CTD base "&TEXT($AM$15,"yyyy-mm-dd"),"")),IF(m="","OK",m)),"Check")
+FutOpt!W10 : "Option month"
+FutOpt!Y10 : 46419
+FutOpt!AA10 : "Center strike"
+FutOpt!AE10 : "Underlying"
+FutOpt!AG10 = $Y$15
+FutOpt!AI10 : "Status"
+FutOpt!AK10 = IFERROR(LET(m,TEXTJOIN(", ",TRUE,IF($AK$15<>$Y$15,"LSEG underlying",""),IF(INT($AK$16)<>$Y$16,"LSEG expiry",""),IF($AC$15<WORKDAY(TradeDate,-1,Holidays),"CTD base "&TEXT($AC$15,"yyyy-mm-dd"),"")),IF(m="","OK",m)),"Check")
+FutOpt!AS10 : "Option month"
+FutOpt!AU10 : 46447
+FutOpt!AW10 : "Center strike"
+FutOpt!BA10 : "Underlying"
+FutOpt!BC10 = $AU$15
+FutOpt!BE10 : "Status"
+FutOpt!BG10 = IFERROR(LET(m,TEXTJOIN(", ",TRUE,IF($BG$15<>$AU$15,"LSEG underlying",""),IF(INT($BG$16)<>$AU$16,"LSEG expiry",""),IF($AY$15<WORKDAY(TradeDate,-1,Holidays),"CTD base "&TEXT($AY$15,"yyyy-mm-dd"),"")),IF(m="","OK",m)),"Check")
 FutOpt!A11 : "Futures last"
 FutOpt!C11 = $C$21
 FutOpt!E11 : "Futures override"
@@ -167,56 +168,56 @@ FutOpt!I11 : "Futures used"
 FutOpt!K11 = IF(ISNUMBER($G$11),$G$11,$C$21)
 FutOpt!M11 : "Chg vs settle"
 FutOpt!O11 = IF(ISNUMBER($C$22),$K$11-$C$22,"")
-FutOpt!Q11 : "Futures last"
-FutOpt!S11 = $S$21
-FutOpt!U11 : "Futures override"
-FutOpt!Y11 : "Futures used"
-FutOpt!AA11 = IF(ISNUMBER($W$11),$W$11,$S$21)
-FutOpt!AC11 : "Chg vs settle"
-FutOpt!AE11 = IF(ISNUMBER($S$22),$AA$11-$S$22,"")
-FutOpt!AG11 : "Futures last"
-FutOpt!AI11 = $AI$21
-FutOpt!AK11 : "Futures override"
-FutOpt!AO11 : "Futures used"
-FutOpt!AQ11 = IF(ISNUMBER($AM$11),$AM$11,$AI$21)
-FutOpt!AS11 : "Chg vs settle"
-FutOpt!AU11 = IF(ISNUMBER($AI$22),$AQ$11-$AI$22,"")
+FutOpt!W11 : "Futures last"
+FutOpt!Y11 = $Y$21
+FutOpt!AA11 : "Futures override"
+FutOpt!AE11 : "Futures used"
+FutOpt!AG11 = IF(ISNUMBER($AC$11),$AC$11,$Y$21)
+FutOpt!AI11 : "Chg vs settle"
+FutOpt!AK11 = IF(ISNUMBER($Y$22),$AG$11-$Y$22,"")
+FutOpt!AS11 : "Futures last"
+FutOpt!AU11 = $AU$21
+FutOpt!AW11 : "Futures override"
+FutOpt!BA11 : "Futures used"
+FutOpt!BC11 = IF(ISNUMBER($AY$11),$AY$11,$AU$21)
+FutOpt!BE11 : "Chg vs settle"
+FutOpt!BG11 = IF(ISNUMBER($AU$22),$BC$11-$AU$22,"")
 FutOpt!A12 : "Expiry"
 FutOpt!C12 = $C$16
 FutOpt!E12 : "Bus days"
-FutOpt!G12 = FutOptBusDays($C$16,TradeDate)
+FutOpt!G12 = BU27
 FutOpt!I12 : "CTD"
 FutOpt!K12 = $G$17
 FutOpt!M12 : "Fwd yield (%)"
 FutOpt!O12 = $K$18
-FutOpt!Q12 : "Expiry"
-FutOpt!S12 = $S$16
-FutOpt!U12 : "Bus days"
-FutOpt!W12 = FutOptBusDays($S$16,TradeDate)
-FutOpt!Y12 : "CTD"
-FutOpt!AA12 = $W$17
-FutOpt!AC12 : "Fwd yield (%)"
-FutOpt!AE12 = $AA$18
-FutOpt!AG12 : "Expiry"
-FutOpt!AI12 = $AI$16
-FutOpt!AK12 : "Bus days"
-FutOpt!AM12 = FutOptBusDays($AI$16,TradeDate)
-FutOpt!AO12 : "CTD"
-FutOpt!AQ12 = $AM$17
-FutOpt!AS12 : "Fwd yield (%)"
-FutOpt!AU12 = $AQ$18
+FutOpt!W12 : "Expiry"
+FutOpt!Y12 = $Y$16
+FutOpt!AA12 : "Bus days"
+FutOpt!AC12 = CV27
+FutOpt!AE12 : "CTD"
+FutOpt!AG12 = $AC$17
+FutOpt!AI12 : "Fwd yield (%)"
+FutOpt!AK12 = $AG$18
+FutOpt!AS12 : "Expiry"
+FutOpt!AU12 = $AU$16
+FutOpt!AW12 : "Bus days"
+FutOpt!AY12 = DW27
+FutOpt!BA12 : "CTD"
+FutOpt!BC12 = $AY$17
+FutOpt!BE12 : "Fwd yield (%)"
+FutOpt!BG12 = $BC$18
 FutOpt!A13 : "ATM bp vol"
-FutOpt!C13 = IFERROR(LET(r,XMATCH($G$21,$H$27:$H$57),v,HSTACK(INDEX($D$27:$D$57,r),INDEX($F$27:$F$57,r),INDEX($K$27:$K$57,r),INDEX($M$27:$M$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
+FutOpt!C13 = IFERROR(LET(r,XMATCH($G$21,$K$27:$K$57),v,HSTACK(INDEX($G$27:$G$57,r),INDEX($H$27:$H$57,r),INDEX($N$27:$N$57,r),INDEX($O$27:$O$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
 FutOpt!E13 : "1bp (sen)"
 FutOpt!G13 = $K$19/$G$20
-FutOpt!Q13 : "ATM bp vol"
-FutOpt!S13 = IFERROR(LET(r,XMATCH($W$21,$X$27:$X$57),v,HSTACK(INDEX($T$27:$T$57,r),INDEX($V$27:$V$57,r),INDEX($AA$27:$AA$57,r),INDEX($AC$27:$AC$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
-FutOpt!U13 : "1bp (sen)"
-FutOpt!W13 = $AA$19/$W$20
-FutOpt!AG13 : "ATM bp vol"
-FutOpt!AI13 = IFERROR(LET(r,XMATCH($AM$21,$AN$27:$AN$57),v,HSTACK(INDEX($AJ$27:$AJ$57,r),INDEX($AL$27:$AL$57,r),INDEX($AQ$27:$AQ$57,r),INDEX($AS$27:$AS$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
-FutOpt!AK13 : "1bp (sen)"
-FutOpt!AM13 = $AQ$19/$AM$20
+FutOpt!W13 : "ATM bp vol"
+FutOpt!Y13 = IFERROR(LET(r,XMATCH($AC$21,$AG$27:$AG$57),v,HSTACK(INDEX($AC$27:$AC$57,r),INDEX($AD$27:$AD$57,r),INDEX($AJ$27:$AJ$57,r),INDEX($AK$27:$AK$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
+FutOpt!AA13 : "1bp (sen)"
+FutOpt!AC13 = $AG$19/$AC$20
+FutOpt!AS13 : "ATM bp vol"
+FutOpt!AU13 = IFERROR(LET(r,XMATCH($AY$21,$BC$27:$BC$57),v,HSTACK(INDEX($AY$27:$AY$57,r),INDEX($AZ$27:$AZ$57,r),INDEX($BF$27:$BF$57,r),INDEX($BG$27:$BG$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
+FutOpt!AW13 : "1bp (sen)"
+FutOpt!AY13 = $BC$19/$AY$20
 FutOpt!A14 : "Details (+ to expand): contract, futures quotes, CTD and forward, LSEG check, repo"
 FutOpt!A15 : "Underlying"
 FutOpt!C15 = FutOptContract($C$10)
@@ -225,461 +226,455 @@ FutOpt!G15 = FutOptCtd($C$15,$O$21,"",TradeDate)
 FutOpt!I15 : "Fwd clean"
 FutOpt!K15 = $K$11*$G$20
 FutOpt!M15 : "LSEG underlying"
-FutOpt!O15 = _xll.RtGet("IDN",$AW$42,"UNDERLYING")
-FutOpt!Q15 : "Underlying"
-FutOpt!S15 = FutOptContract($S$10)
-FutOpt!U15 : "Base date"
-FutOpt!W15 = FutOptCtd($S$15,$O$21,"",TradeDate)
-FutOpt!Y15 : "Fwd clean"
-FutOpt!AA15 = $AA$11*$W$20
-FutOpt!AC15 : "LSEG underlying"
-FutOpt!AE15 = _xll.RtGet("IDN",$BO$42,"UNDERLYING")
-FutOpt!AG15 : "Underlying"
-FutOpt!AI15 = FutOptContract($AI$10)
-FutOpt!AK15 : "Base date"
-FutOpt!AM15 = FutOptCtd($AI$15,$O$21,"",TradeDate)
-FutOpt!AO15 : "Fwd clean"
-FutOpt!AQ15 = $AQ$11*$AM$20
-FutOpt!AS15 : "LSEG underlying"
-FutOpt!AU15 = _xll.RtGet("IDN",$CG$42,"UNDERLYING")
+FutOpt!O15 = _xll.RtGet("IDN",$BO$42,"UNDERLYING")
+FutOpt!W15 : "Underlying"
+FutOpt!Y15 = FutOptContract($Y$10)
+FutOpt!AA15 : "Base date"
+FutOpt!AC15 = FutOptCtd($Y$15,$O$21,"",TradeDate)
+FutOpt!AE15 : "Fwd clean"
+FutOpt!AG15 = $AG$11*$AC$20
+FutOpt!AI15 : "LSEG underlying"
+FutOpt!AK15 = _xll.RtGet("IDN",$CP$42,"UNDERLYING")
+FutOpt!AS15 : "Underlying"
+FutOpt!AU15 = FutOptContract($AU$10)
+FutOpt!AW15 : "Base date"
+FutOpt!AY15 = FutOptCtd($AU$15,$O$21,"",TradeDate)
+FutOpt!BA15 : "Fwd clean"
+FutOpt!BC15 = $BC$11*$AY$20
+FutOpt!BE15 : "LSEG underlying"
+FutOpt!BG15 = _xll.RtGet("IDN",$DQ$42,"UNDERLYING")
 FutOpt!A16 : "Expiry"
 FutOpt!E16 : "Settle (base)"
 FutOpt!I16 : "AI at delivery"
 FutOpt!K16 = JGB_AI($G$18,$C$17,$G$19)
 FutOpt!M16 : "LSEG expiry"
-FutOpt!O16 = _xll.RtGet("IDN",$AW$42,"EXPIR_DATE")
-FutOpt!Q16 : "Expiry"
-FutOpt!U16 : "Settle (base)"
-FutOpt!Y16 : "AI at delivery"
-FutOpt!AA16 = JGB_AI($W$18,$S$17,$W$19)
-FutOpt!AC16 : "LSEG expiry"
-FutOpt!AE16 = _xll.RtGet("IDN",$BO$42,"EXPIR_DATE")
-FutOpt!AG16 : "Expiry"
-FutOpt!AK16 : "Settle (base)"
-FutOpt!AO16 : "AI at delivery"
-FutOpt!AQ16 = JGB_AI($AM$18,$AI$17,$AM$19)
-FutOpt!AS16 : "LSEG expiry"
-FutOpt!AU16 = _xll.RtGet("IDN",$CG$42,"EXPIR_DATE")
+FutOpt!O16 = _xll.RtGet("IDN",$BO$42,"EXPIR_DATE")
+FutOpt!W16 : "Expiry"
+FutOpt!AA16 : "Settle (base)"
+FutOpt!AE16 : "AI at delivery"
+FutOpt!AG16 = JGB_AI($AC$18,$Y$17,$AC$19)
+FutOpt!AI16 : "LSEG expiry"
+FutOpt!AK16 = _xll.RtGet("IDN",$CP$42,"EXPIR_DATE")
+FutOpt!AS16 : "Expiry"
+FutOpt!AW16 : "Settle (base)"
+FutOpt!BA16 : "AI at delivery"
+FutOpt!BC16 = JGB_AI($AY$18,$AU$17,$AY$19)
+FutOpt!BE16 : "LSEG expiry"
+FutOpt!BG16 = _xll.RtGet("IDN",$DQ$42,"EXPIR_DATE")
 FutOpt!A17 : "Delivery"
 FutOpt!E17 : "CTD"
 FutOpt!I17 : "Fwd dirty"
 FutOpt!K17 = $K$15+$K$16
 FutOpt!M17 : "TONA est. (%)"
 FutOpt!O17 = FutOptRepo(TradeDate)
-FutOpt!Q17 : "Delivery"
-FutOpt!U17 : "CTD"
-FutOpt!Y17 : "Fwd dirty"
-FutOpt!AA17 = $AA$15+$AA$16
-FutOpt!AG17 : "Delivery"
-FutOpt!AK17 : "CTD"
-FutOpt!AO17 : "Fwd dirty"
-FutOpt!AQ17 = $AQ$15+$AQ$16
+FutOpt!W17 : "Delivery"
+FutOpt!AA17 : "CTD"
+FutOpt!AE17 : "Fwd dirty"
+FutOpt!AG17 = $AG$15+$AG$16
+FutOpt!AS17 : "Delivery"
+FutOpt!AW17 : "CTD"
+FutOpt!BA17 : "Fwd dirty"
+FutOpt!BC17 = $BC$15+$BC$16
 FutOpt!A18 : "Option code"
 FutOpt!C18 = "JB"&MID("FGHJKMNQUVXZ",MONTH($C$10),1)&RIGHT(YEAR($C$10),1)
 FutOpt!E18 : "Coupon (%)"
 FutOpt!I18 : "Fwd yield (%)"
-FutOpt!K18 = TRANSPOSE(FutOptRisk($G$18,$G$19,$K$17,$C$17,$K$22))
+FutOpt!K18 = BV27
 FutOpt!M18 : "Step start"
-FutOpt!Q18 : "Option code"
-FutOpt!S18 = "JB"&MID("FGHJKMNQUVXZ",MONTH($S$10),1)&RIGHT(YEAR($S$10),1)
-FutOpt!U18 : "Coupon (%)"
-FutOpt!Y18 : "Fwd yield (%)"
-FutOpt!AA18 = TRANSPOSE(FutOptRisk($W$18,$W$19,$AA$17,$S$17,$AA$22))
-FutOpt!AG18 : "Option code"
-FutOpt!AI18 = "JB"&MID("FGHJKMNQUVXZ",MONTH($AI$10),1)&RIGHT(YEAR($AI$10),1)
-FutOpt!AK18 : "Coupon (%)"
-FutOpt!AO18 : "Fwd yield (%)"
-FutOpt!AQ18 = TRANSPOSE(FutOptRisk($AM$18,$AM$19,$AQ$17,$AI$17,$AQ$22))
+FutOpt!W18 : "Option code"
+FutOpt!Y18 = "JB"&MID("FGHJKMNQUVXZ",MONTH($Y$10),1)&RIGHT(YEAR($Y$10),1)
+FutOpt!AA18 : "Coupon (%)"
+FutOpt!AE18 : "Fwd yield (%)"
+FutOpt!AG18 = CW27
+FutOpt!AS18 : "Option code"
+FutOpt!AU18 = "JB"&MID("FGHJKMNQUVXZ",MONTH($AU$10),1)&RIGHT(YEAR($AU$10),1)
+FutOpt!AW18 : "Coupon (%)"
+FutOpt!BA18 : "Fwd yield (%)"
+FutOpt!BC18 = DX27
 FutOpt!A19 : "Futures Bid"
 FutOpt!C19 = _xll.RtGet("IDN",$C$15,"BID")
 FutOpt!E19 : "Maturity"
 FutOpt!I19 : "DD"
+FutOpt!K19 = BW27
 FutOpt!M19 : "TONA as of"
-FutOpt!Q19 : "Futures Bid"
-FutOpt!S19 = _xll.RtGet("IDN",$S$15,"BID")
-FutOpt!U19 : "Maturity"
-FutOpt!Y19 : "DD"
-FutOpt!AG19 : "Futures Bid"
-FutOpt!AI19 = _xll.RtGet("IDN",$AI$15,"BID")
-FutOpt!AK19 : "Maturity"
-FutOpt!AO19 : "DD"
+FutOpt!W19 : "Futures Bid"
+FutOpt!Y19 = _xll.RtGet("IDN",$Y$15,"BID")
+FutOpt!AA19 : "Maturity"
+FutOpt!AE19 : "DD"
+FutOpt!AG19 = CX27
+FutOpt!AS19 : "Futures Bid"
+FutOpt!AU19 = _xll.RtGet("IDN",$AU$15,"BID")
+FutOpt!AW19 : "Maturity"
+FutOpt!BA19 : "DD"
+FutOpt!BC19 = DY27
 FutOpt!A20 : "Futures Ask"
 FutOpt!C20 = _xll.RtGet("IDN",$C$15,"ASK")
 FutOpt!E20 : "CF"
 FutOpt!I20 : "MD"
+FutOpt!K20 = BX27
 FutOpt!M20 : "Repo override (%)"
-FutOpt!Q20 : "Futures Ask"
-FutOpt!S20 = _xll.RtGet("IDN",$S$15,"ASK")
-FutOpt!U20 : "CF"
-FutOpt!Y20 : "MD"
-FutOpt!AG20 : "Futures Ask"
-FutOpt!AI20 = _xll.RtGet("IDN",$AI$15,"ASK")
-FutOpt!AK20 : "CF"
-FutOpt!AO20 : "MD"
+FutOpt!W20 : "Futures Ask"
+FutOpt!Y20 = _xll.RtGet("IDN",$Y$15,"ASK")
+FutOpt!AA20 : "CF"
+FutOpt!AE20 : "MD"
+FutOpt!AG20 = CY27
+FutOpt!AS20 : "Futures Ask"
+FutOpt!AU20 = _xll.RtGet("IDN",$AU$15,"ASK")
+FutOpt!AW20 : "CF"
+FutOpt!BA20 : "MD"
+FutOpt!BC20 = DZ27
 FutOpt!A21 : "Futures Last"
 FutOpt!C21 = _xll.RtGet("IDN",$C$15,"CF_LAST")
 FutOpt!E21 : "ATM strike"
 FutOpt!G21 = MROUND($K$11,0.25)
 FutOpt!I21 : "CX"
+FutOpt!K21 = BY27
 FutOpt!M21 : "Repo used (%)"
 FutOpt!O21 = IF($O$20="",$O$17,$O$20)
-FutOpt!Q21 : "Futures Last"
-FutOpt!S21 = _xll.RtGet("IDN",$S$15,"CF_LAST")
-FutOpt!U21 : "ATM strike"
-FutOpt!W21 = MROUND($AA$11,0.25)
-FutOpt!Y21 : "CX"
-FutOpt!AG21 : "Futures Last"
-FutOpt!AI21 = _xll.RtGet("IDN",$AI$15,"CF_LAST")
-FutOpt!AK21 : "ATM strike"
-FutOpt!AM21 = MROUND($AQ$11,0.25)
-FutOpt!AO21 : "CX"
+FutOpt!W21 : "Futures Last"
+FutOpt!Y21 = _xll.RtGet("IDN",$Y$15,"CF_LAST")
+FutOpt!AA21 : "ATM strike"
+FutOpt!AC21 = MROUND($AG$11,0.25)
+FutOpt!AE21 : "CX"
+FutOpt!AG21 = CZ27
+FutOpt!AS21 : "Futures Last"
+FutOpt!AU21 = _xll.RtGet("IDN",$AU$15,"CF_LAST")
+FutOpt!AW21 : "ATM strike"
+FutOpt!AY21 = MROUND($BC$11,0.25)
+FutOpt!BA21 : "CX"
+FutOpt!BC21 = EA27
 FutOpt!A22 : "Futures settle"
 FutOpt!C22 = _xll.RtGet("IDN",$C$15,"SETTLE")
 FutOpt!E22 : "Center used"
-FutOpt!G22 = IF($G$10="",$G$21,$G$10)
+FutOpt!G22 = IF($G$10="",MROUND($G$16,0.25),$G$10)
 FutOpt!I22 : "Risk start"
 FutOpt!K22 = WORKDAY($C$16,1,Holidays)
-FutOpt!Q22 : "Futures settle"
-FutOpt!S22 = _xll.RtGet("IDN",$S$15,"SETTLE")
-FutOpt!U22 : "Center used"
-FutOpt!W22 = IF($W$10="",$W$21,$W$10)
-FutOpt!Y22 : "Risk start"
-FutOpt!AA22 = WORKDAY($S$16,1,Holidays)
-FutOpt!AG22 : "Futures settle"
-FutOpt!AI22 = _xll.RtGet("IDN",$AI$15,"SETTLE")
-FutOpt!AK22 : "Center used"
-FutOpt!AM22 = IF($AM$10="",$AM$21,$AM$10)
-FutOpt!AO22 : "Risk start"
-FutOpt!AQ22 = WORKDAY($AI$16,1,Holidays)
+FutOpt!W22 : "Futures settle"
+FutOpt!Y22 = _xll.RtGet("IDN",$Y$15,"SETTLE")
+FutOpt!AA22 : "Center used"
+FutOpt!AC22 = IF($AC$10="",MROUND($AC$16,0.25),$AC$10)
+FutOpt!AE22 : "Risk start"
+FutOpt!AG22 = WORKDAY($Y$16,1,Holidays)
+FutOpt!AS22 : "Futures settle"
+FutOpt!AU22 = _xll.RtGet("IDN",$AU$15,"SETTLE")
+FutOpt!AW22 : "Center used"
+FutOpt!AY22 = IF($AY$10="",MROUND($AY$16,0.25),$AY$10)
+FutOpt!BA22 : "Risk start"
+FutOpt!BC22 = WORKDAY($AU$16,1,Holidays)
 FutOpt!A24 = $C$18&"C (Call)"
-FutOpt!H24 = TEXT($C$10,"mmm yy")
-FutOpt!I24 = $C$18&"P (Put)"
-FutOpt!Q24 = $S$18&"C (Call)"
-FutOpt!X24 = TEXT($S$10,"mmm yy")
-FutOpt!Y24 = $S$18&"P (Put)"
-FutOpt!AG24 = $AI$18&"C (Call)"
-FutOpt!AN24 = TEXT($AI$10,"mmm yy")
-FutOpt!AO24 = $AI$18&"P (Put)"
-FutOpt!B25 : "Bid"
-FutOpt!E25:E26 : "Ask"
-FutOpt!I25 : "Bid"
-FutOpt!L25:L26 : "Ask"
-FutOpt!R25 : "Bid"
-FutOpt!U25:U26 : "Ask"
-FutOpt!Y25 : "Bid"
-FutOpt!AB25:AB26 : "Ask"
+FutOpt!K24 = TEXT($C$10,"mmm yy")
+FutOpt!L24 = $C$18&"P (Put)"
+FutOpt!W24 = $Y$18&"C (Call)"
+FutOpt!AG24 = TEXT($Y$10,"mmm yy")
+FutOpt!AH24 = $Y$18&"P (Put)"
+FutOpt!AS24 = $AU$18&"C (Call)"
+FutOpt!BC24 = TEXT($AU$10,"mmm yy")
+FutOpt!BD24 = $AU$18&"P (Put)"
+FutOpt!A25 : "Last trade today"
+FutOpt!E25 : "Bid"
+FutOpt!H25 : "Ask"
+FutOpt!L25 : "Bid"
+FutOpt!O25 : "Ask"
+FutOpt!R25 : "Last trade today"
+FutOpt!W25 : "Last trade today"
+FutOpt!AA25 : "Bid"
+FutOpt!AD25 : "Ask"
 FutOpt!AH25 : "Bid"
-FutOpt!AK25:AK26 : "Ask"
-FutOpt!AO25 : "Bid"
-FutOpt!AR25:AR26 : "Ask"
-FutOpt!AW25 = TEXT($C$10,"mmm yy")&" calc and reference (LSEG)"
-FutOpt!BO25 = TEXT($S$10,"mmm yy")&" calc and reference (LSEG)"
-FutOpt!CG25 = TEXT($AI$10,"mmm yy")&" calc and reference (LSEG)"
-FutOpt!CZ25 = TEXT($C$10,"mmm yy")&" last trade today (LSEG ticks, Control Trade ticks)"
-FutOpt!DN25 = TEXT($S$10,"mmm yy")&" last trade today (LSEG ticks, Control Trade ticks)"
-FutOpt!EB25 = TEXT($AI$10,"mmm yy")&" last trade today (LSEG ticks, Control Trade ticks)"
-FutOpt!A26 : "Last"
-FutOpt!B26 : "Bid size"
-FutOpt!C26 : "Bid"
-FutOpt!D26 : "bp Bid"
-FutOpt!F26 : "bp Ask"
-FutOpt!G26 : "Ask size"
-FutOpt!H26 : "Strike"
-FutOpt!I26 : "Bid size"
-FutOpt!J26 : "Bid"
-FutOpt!K26 : "bp Bid"
-FutOpt!M26 : "bp Ask"
-FutOpt!N26 : "Ask size"
-FutOpt!O26 : "Last"
-FutOpt!Q26 : "Last"
-FutOpt!R26 : "Bid size"
-FutOpt!S26 : "Bid"
-FutOpt!T26 : "bp Bid"
-FutOpt!V26 : "bp Ask"
-FutOpt!W26 : "Ask size"
-FutOpt!X26 : "Strike"
-FutOpt!Y26 : "Bid size"
-FutOpt!Z26 : "Bid"
-FutOpt!AA26 : "bp Bid"
-FutOpt!AC26 : "bp Ask"
-FutOpt!AD26 : "Ask size"
-FutOpt!AE26 : "Last"
-FutOpt!AG26 : "Last"
+FutOpt!AK25 : "Ask"
+FutOpt!AN25 : "Last trade today"
+FutOpt!AS25 : "Last trade today"
+FutOpt!AW25 : "Bid"
+FutOpt!AZ25 : "Ask"
+FutOpt!BD25 : "Bid"
+FutOpt!BG25 : "Ask"
+FutOpt!BJ25 : "Last trade today"
+FutOpt!BO25 = TEXT($C$10,"mmm yy")&" calc and reference (LSEG)"
+FutOpt!CD25 = TEXT($C$10,"mmm yy")&" last trade today (LSEG ticks, Control Trade ticks)"
+FutOpt!CP25 = TEXT($Y$10,"mmm yy")&" calc and reference (LSEG)"
+FutOpt!DE25 = TEXT($Y$10,"mmm yy")&" last trade today (LSEG ticks, Control Trade ticks)"
+FutOpt!DQ25 = TEXT($AU$10,"mmm yy")&" calc and reference (LSEG)"
+FutOpt!EF25 = TEXT($AU$10,"mmm yy")&" last trade today (LSEG ticks, Control Trade ticks)"
+FutOpt!A26 : "Time"
+FutOpt!B26 : "Futures"
+FutOpt!C26 : "bp Last"
+FutOpt!D26 : "Last"
+FutOpt!E26 : "Bid size"
+FutOpt!F26 : "Bid"
+FutOpt!G26 : "bp Bid"
+FutOpt!H26 : "bp Ask"
+FutOpt!I26 : "Ask"
+FutOpt!J26 : "Ask size"
+FutOpt!K26 : "Strike"
+FutOpt!L26 : "Bid size"
+FutOpt!M26 : "Bid"
+FutOpt!N26 : "bp Bid"
+FutOpt!O26 : "bp Ask"
+FutOpt!P26 : "Ask"
+FutOpt!Q26 : "Ask size"
+FutOpt!R26 : "Last"
+FutOpt!S26 : "bp Last"
+FutOpt!T26 : "Futures"
+FutOpt!U26 : "Time"
+FutOpt!W26 : "Time"
+FutOpt!X26 : "Futures"
+FutOpt!Y26 : "bp Last"
+FutOpt!Z26 : "Last"
+FutOpt!AA26 : "Bid size"
+FutOpt!AB26 : "Bid"
+FutOpt!AC26 : "bp Bid"
+FutOpt!AD26 : "bp Ask"
+FutOpt!AE26 : "Ask"
+FutOpt!AF26 : "Ask size"
+FutOpt!AG26 : "Strike"
 FutOpt!AH26 : "Bid size"
 FutOpt!AI26 : "Bid"
 FutOpt!AJ26 : "bp Bid"
-FutOpt!AL26 : "bp Ask"
+FutOpt!AK26 : "bp Ask"
+FutOpt!AL26 : "Ask"
 FutOpt!AM26 : "Ask size"
-FutOpt!AN26 : "Strike"
-FutOpt!AO26 : "Bid size"
-FutOpt!AP26 : "Bid"
-FutOpt!AQ26 : "bp Bid"
-FutOpt!AS26 : "bp Ask"
-FutOpt!AT26 : "Ask size"
-FutOpt!AU26 : "Last"
-FutOpt!AW26 : "Call RIC"
-FutOpt!AX26 : "Put RIC"
-FutOpt!AY26 : "Call vol Bid"
-FutOpt!AZ26 : "Call vol Ask"
-FutOpt!BA26 : "Put vol Bid"
-FutOpt!BB26 : "Put vol Ask"
-FutOpt!BC26 : "Call Last"
-FutOpt!BD26 : "Call Last date"
-FutOpt!BE26 : "Call Volume"
-FutOpt!BF26 : "Call Settle"
-FutOpt!BG26 : "Call OI"
-FutOpt!BH26 : "Call LSEG vol"
-FutOpt!BI26 : "Put Last"
-FutOpt!BJ26 : "Put Last date"
-FutOpt!BK26 : "Put Volume"
-FutOpt!BL26 : "Put Settle"
-FutOpt!BM26 : "Put OI"
-FutOpt!BN26 : "Put LSEG vol"
+FutOpt!AN26 : "Last"
+FutOpt!AO26 : "bp Last"
+FutOpt!AP26 : "Futures"
+FutOpt!AQ26 : "Time"
+FutOpt!AS26 : "Time"
+FutOpt!AT26 : "Futures"
+FutOpt!AU26 : "bp Last"
+FutOpt!AV26 : "Last"
+FutOpt!AW26 : "Bid size"
+FutOpt!AX26 : "Bid"
+FutOpt!AY26 : "bp Bid"
+FutOpt!AZ26 : "bp Ask"
+FutOpt!BA26 : "Ask"
+FutOpt!BB26 : "Ask size"
+FutOpt!BC26 : "Strike"
+FutOpt!BD26 : "Bid size"
+FutOpt!BE26 : "Bid"
+FutOpt!BF26 : "bp Bid"
+FutOpt!BG26 : "bp Ask"
+FutOpt!BH26 : "Ask"
+FutOpt!BI26 : "Ask size"
+FutOpt!BJ26 : "Last"
+FutOpt!BK26 : "bp Last"
+FutOpt!BL26 : "Futures"
+FutOpt!BM26 : "Time"
 FutOpt!BO26 : "Call RIC"
 FutOpt!BP26 : "Put RIC"
 FutOpt!BQ26 : "Call vol Bid"
 FutOpt!BR26 : "Call vol Ask"
 FutOpt!BS26 : "Put vol Bid"
 FutOpt!BT26 : "Put vol Ask"
-FutOpt!BU26 : "Call Last"
-FutOpt!BV26 : "Call Last date"
-FutOpt!BW26 : "Call Volume"
-FutOpt!BX26 : "Call Settle"
-FutOpt!BY26 : "Call OI"
-FutOpt!BZ26 : "Call LSEG vol"
-FutOpt!CA26 : "Put Last"
-FutOpt!CB26 : "Put Last date"
-FutOpt!CC26 : "Put Volume"
-FutOpt!CD26 : "Put Settle"
-FutOpt!CE26 : "Put OI"
-FutOpt!CF26 : "Put LSEG vol"
-FutOpt!CG26 : "Call RIC"
-FutOpt!CH26 : "Put RIC"
-FutOpt!CI26 : "Call vol Bid"
-FutOpt!CJ26 : "Call vol Ask"
-FutOpt!CK26 : "Put vol Bid"
-FutOpt!CL26 : "Put vol Ask"
-FutOpt!CM26 : "Call Last"
-FutOpt!CN26 : "Call Last date"
-FutOpt!CO26 : "Call Volume"
-FutOpt!CP26 : "Call Settle"
-FutOpt!CQ26 : "Call OI"
-FutOpt!CR26 : "Call LSEG vol"
-FutOpt!CS26 : "Put Last"
-FutOpt!CT26 : "Put Last date"
-FutOpt!CU26 : "Put Volume"
-FutOpt!CV26 : "Put Settle"
-FutOpt!CW26 : "Put OI"
-FutOpt!CX26 : "Put LSEG vol"
-FutOpt!CZ26 : "Call trade time"
-FutOpt!DA26 : "Call trade price"
-FutOpt!DB26 : "Call trade size"
-FutOpt!DC26 : "Call futures at trade"
-FutOpt!DD26 : "Call vol at trade"
-FutOpt!DE26 : "Call trade message"
-FutOpt!DF26 : "Call bp at trade"
-FutOpt!DG26 : "Put trade time"
-FutOpt!DH26 : "Put trade price"
-FutOpt!DI26 : "Put trade size"
-FutOpt!DJ26 : "Put futures at trade"
-FutOpt!DK26 : "Put vol at trade"
-FutOpt!DL26 : "Put trade message"
-FutOpt!DM26 : "Put bp at trade"
-FutOpt!DN26 : "Call trade time"
-FutOpt!DO26 : "Call trade price"
-FutOpt!DP26 : "Call trade size"
-FutOpt!DQ26 : "Call futures at trade"
-FutOpt!DR26 : "Call vol at trade"
-FutOpt!DS26 : "Call trade message"
-FutOpt!DT26 : "Call bp at trade"
-FutOpt!DU26 : "Put trade time"
-FutOpt!DV26 : "Put trade price"
-FutOpt!DW26 : "Put trade size"
-FutOpt!DX26 : "Put futures at trade"
-FutOpt!DY26 : "Put vol at trade"
-FutOpt!DZ26 : "Put trade message"
-FutOpt!EA26 : "Put bp at trade"
-FutOpt!EB26 : "Call trade time"
-FutOpt!EC26 : "Call trade price"
-FutOpt!ED26 : "Call trade size"
-FutOpt!EE26 : "Call futures at trade"
-FutOpt!EF26 : "Call vol at trade"
-FutOpt!EG26 : "Call trade message"
-FutOpt!EH26 : "Call bp at trade"
-FutOpt!EI26 : "Put trade time"
-FutOpt!EJ26 : "Put trade price"
-FutOpt!EK26 : "Put trade size"
-FutOpt!EL26 : "Put futures at trade"
-FutOpt!EM26 : "Put vol at trade"
-FutOpt!EN26 : "Put trade message"
-FutOpt!EO26 : "Put bp at trade"
-FutOpt!A27:A57 = IF(AND(ISNUMBER(BC27),BC27>0),BC27,"")
-FutOpt!B27:B57 = _xll.RtGet("IDN",$AW27,"BIDSIZE")
-FutOpt!C27:C57 = _xll.RtGet("IDN",$AW27,"BID")
-FutOpt!D27:D57 = IF(ISNUMBER(AY27),AY27*$K$15/$K$19/SQRT(252),"")
-FutOpt!E27:E57 = _xll.RtGet("IDN",$AW27,"ASK")
-FutOpt!F27:F57 = IF(ISNUMBER(AZ27),AZ27*$K$15/$K$19/SQRT(252),"")
-FutOpt!G27:G57 = _xll.RtGet("IDN",$AW27,"ASKSIZE")
-FutOpt!H27 = $G$22-15*0.25
-FutOpt!I27:I57 = _xll.RtGet("IDN",$AX27,"BIDSIZE")
-FutOpt!J27:J57 = _xll.RtGet("IDN",$AX27,"BID")
-FutOpt!K27:K57 = IF(ISNUMBER(BA27),BA27*$K$15/$K$19/SQRT(252),"")
-FutOpt!L27:L57 = _xll.RtGet("IDN",$AX27,"ASK")
-FutOpt!M27:M57 = IF(ISNUMBER(BB27),BB27*$K$15/$K$19/SQRT(252),"")
-FutOpt!N27:N57 = _xll.RtGet("IDN",$AX27,"ASKSIZE")
-FutOpt!O27:O57 = IF(AND(ISNUMBER(BI27),BI27>0),BI27,"")
-FutOpt!Q27:Q57 = IF(AND(ISNUMBER(BU27),BU27>0),BU27,"")
-FutOpt!R27:R57 = _xll.RtGet("IDN",$BO27,"BIDSIZE")
-FutOpt!S27:S57 = _xll.RtGet("IDN",$BO27,"BID")
-FutOpt!T27:T57 = IF(ISNUMBER(BQ27),BQ27*$AA$15/$AA$19/SQRT(252),"")
-FutOpt!U27:U57 = _xll.RtGet("IDN",$BO27,"ASK")
-FutOpt!V27:V57 = IF(ISNUMBER(BR27),BR27*$AA$15/$AA$19/SQRT(252),"")
-FutOpt!W27:W57 = _xll.RtGet("IDN",$BO27,"ASKSIZE")
-FutOpt!X27 = $W$22-15*0.25
-FutOpt!Y27:Y57 = _xll.RtGet("IDN",$BP27,"BIDSIZE")
-FutOpt!Z27:Z57 = _xll.RtGet("IDN",$BP27,"BID")
-FutOpt!AA27:AA57 = IF(ISNUMBER(BS27),BS27*$AA$15/$AA$19/SQRT(252),"")
-FutOpt!AB27:AB57 = _xll.RtGet("IDN",$BP27,"ASK")
-FutOpt!AC27:AC57 = IF(ISNUMBER(BT27),BT27*$AA$15/$AA$19/SQRT(252),"")
-FutOpt!AD27:AD57 = _xll.RtGet("IDN",$BP27,"ASKSIZE")
-FutOpt!AE27:AE57 = IF(AND(ISNUMBER(CA27),CA27>0),CA27,"")
-FutOpt!AG27:AG57 = IF(AND(ISNUMBER(CM27),CM27>0),CM27,"")
-FutOpt!AH27:AH57 = _xll.RtGet("IDN",$CG27,"BIDSIZE")
-FutOpt!AI27:AI57 = _xll.RtGet("IDN",$CG27,"BID")
-FutOpt!AJ27:AJ57 = IF(ISNUMBER(CI27),CI27*$AQ$15/$AQ$19/SQRT(252),"")
-FutOpt!AK27:AK57 = _xll.RtGet("IDN",$CG27,"ASK")
-FutOpt!AL27:AL57 = IF(ISNUMBER(CJ27),CJ27*$AQ$15/$AQ$19/SQRT(252),"")
-FutOpt!AM27:AM57 = _xll.RtGet("IDN",$CG27,"ASKSIZE")
-FutOpt!AN27 = $AM$22-15*0.25
-FutOpt!AO27:AO57 = _xll.RtGet("IDN",$CH27,"BIDSIZE")
-FutOpt!AP27:AP57 = _xll.RtGet("IDN",$CH27,"BID")
-FutOpt!AQ27:AQ57 = IF(ISNUMBER(CK27),CK27*$AQ$15/$AQ$19/SQRT(252),"")
-FutOpt!AR27:AR57 = _xll.RtGet("IDN",$CH27,"ASK")
-FutOpt!AS27:AS57 = IF(ISNUMBER(CL27),CL27*$AQ$15/$AQ$19/SQRT(252),"")
-FutOpt!AT27:AT57 = _xll.RtGet("IDN",$CH27,"ASKSIZE")
-FutOpt!AU27:AU57 = IF(AND(ISNUMBER(CS27),CS27>0),CS27,"")
-FutOpt!AW27:AW57 = "JGB"&TEXT(TRUNC($H27*10+0.000001),"0000")&CHAR(64+MONTH($C$10))&RIGHT(YEAR($C$10),1)
-FutOpt!AX27:AX57 = "JGB"&TEXT(TRUNC($H27*10+0.000001),"0000")&CHAR(76+MONTH($C$10))&RIGHT(YEAR($C$10),1)
-FutOpt!AY27 = FutOptVol("Call",$K$11,$H$27:$H$57,$C$27:$C$57,$E$27:$E$57,$G$12)
-FutOpt!BA27 = FutOptVol("Put",$K$11,$H$27:$H$57,$J$27:$J$57,$L$27:$L$57,$G$12)
-FutOpt!BC27:BC57 = _xll.RtGet("IDN",$AW27,"CF_LAST")
-FutOpt!BD27:BD57 = _xll.RtGet("IDN",$AW27,"CF_DATE")
-FutOpt!BE27:BE57 = _xll.RtGet("IDN",$AW27,"ACVOL_1")
-FutOpt!BF27:BF57 = _xll.RtGet("IDN",$AW27,"SETTLE")
-FutOpt!BG27:BG57 = _xll.RtGet("IDN",$AW27,"OPINT_1")
-FutOpt!BH27:BH57 = _xll.RtGet("IDN",$AW27,"IMP_VOLT")
-FutOpt!BI27:BI57 = _xll.RtGet("IDN",$AX27,"CF_LAST")
-FutOpt!BJ27:BJ57 = _xll.RtGet("IDN",$AX27,"CF_DATE")
-FutOpt!BK27:BK57 = _xll.RtGet("IDN",$AX27,"ACVOL_1")
-FutOpt!BL27:BL57 = _xll.RtGet("IDN",$AX27,"SETTLE")
-FutOpt!BM27:BM57 = _xll.RtGet("IDN",$AX27,"OPINT_1")
-FutOpt!BN27:BN57 = _xll.RtGet("IDN",$AX27,"IMP_VOLT")
-FutOpt!BO27:BO57 = "JGB"&TEXT(TRUNC($X27*10+0.000001),"0000")&CHAR(64+MONTH($S$10))&RIGHT(YEAR($S$10),1)
-FutOpt!BP27:BP57 = "JGB"&TEXT(TRUNC($X27*10+0.000001),"0000")&CHAR(76+MONTH($S$10))&RIGHT(YEAR($S$10),1)
-FutOpt!BQ27 = FutOptVol("Call",$AA$11,$X$27:$X$57,$S$27:$S$57,$U$27:$U$57,$W$12)
-FutOpt!BS27 = FutOptVol("Put",$AA$11,$X$27:$X$57,$Z$27:$Z$57,$AB$27:$AB$57,$W$12)
-FutOpt!BU27:BU57 = _xll.RtGet("IDN",$BO27,"CF_LAST")
-FutOpt!BV27:BV57 = _xll.RtGet("IDN",$BO27,"CF_DATE")
-FutOpt!BW27:BW57 = _xll.RtGet("IDN",$BO27,"ACVOL_1")
-FutOpt!BX27:BX57 = _xll.RtGet("IDN",$BO27,"SETTLE")
-FutOpt!BY27:BY57 = _xll.RtGet("IDN",$BO27,"OPINT_1")
-FutOpt!BZ27:BZ57 = _xll.RtGet("IDN",$BO27,"IMP_VOLT")
-FutOpt!CA27:CA57 = _xll.RtGet("IDN",$BP27,"CF_LAST")
-FutOpt!CB27:CB57 = _xll.RtGet("IDN",$BP27,"CF_DATE")
-FutOpt!CC27:CC57 = _xll.RtGet("IDN",$BP27,"ACVOL_1")
-FutOpt!CD27:CD57 = _xll.RtGet("IDN",$BP27,"SETTLE")
-FutOpt!CE27:CE57 = _xll.RtGet("IDN",$BP27,"OPINT_1")
-FutOpt!CF27:CF57 = _xll.RtGet("IDN",$BP27,"IMP_VOLT")
-FutOpt!CG27:CG57 = "JGB"&TEXT(TRUNC($AN27*10+0.000001),"0000")&CHAR(64+MONTH($AI$10))&RIGHT(YEAR($AI$10),1)
-FutOpt!CH27:CH57 = "JGB"&TEXT(TRUNC($AN27*10+0.000001),"0000")&CHAR(76+MONTH($AI$10))&RIGHT(YEAR($AI$10),1)
-FutOpt!CI27 = FutOptVol("Call",$AQ$11,$AN$27:$AN$57,$AI$27:$AI$57,$AK$27:$AK$57,$AM$12)
-FutOpt!CK27 = FutOptVol("Put",$AQ$11,$AN$27:$AN$57,$AP$27:$AP$57,$AR$27:$AR$57,$AM$12)
-FutOpt!CM27:CM57 = _xll.RtGet("IDN",$CG27,"CF_LAST")
-FutOpt!CN27:CN57 = _xll.RtGet("IDN",$CG27,"CF_DATE")
-FutOpt!CO27:CO57 = _xll.RtGet("IDN",$CG27,"ACVOL_1")
-FutOpt!CP27:CP57 = _xll.RtGet("IDN",$CG27,"SETTLE")
-FutOpt!CQ27:CQ57 = _xll.RtGet("IDN",$CG27,"OPINT_1")
-FutOpt!CR27:CR57 = _xll.RtGet("IDN",$CG27,"IMP_VOLT")
-FutOpt!CS27:CS57 = _xll.RtGet("IDN",$CH27,"CF_LAST")
-FutOpt!CT27:CT57 = _xll.RtGet("IDN",$CH27,"CF_DATE")
-FutOpt!CU27:CU57 = _xll.RtGet("IDN",$CH27,"ACVOL_1")
-FutOpt!CV27:CV57 = _xll.RtGet("IDN",$CH27,"SETTLE")
-FutOpt!CW27:CW57 = _xll.RtGet("IDN",$CH27,"OPINT_1")
-FutOpt!CX27:CX57 = _xll.RtGet("IDN",$CH27,"IMP_VOLT")
-FutOpt!CZ27 = IF(TradeTicks="On",FutOptTrades("Call",$H$27:$H$57,$AW$27:$AW$57,$BE$27:$BE$57,$C$15,$C$16,TradeDate),"")
-FutOpt!DF27:DF57 = IF(ISNUMBER(DD27),DD27*DC27*$G$20/$K$19/SQRT(252),"")
-FutOpt!DG27 = IF(TradeTicks="On",FutOptTrades("Put",$H$27:$H$57,$AX$27:$AX$57,$BK$27:$BK$57,$C$15,$C$16,TradeDate),"")
-FutOpt!DM27:DM57 = IF(ISNUMBER(DK27),DK27*DJ27*$G$20/$K$19/SQRT(252),"")
-FutOpt!DN27 = IF(TradeTicks="On",FutOptTrades("Call",$X$27:$X$57,$BO$27:$BO$57,$BW$27:$BW$57,$S$15,$S$16,TradeDate),"")
-FutOpt!DT27:DT57 = IF(ISNUMBER(DR27),DR27*DQ27*$W$20/$AA$19/SQRT(252),"")
-FutOpt!DU27 = IF(TradeTicks="On",FutOptTrades("Put",$X$27:$X$57,$BP$27:$BP$57,$CC$27:$CC$57,$S$15,$S$16,TradeDate),"")
-FutOpt!EA27:EA57 = IF(ISNUMBER(DY27),DY27*DX27*$W$20/$AA$19/SQRT(252),"")
-FutOpt!EB27 = IF(TradeTicks="On",FutOptTrades("Call",$AN$27:$AN$57,$CG$27:$CG$57,$CO$27:$CO$57,$AI$15,$AI$16,TradeDate),"")
-FutOpt!EH27:EH57 = IF(ISNUMBER(EF27),EF27*EE27*$AM$20/$AQ$19/SQRT(252),"")
-FutOpt!EI27 = IF(TradeTicks="On",FutOptTrades("Put",$AN$27:$AN$57,$CH$27:$CH$57,$CU$27:$CU$57,$AI$15,$AI$16,TradeDate),"")
-FutOpt!EO27:EO57 = IF(ISNUMBER(EM27),EM27*EL27*$AM$20/$AQ$19/SQRT(252),"")
-FutOpt!H28:H57 = H27+0.25
-FutOpt!X28:X57 = X27+0.25
-FutOpt!AN28:AN57 = AN27+0.25
+FutOpt!BU26 : "Bus days"
+FutOpt!BV26 : "Fwd yield (%)"
+FutOpt!BW26 : "DD"
+FutOpt!BX26 : "MD"
+FutOpt!BY26 : "CX"
+FutOpt!BZ26 : "Call Volume"
+FutOpt!CA26 : "Call OI"
+FutOpt!CB26 : "Put Volume"
+FutOpt!CC26 : "Put OI"
+FutOpt!CD26 : "Call trade time"
+FutOpt!CE26 : "Call trade price"
+FutOpt!CF26 : "Call trade size"
+FutOpt!CG26 : "Call futures at trade"
+FutOpt!CH26 : "Call vol at trade"
+FutOpt!CI26 : "Call trade message"
+FutOpt!CJ26 : "Put trade time"
+FutOpt!CK26 : "Put trade price"
+FutOpt!CL26 : "Put trade size"
+FutOpt!CM26 : "Put futures at trade"
+FutOpt!CN26 : "Put vol at trade"
+FutOpt!CO26 : "Put trade message"
+FutOpt!CP26 : "Call RIC"
+FutOpt!CQ26 : "Put RIC"
+FutOpt!CR26 : "Call vol Bid"
+FutOpt!CS26 : "Call vol Ask"
+FutOpt!CT26 : "Put vol Bid"
+FutOpt!CU26 : "Put vol Ask"
+FutOpt!CV26 : "Bus days"
+FutOpt!CW26 : "Fwd yield (%)"
+FutOpt!CX26 : "DD"
+FutOpt!CY26 : "MD"
+FutOpt!CZ26 : "CX"
+FutOpt!DA26 : "Call Volume"
+FutOpt!DB26 : "Call OI"
+FutOpt!DC26 : "Put Volume"
+FutOpt!DD26 : "Put OI"
+FutOpt!DE26 : "Call trade time"
+FutOpt!DF26 : "Call trade price"
+FutOpt!DG26 : "Call trade size"
+FutOpt!DH26 : "Call futures at trade"
+FutOpt!DI26 : "Call vol at trade"
+FutOpt!DJ26 : "Call trade message"
+FutOpt!DK26 : "Put trade time"
+FutOpt!DL26 : "Put trade price"
+FutOpt!DM26 : "Put trade size"
+FutOpt!DN26 : "Put futures at trade"
+FutOpt!DO26 : "Put vol at trade"
+FutOpt!DP26 : "Put trade message"
+FutOpt!DQ26 : "Call RIC"
+FutOpt!DR26 : "Put RIC"
+FutOpt!DS26 : "Call vol Bid"
+FutOpt!DT26 : "Call vol Ask"
+FutOpt!DU26 : "Put vol Bid"
+FutOpt!DV26 : "Put vol Ask"
+FutOpt!DW26 : "Bus days"
+FutOpt!DX26 : "Fwd yield (%)"
+FutOpt!DY26 : "DD"
+FutOpt!DZ26 : "MD"
+FutOpt!EA26 : "CX"
+FutOpt!EB26 : "Call Volume"
+FutOpt!EC26 : "Call OI"
+FutOpt!ED26 : "Put Volume"
+FutOpt!EE26 : "Put OI"
+FutOpt!EF26 : "Call trade time"
+FutOpt!EG26 : "Call trade price"
+FutOpt!EH26 : "Call trade size"
+FutOpt!EI26 : "Call futures at trade"
+FutOpt!EJ26 : "Call vol at trade"
+FutOpt!EK26 : "Call trade message"
+FutOpt!EL26 : "Put trade time"
+FutOpt!EM26 : "Put trade price"
+FutOpt!EN26 : "Put trade size"
+FutOpt!EO26 : "Put futures at trade"
+FutOpt!EP26 : "Put vol at trade"
+FutOpt!EQ26 : "Put trade message"
+FutOpt!A27:A57 = IF(ISNUMBER(CD27),CD27,"")
+FutOpt!B27:B57 = IF(ISNUMBER(CG27),CG27,"")
+FutOpt!C27:C57 = IF(AND(ISNUMBER(CH27),ISNUMBER(CG27)),CH27*CG27*$G$20/$K$19/SQRT(252),"")
+FutOpt!D27:D57 = IF(ISNUMBER(CE27),CE27,"")
+FutOpt!E27:E57 = _xll.RtGet("IDN",$BO27,"BIDSIZE")
+FutOpt!F27:F57 = _xll.RtGet("IDN",$BO27,"BID")
+FutOpt!G27:H57 = IF(ISNUMBER(BQ27),BQ27*$K$15/$K$19/SQRT(252),"")
+FutOpt!I27:I57 = _xll.RtGet("IDN",$BO27,"ASK")
+FutOpt!J27:J57 = _xll.RtGet("IDN",$BO27,"ASKSIZE")
+FutOpt!K27 = $G$22-15*0.25
+FutOpt!L27:L57 = _xll.RtGet("IDN",$BP27,"BIDSIZE")
+FutOpt!M27:M57 = _xll.RtGet("IDN",$BP27,"BID")
+FutOpt!N27:O57 = IF(ISNUMBER(BS27),BS27*$K$15/$K$19/SQRT(252),"")
+FutOpt!P27:P57 = _xll.RtGet("IDN",$BP27,"ASK")
+FutOpt!Q27:Q57 = _xll.RtGet("IDN",$BP27,"ASKSIZE")
+FutOpt!R27:R57 = IF(ISNUMBER(CK27),CK27,"")
+FutOpt!S27:S57 = IF(AND(ISNUMBER(CN27),ISNUMBER(CM27)),CN27*CM27*$G$20/$K$19/SQRT(252),"")
+FutOpt!T27:T57 = IF(ISNUMBER(CM27),CM27,"")
+FutOpt!U27:U57 = IF(ISNUMBER(CJ27),CJ27,"")
+FutOpt!W27:W57 = IF(ISNUMBER(DE27),DE27,"")
+FutOpt!X27:X57 = IF(ISNUMBER(DH27),DH27,"")
+FutOpt!Y27:Y57 = IF(AND(ISNUMBER(DI27),ISNUMBER(DH27)),DI27*DH27*$AC$20/$AG$19/SQRT(252),"")
+FutOpt!Z27:Z57 = IF(ISNUMBER(DF27),DF27,"")
+FutOpt!AA27:AA57 = _xll.RtGet("IDN",$CP27,"BIDSIZE")
+FutOpt!AB27:AB57 = _xll.RtGet("IDN",$CP27,"BID")
+FutOpt!AC27:AD57 = IF(ISNUMBER(CR27),CR27*$AG$15/$AG$19/SQRT(252),"")
+FutOpt!AE27:AE57 = _xll.RtGet("IDN",$CP27,"ASK")
+FutOpt!AF27:AF57 = _xll.RtGet("IDN",$CP27,"ASKSIZE")
+FutOpt!AG27 = $AC$22-15*0.25
+FutOpt!AH27:AH57 = _xll.RtGet("IDN",$CQ27,"BIDSIZE")
+FutOpt!AI27:AI57 = _xll.RtGet("IDN",$CQ27,"BID")
+FutOpt!AJ27:AK57 = IF(ISNUMBER(CT27),CT27*$AG$15/$AG$19/SQRT(252),"")
+FutOpt!AL27:AL57 = _xll.RtGet("IDN",$CQ27,"ASK")
+FutOpt!AM27:AM57 = _xll.RtGet("IDN",$CQ27,"ASKSIZE")
+FutOpt!AN27:AN57 = IF(ISNUMBER(DL27),DL27,"")
+FutOpt!AO27:AO57 = IF(AND(ISNUMBER(DO27),ISNUMBER(DN27)),DO27*DN27*$AC$20/$AG$19/SQRT(252),"")
+FutOpt!AP27:AP57 = IF(ISNUMBER(DN27),DN27,"")
+FutOpt!AQ27:AQ57 = IF(ISNUMBER(DK27),DK27,"")
+FutOpt!AS27:AS57 = IF(ISNUMBER(EF27),EF27,"")
+FutOpt!AT27:AT57 = IF(ISNUMBER(EI27),EI27,"")
+FutOpt!AU27:AU57 = IF(AND(ISNUMBER(EJ27),ISNUMBER(EI27)),EJ27*EI27*$AY$20/$BC$19/SQRT(252),"")
+FutOpt!AV27:AV57 = IF(ISNUMBER(EG27),EG27,"")
+FutOpt!AW27:AW57 = _xll.RtGet("IDN",$DQ27,"BIDSIZE")
+FutOpt!AX27:AX57 = _xll.RtGet("IDN",$DQ27,"BID")
+FutOpt!AY27:AZ57 = IF(ISNUMBER(DS27),DS27*$BC$15/$BC$19/SQRT(252),"")
+FutOpt!BA27:BA57 = _xll.RtGet("IDN",$DQ27,"ASK")
+FutOpt!BB27:BB57 = _xll.RtGet("IDN",$DQ27,"ASKSIZE")
+FutOpt!BC27 = $AY$22-15*0.25
+FutOpt!BD27:BD57 = _xll.RtGet("IDN",$DR27,"BIDSIZE")
+FutOpt!BE27:BE57 = _xll.RtGet("IDN",$DR27,"BID")
+FutOpt!BF27:BG57 = IF(ISNUMBER(DU27),DU27*$BC$15/$BC$19/SQRT(252),"")
+FutOpt!BH27:BH57 = _xll.RtGet("IDN",$DR27,"ASK")
+FutOpt!BI27:BI57 = _xll.RtGet("IDN",$DR27,"ASKSIZE")
+FutOpt!BJ27:BJ57 = IF(ISNUMBER(EM27),EM27,"")
+FutOpt!BK27:BK57 = IF(AND(ISNUMBER(EP27),ISNUMBER(EO27)),EP27*EO27*$AY$20/$BC$19/SQRT(252),"")
+FutOpt!BL27:BL57 = IF(ISNUMBER(EO27),EO27,"")
+FutOpt!BM27:BM57 = IF(ISNUMBER(EL27),EL27,"")
+FutOpt!BO27:BO57 = "JGB"&TEXT(TRUNC($K27*10+0.000001),"0000")&CHAR(64+MONTH($C$10))&RIGHT(YEAR($C$10),1)
+FutOpt!BP27:BP57 = "JGB"&TEXT(TRUNC($K27*10+0.000001),"0000")&CHAR(76+MONTH($C$10))&RIGHT(YEAR($C$10),1)
+FutOpt!BQ27 = FutOptBoard($K$11,$K$27:$K$57,$F$27:$F$57,$I$27:$I$57,$M$27:$M$57,$P$27:$P$57,$G$18,$G$19,$K$17,$C$17,$K$22,$C$16,TradeDate)
+FutOpt!BZ27:BZ57 = _xll.RtGet("IDN",$BO27,"ACVOL_1")
+FutOpt!CA27:CA57 = _xll.RtGet("IDN",$BO27,"OPINT_1")
+FutOpt!CB27:CB57 = _xll.RtGet("IDN",$BP27,"ACVOL_1")
+FutOpt!CC27:CC57 = _xll.RtGet("IDN",$BP27,"OPINT_1")
+FutOpt!CD27 = IF(TradeTicks="On",FutOptTrades("Call",$K$27:$K$57,$BO$27:$BO$57,$BZ$27:$BZ$57,$C$15,$C$16,TradeDate),"")
+FutOpt!CJ27 = IF(TradeTicks="On",FutOptTrades("Put",$K$27:$K$57,$BP$27:$BP$57,$CB$27:$CB$57,$C$15,$C$16,TradeDate),"")
+FutOpt!CP27:CP57 = "JGB"&TEXT(TRUNC($AG27*10+0.000001),"0000")&CHAR(64+MONTH($Y$10))&RIGHT(YEAR($Y$10),1)
+FutOpt!CQ27:CQ57 = "JGB"&TEXT(TRUNC($AG27*10+0.000001),"0000")&CHAR(76+MONTH($Y$10))&RIGHT(YEAR($Y$10),1)
+FutOpt!CR27 = FutOptBoard($AG$11,$AG$27:$AG$57,$AB$27:$AB$57,$AE$27:$AE$57,$AI$27:$AI$57,$AL$27:$AL$57,$AC$18,$AC$19,$AG$17,$Y$17,$AG$22,$Y$16,TradeDate)
+FutOpt!DA27:DA57 = _xll.RtGet("IDN",$CP27,"ACVOL_1")
+FutOpt!DB27:DB57 = _xll.RtGet("IDN",$CP27,"OPINT_1")
+FutOpt!DC27:DC57 = _xll.RtGet("IDN",$CQ27,"ACVOL_1")
+FutOpt!DD27:DD57 = _xll.RtGet("IDN",$CQ27,"OPINT_1")
+FutOpt!DE27 = IF(TradeTicks="On",FutOptTrades("Call",$AG$27:$AG$57,$CP$27:$CP$57,$DA$27:$DA$57,$Y$15,$Y$16,TradeDate),"")
+FutOpt!DK27 = IF(TradeTicks="On",FutOptTrades("Put",$AG$27:$AG$57,$CQ$27:$CQ$57,$DC$27:$DC$57,$Y$15,$Y$16,TradeDate),"")
+FutOpt!DQ27:DQ57 = "JGB"&TEXT(TRUNC($BC27*10+0.000001),"0000")&CHAR(64+MONTH($AU$10))&RIGHT(YEAR($AU$10),1)
+FutOpt!DR27:DR57 = "JGB"&TEXT(TRUNC($BC27*10+0.000001),"0000")&CHAR(76+MONTH($AU$10))&RIGHT(YEAR($AU$10),1)
+FutOpt!DS27 = FutOptBoard($BC$11,$BC$27:$BC$57,$AX$27:$AX$57,$BA$27:$BA$57,$BE$27:$BE$57,$BH$27:$BH$57,$AY$18,$AY$19,$BC$17,$AU$17,$BC$22,$AU$16,TradeDate)
+FutOpt!EB27:EB57 = _xll.RtGet("IDN",$DQ27,"ACVOL_1")
+FutOpt!EC27:EC57 = _xll.RtGet("IDN",$DQ27,"OPINT_1")
+FutOpt!ED27:ED57 = _xll.RtGet("IDN",$DR27,"ACVOL_1")
+FutOpt!EE27:EE57 = _xll.RtGet("IDN",$DR27,"OPINT_1")
+FutOpt!EF27 = IF(TradeTicks="On",FutOptTrades("Call",$BC$27:$BC$57,$DQ$27:$DQ$57,$EB$27:$EB$57,$AU$15,$AU$16,TradeDate),"")
+FutOpt!EL27 = IF(TradeTicks="On",FutOptTrades("Put",$BC$27:$BC$57,$DR$27:$DR$57,$ED$27:$ED$57,$AU$15,$AU$16,TradeDate),"")
+FutOpt!K28:K57 = K27+0.25
+FutOpt!AG28:AG57 = AG27+0.25
+FutOpt!BC28:BC57 = BC27+0.25
 FutOpt!B5:B7 validation list: "C,P"
 FutOpt!D5:D7 validation list: "Buy,Sell"
-FutOpt!A27:A57 format expression: AND(ISNUMBER(BD27),BD27<TradeDate)
-FutOpt!A27:O57 format expression: $H27=$G$21
-FutOpt!AA11 format expression: ISNUMBER($W$11)
-FutOpt!AA27:AA57 format colorScale
-FutOpt!AA27:AA57 format expression: AND(Z27<>"",NOT(ISFORMULA(Z27)))
+FutOpt!A27:U57 format expression: $K27=$G$21
 FutOpt!AB27:AB57 format expression: AND(AB27<>"",NOT(ISFORMULA(AB27)))
 FutOpt!AC27:AC57 format colorScale
 FutOpt!AC27:AC57 format expression: AND(AB27<>"",NOT(ISFORMULA(AB27)))
-FutOpt!AE10 format cellIs notEqual: "OK"
-FutOpt!AE27:AE57 format expression: AND(ISNUMBER(CB27),CB27<TradeDate)
-FutOpt!AG27:AG57 format expression: AND(ISNUMBER(CN27),CN27<TradeDate)
-FutOpt!AG27:AU57 format expression: $AN27=$AM$21
+FutOpt!AD27:AD57 AK27:AK57 AZ27:AZ57 BG27:BG57 format expression: AND(AE27<>"",NOT(ISFORMULA(AE27)))
+FutOpt!AD27:AD57 format colorScale
+FutOpt!AE27:AE57 format expression: AND(AE27<>"",NOT(ISFORMULA(AE27)))
+FutOpt!AG11 format expression: ISNUMBER($AC$11)
 FutOpt!AI27:AI57 format expression: AND(AI27<>"",NOT(ISFORMULA(AI27)))
 FutOpt!AJ27:AJ57 format colorScale
 FutOpt!AJ27:AJ57 format expression: AND(AI27<>"",NOT(ISFORMULA(AI27)))
-FutOpt!AK27:AK57 format expression: AND(AK27<>"",NOT(ISFORMULA(AK27)))
-FutOpt!AL27:AL57 format colorScale
-FutOpt!AL27:AL57 format expression: AND(AK27<>"",NOT(ISFORMULA(AK27)))
-FutOpt!AP27:AP57 format expression: AND(AP27<>"",NOT(ISFORMULA(AP27)))
-FutOpt!AQ11 format expression: ISNUMBER($AM$11)
-FutOpt!AQ27:AQ57 format colorScale
-FutOpt!AQ27:AQ57 format expression: AND(AP27<>"",NOT(ISFORMULA(AP27)))
-FutOpt!AR27:AR57 format expression: AND(AR27<>"",NOT(ISFORMULA(AR27)))
-FutOpt!AS27:AS57 format colorScale
-FutOpt!AS27:AS57 format expression: AND(AR27<>"",NOT(ISFORMULA(AR27)))
-FutOpt!AU10 format cellIs notEqual: "OK"
-FutOpt!AU27:AU57 format expression: AND(ISNUMBER(CT27),CT27<TradeDate)
-FutOpt!C27:C57 format expression: AND(C27<>"",NOT(ISFORMULA(C27)))
-FutOpt!D27:D57 format colorScale
-FutOpt!D27:D57 format expression: AND(C27<>"",NOT(ISFORMULA(C27)))
-FutOpt!E27:E57 format expression: AND(E27<>"",NOT(ISFORMULA(E27)))
-FutOpt!F27:F57 format colorScale
-FutOpt!F27:F57 format expression: AND(E27<>"",NOT(ISFORMULA(E27)))
+FutOpt!AK10:AN10 format cellIs notEqual: "OK"
+FutOpt!AK27:AK57 format colorScale
+FutOpt!AL27:AL57 format expression: AND(AL27<>"",NOT(ISFORMULA(AL27)))
+FutOpt!AS27:BM57 format expression: $BC27=$AY$21
+FutOpt!AX27:AX57 format expression: AND(AX27<>"",NOT(ISFORMULA(AX27)))
+FutOpt!AY27:AY57 format colorScale
+FutOpt!AY27:AY57 format expression: AND(AX27<>"",NOT(ISFORMULA(AX27)))
+FutOpt!AZ27:AZ57 format colorScale
+FutOpt!BA27:BA57 format expression: AND(BA27<>"",NOT(ISFORMULA(BA27)))
+FutOpt!BC11 format expression: ISNUMBER($AY$11)
+FutOpt!BE27:BE57 format expression: AND(BE27<>"",NOT(ISFORMULA(BE27)))
+FutOpt!BF27:BF57 format colorScale
+FutOpt!BF27:BF57 format expression: AND(BE27<>"",NOT(ISFORMULA(BE27)))
+FutOpt!BG10:BJ10 format cellIs notEqual: "OK"
+FutOpt!BG27:BG57 format colorScale
+FutOpt!BH27:BH57 format expression: AND(BH27<>"",NOT(ISFORMULA(BH27)))
+FutOpt!F27:F57 format expression: AND(F27<>"",NOT(ISFORMULA(F27)))
+FutOpt!G27:G57 format colorScale
+FutOpt!G27:G57 format expression: AND(F27<>"",NOT(ISFORMULA(F27)))
 FutOpt!G5 format expression: ISNUMBER($F5)
 FutOpt!G6 format expression: ISNUMBER($F6)
 FutOpt!G7 format expression: ISNUMBER($F7)
-FutOpt!J27:J57 format expression: AND(J27<>"",NOT(ISFORMULA(J27)))
+FutOpt!H27:H57 format colorScale
+FutOpt!H27:H57 format expression: AND(I27<>"",NOT(ISFORMULA(I27)))
+FutOpt!I27:I57 format expression: AND(I27<>"",NOT(ISFORMULA(I27)))
 FutOpt!K11 format expression: ISNUMBER($G$11)
-FutOpt!K27:K57 format colorScale
-FutOpt!K27:K57 format expression: AND(J27<>"",NOT(ISFORMULA(J27)))
-FutOpt!L27:L57 format expression: AND(L27<>"",NOT(ISFORMULA(L27)))
-FutOpt!M27:M57 format colorScale
-FutOpt!M27:M57 format expression: AND(L27<>"",NOT(ISFORMULA(L27)))
-FutOpt!O10 format cellIs notEqual: "OK"
-FutOpt!O27:O57 format expression: AND(ISNUMBER(BJ27),BJ27<TradeDate)
-FutOpt!Q27:AE57 format expression: $X27=$W$21
-FutOpt!Q27:Q57 format expression: AND(ISNUMBER(BV27),BV27<TradeDate)
-FutOpt!S27:S57 format expression: AND(S27<>"",NOT(ISFORMULA(S27)))
-FutOpt!T27:T57 format colorScale
-FutOpt!T27:T57 format expression: AND(S27<>"",NOT(ISFORMULA(S27)))
-FutOpt!U27:U57 format expression: AND(U27<>"",NOT(ISFORMULA(U27)))
-FutOpt!V27:V57 format colorScale
-FutOpt!V27:V57 format expression: AND(U27<>"",NOT(ISFORMULA(U27)))
+FutOpt!M27:M57 format expression: AND(M27<>"",NOT(ISFORMULA(M27)))
+FutOpt!N27:N57 format colorScale
+FutOpt!N27:N57 format expression: AND(M27<>"",NOT(ISFORMULA(M27)))
+FutOpt!O10:R10 format cellIs notEqual: "OK"
+FutOpt!O27:O57 format colorScale
+FutOpt!O27:O57 format expression: AND(P27<>"",NOT(ISFORMULA(P27)))
+FutOpt!P27:P57 format expression: AND(P27<>"",NOT(ISFORMULA(P27)))
 FutOpt!V5 format expression: ISNUMBER($U5)
 FutOpt!V6 format expression: ISNUMBER($U6)
 FutOpt!V7 format expression: ISNUMBER($U7)
-FutOpt!Z27:Z57 format expression: AND(Z27<>"",NOT(ISFORMULA(Z27)))
+FutOpt!W27:AQ57 format expression: $AG27=$AC$21
 # Holidays
 Holidays!A1 : "Japan holidays excluding weekends (QuantLib ql.Japan())"
 Holidays!A2 : "Date"

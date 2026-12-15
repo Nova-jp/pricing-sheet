@@ -1,5 +1,5 @@
 """
-LSEG(Python API、lseg.data)のティックの履歴から、日中の約定と、その時刻の気配を読む。
+LSEG(Python API、lseg.data)のティックの履歴から、日中の最後の約定と、その時刻の直前の先物の約定を読む。
 
 FutOption.xlsm の約定時刻・約定時のボラ(FutOptTrades)が使う。日中のUDFはDBとフィードだけを読む決まりの例外で、
 UDFの中からLSEGを読む(2026-12-14、ユーザー決定。理由は docs/decisions.md の「日中のUDFからLSEGを読む」)。
@@ -14,11 +14,11 @@ UDFの中からLSEGを読む(2026-12-14、ユーザー決定。理由は docs/de
 import math
 import threading
 from datetime import datetime, timedelta, timezone
-from typing import List, NamedTuple, Optional, Sequence, Tuple
+from typing import List, NamedTuple, Optional, Sequence
 
 JST = timezone(timedelta(hours=9))
 TICK_COUNT = 10000  # get_history(tick) 1回の最大件数
-QUOTE_WINDOW = timedelta(minutes=10)  # 約定時の気配を探す長さ(約定の前のこの長さのティックを読む)
+FUTURES_WINDOW = timedelta(minutes=10)  # 約定時の先物をまず探す長さ(約定の前のこの長さのティックを読む)
 
 _lock = threading.Lock()
 _opened = False
@@ -70,28 +70,6 @@ def trades_from_frame(df) -> List[Trade]:
     return sorted(out, key=lambda t: t.time)
 
 
-def mid_from_frame(df, when: datetime) -> Optional[float]:
-    """get_history の表 → when 以前の最後の気配のミッド(Bid・Askはそれぞれ直前の値を持ち越す)。
-    気配が揃わなければ when 以前の最後の約定値。どちらも無ければ None。"""
-    if df is None or len(df) == 0:
-        return None
-    rows: List[Tuple[datetime, Optional[float], Optional[float], Optional[float]]] = sorted(
-        ((to_jst(i), _as_float(b), _as_float(a), _as_float(p))
-         for i, b, a, p in zip(df.index, _column(df, "BID"), _column(df, "ASK"), _column(df, "TRDPRC_1"))),
-        key=lambda r: r[0],
-    )
-    bid = ask = last = None
-    for t, b, a, p in rows:
-        if t > when:
-            break
-        bid = b if b is not None else bid
-        ask = a if a is not None else ask
-        last = p if p is not None else last
-    if bid is not None and ask is not None:
-        return (bid + ask) / 2
-    return last
-
-
 def _ld():
     """開いたままのデスクトップセッション。"""
     global _opened
@@ -127,7 +105,13 @@ def last_trade(ric: str, since: datetime, until: datetime) -> Optional[Trade]:
     return trades[-1] if trades else None
 
 
-def mid_at(ric: str, when: datetime) -> Optional[float]:
-    """when(JST)の直前の気配のミッド(無ければ直前の約定値)。when の前 QUOTE_WINDOW のティックから探す。"""
-    return mid_from_frame(_history(ric, ["BID", "ASK", "TRDPRC_1"], when - QUOTE_WINDOW,
-                                   when + timedelta(milliseconds=1)), when)
+def last_trade_at(ric: str, when: datetime, since: datetime) -> Optional[Trade]:
+    """when(JST)以前の最後の約定(約定時の先物に使う)。まず when の前 FUTURES_WINDOW を読み、無ければ since から読む。"""
+    fields = ["TRDPRC_1", "TRDVOL_1", "EVENT_TYPE"]
+    until = when + timedelta(milliseconds=1)
+    start = max(since, when - FUTURES_WINDOW)
+    trades = trades_from_frame(_history(ric, fields, start, until))
+    if not trades and start > since:
+        trades = trades_from_frame(_history(ric, fields, since, until))
+    trades = [t for t in trades if t.time <= when]
+    return trades[-1] if trades else None

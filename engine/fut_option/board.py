@@ -12,8 +12,13 @@
     bp vol(bp/営業日)= 価格ボラ(%)× F × CF / DD / √252
   DDの起点はオプションの取引最終日の翌営業日(行使で持つ先物を、その日のCTDの現物とみなす。現物オプションの
   「行使後の受渡日」と同じ軸。docs/decisions.md の「先物のデュレーション」)。利回りは先物の受渡日起点の先渡複利。
-  ここで作るのはCTD(前日の引けで決めて1日固定。engine/common/futures_ctd.py)まで。先渡clean = F × CF・
-  受渡日の経過利子・先渡dirty・DDの起点はシートの式、DDは FutOptRisk(pricer.futures_option_duration)。
+  ここで作るのはCTD(前日の引けで決めて1日固定。engine/common/futures_ctd.py)、残りの期間、DD
+  (pricer.futures_option_duration)、価格ボラとグリークス。先渡clean = F × CF・受渡日の経過利子・先渡dirty・DDの起点・
+  bp volへの換算はシートの式。
+
+■ 再計算の回数(自動計算のブックなので、Excel⇔Pythonの往復の回数で重さが決まる)
+  気配・先物・時刻で変わる計算は、板1つにつき board_rows を1回(FutOptBoard)、約定の行は全部で trade_rows を1回
+  (FutOptTradeRisk)にまとめる。限月・CTD・レポは日中に変わらないので別のUDFのまま。
 """
 
 from datetime import date, time
@@ -24,6 +29,7 @@ import QuantLib as ql
 from engine.common import futures_ctd, jgb_futures
 from engine.common.conventions import CALENDAR
 from engine.common.option.bond import pricer
+from engine.common.option.term import TRADING_DAYS
 
 
 NIGHT_SESSION_START = time(15, 30)  # 約定を探す起点(前営業日の日中の引けの後。夜間取引はその後に始まり、今日の取引日に入る)
@@ -101,6 +107,30 @@ def trade_vol(option_type, forward: float, strike: float, premium: Optional[floa
         return pricer.implied_price_vol(option_type, forward, strike, premium, t)
     except (ValueError, RuntimeError):
         return None
+
+
+def board_rows(forward: float, strikes: Sequence, call_bids: Sequence, call_asks: Sequence, put_bids: Sequence,
+               put_asks: Sequence, risk: pricer.ForwardDuration, bus_days: float) -> List[list]:
+    """板1つの [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask, Bus days, Fwd yield, DD, MD, CX](行はストライク)。
+    Bus days 以降(板で1つの値)は1行目だけに入れ、2行目からは None。ボラが無いセル・ストライクが空欄の行は None。"""
+    t = bus_days / TRADING_DAYS
+    calls = vol_rows("Call", forward, strikes, call_bids, call_asks, t)
+    puts = vol_rows("Put", forward, strikes, put_bids, put_asks, t)
+    if not (len(calls) == len(puts)):
+        raise ValueError(f"コール・プットの行数をそろえてください: {len(calls)}, {len(puts)}")
+    head = [bus_days, *risk]
+    return [c + p + (head if i == 0 else [None] * len(head)) for i, (c, p) in enumerate(zip(calls, puts))]
+
+
+TRADE_COLUMNS = 11  # trade_row の列数(下の docstring)
+
+
+def trade_row(option_type, strike: float, premium: float, forward: float, risk: pricer.ForwardDuration,
+              bus_days: float) -> list:
+    """約定1行の [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta, Bus days, Message](Messageは空文字)。"""
+    if bus_days <= 0:
+        raise ValueError("取引最終日を過ぎています")
+    return [*risk, *greeks(option_type, forward, strike, premium, bus_days / TRADING_DAYS), bus_days, ""]
 
 
 def vol_rows(option_type, forward: float, strikes: Sequence, bids: Sequence, asks: Sequence,
