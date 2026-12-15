@@ -28,6 +28,10 @@ T0 = date(2026, 10, 23)  # 金曜
 BASE = date(2026, 10, 22)  # 前の営業日(DBの最後の引け)
 FUT = 128.10
 REPO = 0.5
+# 2027年1月限(JGBH7)のCTDの例
+COUPON, MATURITY = 0.8, date(2034, 3, 20)
+DELIVERY, RISK_START, EXPIRY = date(2027, 3, 23), date(2027, 1, 4), date(2026, 12, 30)
+DIRTY = 125.72 * 0.706302 + bond.accrued_interest(pricer.Jgb(COUPON, MATURITY), DELIVERY)
 
 
 class ContractAndVolTest(unittest.TestCase):
@@ -40,62 +44,75 @@ class ContractAndVolTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "限月"):
             udf.FutOptContract("")
 
-    def test_bus_days_today_only(self):
-        """残りの営業日数は今の時刻で数え、取引日は今日だけ(空欄・過去日・未来日はエラー)。"""
-        expiry = date(2026, 11, 30)
-        with mock.patch.object(udf_common, "_today", return_value=T0), \
-                mock.patch.object(udf_common, "_now", return_value=datetime(2026, 10, 23, 15, 0)):
-            self.assertEqual(udf.FutOptBusDays(expiry, T0), term.remaining_days(datetime(2026, 10, 23, 15, 0), expiry))
-            with self.assertRaisesRegex(ValueError, "空欄"):
-                udf.FutOptBusDays(expiry, "")
-            with self.assertRaisesRegex(ValueError, "今日にしてください"):
-                udf.FutOptBusDays(expiry, date(2026, 10, 22))
-            with self.assertRaisesRegex(ValueError, "未来日"):
-                udf.FutOptBusDays(expiry, date(2026, 10, 26))
-
-    def test_vol(self):
+    def test_vol_rows(self):
         """気配 → 価格ボラ。ボラは気配を再現し、気配が無い・本質的価値以下・ストライクが空欄は空欄。"""
-        days = 25.0
-        t = days / 252
-        rows = udf.FutOptVol("Call", 128.08, [128.0, 128.5, "", 120.0], [0.40, "", 0.1, 8.0], [0.45, 0.30, 0.2, 8.5],
-                             days)
+        t = 25.0 / 252
+        rows = futures_options.vol_rows("Call", 128.08, [128.0, 128.5, "", 120.0], [0.40, "", 0.1, 8.0],
+                                        [0.45, 0.30, 0.2, 8.5], t)
         self.assertAlmostEqual(pricer.black_premium("Call", 128.08, 128.0, rows[0][0], t), 0.40, places=9)
         self.assertAlmostEqual(pricer.black_premium("Call", 128.08, 128.0, rows[0][1], t), 0.45, places=9)
         self.assertLess(rows[0][0], rows[0][1])
-        self.assertEqual(rows[1][0], "")  # Bidが無い
+        self.assertIsNone(rows[1][0])  # Bidが無い
         self.assertIsInstance(rows[1][1], float)
-        self.assertEqual(rows[2], ["", ""])  # ストライクが空欄
-        self.assertEqual(rows[3][0], "")  # 本質的価値 8.08 以下
-        self.assertIsInstance(rows[3][1], float)
-        put = udf.FutOptVol("Put", 128.08, [128.0], [0.30], [0.35], days)
-        self.assertAlmostEqual(pricer.black_premium("Put", 128.08, 128.0, put[0][0], t), 0.30, places=9)
-        with self.assertRaisesRegex(ValueError, "先物の値"):
-            udf.FutOptVol("Call", "", [128.0], [0.4], [0.45], days)
-        with self.assertRaisesRegex(ValueError, "残りの営業日数"):
-            udf.FutOptVol("Call", 128.08, [128.0], [0.4], [0.45], 0)
+        self.assertEqual(rows[2], [None, None])  # ストライクが空欄
+        self.assertIsNone(rows[3][0])  # 本質的価値 8.08 以下
         with self.assertRaisesRegex(ValueError, "行数"):
             futures_options.vol_rows("Call", 128.0, [128.0], [0.4], [], t)
+        with self.assertRaisesRegex(ValueError, "取引最終日"):
+            futures_options.vol_rows("Call", 128.0, [128.0], [0.4], [0.5], 0)
 
     def test_risk_from_expiry(self):
-        """FutOptRisk: 利回りは先物の受渡日起点の先渡複利、DD・MD・CXはその利回りのまま取引最終日の翌営業日起点。"""
-        coupon, maturity = 0.8, date(2034, 3, 20)
-        jgb = pricer.Jgb(coupon, maturity)
-        delivery, risk_start = date(2027, 3, 23), date(2027, 1, 4)
-        dirty = 125.72 * 0.706302 + bond.accrued_interest(jgb, delivery)
-        y, dd, md, cx = udf.FutOptRisk(coupon, maturity, dirty, delivery, risk_start)[0]
-        at_delivery = pricer.forward_duration(jgb, dirty, delivery)
+        """CTDのDD等: 利回りは先物の受渡日起点の先渡複利、DD・MD・CXはその利回りのまま取引最終日の翌営業日起点。"""
+        jgb = pricer.Jgb(COUPON, MATURITY)
+        dirty = DIRTY
+        y, dd, md, cx = udf._risk(COUPON, MATURITY, dirty, DELIVERY, RISK_START)
+        at_delivery = pricer.forward_duration(jgb, dirty, DELIVERY)
         self.assertEqual(y, at_delivery.compound_yield)  # 利回りは受渡日起点のまま
-        self.assertAlmostEqual(dd, pricer.dollar_duration(jgb, y, risk_start), places=12)
-        self.assertAlmostEqual(md, dd / pricer.dirty_price(jgb, y, risk_start) * 100, places=12)
-        self.assertAlmostEqual(cx, pricer.dollar_convexity(jgb, y, risk_start), places=12)
+        self.assertAlmostEqual(dd, pricer.dollar_duration(jgb, y, RISK_START), places=12)
+        self.assertAlmostEqual(md, dd / pricer.dirty_price(jgb, y, RISK_START) * 100, places=12)
+        self.assertAlmostEqual(cx, pricer.dollar_convexity(jgb, y, RISK_START), places=12)
         self.assertGreater(dd, at_delivery.dollar_duration)  # 起点が早いぶん長い
         # 起点を受渡日にすれば利回り・DD・CXは現物オプションと同じ forward_duration(MDの分母は切り捨てた利回りでの単価)
-        same = udf.FutOptRisk(coupon, maturity, dirty, delivery, delivery)[0]
+        same = udf._risk(COUPON, MATURITY, dirty, DELIVERY, DELIVERY)
         self.assertEqual([same[0], same[1], same[3]],
                          [at_delivery.compound_yield, at_delivery.dollar_duration, at_delivery.dollar_convexity])
         self.assertAlmostEqual(same[2], at_delivery.modified_duration, places=3)
         with self.assertRaisesRegex(ValueError, "リスクの起点"):
-            udf.FutOptRisk(coupon, maturity, dirty, delivery, "")
+            udf._risk(COUPON, MATURITY, dirty, DELIVERY, "")
+
+    def test_board(self):
+        """板1つを1回で: 行ごとのコール・プットの Bid・Askのボラと、1行目だけの [Bus days, Fwd yield, DD, MD, CX]。
+        今の時刻で残りの期間を数え、取引日は今日だけ。"""
+        now = datetime(2026, 12, 14, 10, 0)
+        days = term.remaining_days(now, EXPIRY)
+        t = days / term.TRADING_DAYS
+        strikes = [128.0, 128.25, ""]
+        cb = [pricer.black_premium("Call", 128.1, k, 2.8, t) if k else "" for k in strikes]
+        pa = [pricer.black_premium("Put", 128.1, k, 3.0, t) if k else "" for k in strikes]
+        with mock.patch.object(udf_common, "_today", return_value=now.date()), \
+                mock.patch.object(udf_common, "_now", return_value=now):
+            out = udf.FutOptBoard(128.1, strikes, cb, ["", 0.5, ""], [0.3, "", ""], pa, COUPON, MATURITY, DIRTY,
+                                  DELIVERY, RISK_START, EXPIRY, now.date())
+            self.assertEqual(len(out), 3)
+            self.assertTrue(all(len(r) == 9 for r in out))
+            self.assertAlmostEqual(out[0][0], 2.8, places=6)
+            self.assertEqual(out[0][1], "")  # Askが無い
+            self.assertAlmostEqual(out[1][3], 3.0, places=6)
+            self.assertEqual(out[2][:4], ["", "", "", ""])  # ストライクが空欄
+            risk = udf._risk(COUPON, MATURITY, DIRTY, DELIVERY, RISK_START)
+            self.assertEqual(out[0][4:], [days, *risk])
+            self.assertEqual(out[1][4:], [""] * 5)  # 板で1つの値は1行目だけ
+            with self.assertRaisesRegex(ValueError, "今日にしてください"):
+                udf.FutOptBoard(128.1, strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START,
+                                EXPIRY, date(2026, 12, 11))
+            with self.assertRaisesRegex(ValueError, "先物の値"):
+                udf.FutOptBoard("", strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START,
+                                EXPIRY, now.date())
+        with mock.patch.object(udf_common, "_today", return_value=EXPIRY), \
+                mock.patch.object(udf_common, "_now", return_value=datetime.combine(EXPIRY, datetime.min.time()) +
+                                  timedelta(hours=16)), self.assertRaisesRegex(ValueError, "取引最終日"):
+            udf.FutOptBoard(128.1, strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START, EXPIRY,
+                            EXPIRY)
 
 
 class RepoAndCtdTest(unittest.TestCase):
@@ -177,23 +194,37 @@ class RepoAndCtdTest(unittest.TestCase):
             futures_options.ctd(self.store, "JGBH7", T0, REPO)
 
 
-class GreeksTest(unittest.TestCase):
-    def test_greeks_from_premium(self):
-        """プレミアム → 逆算した価格ボラでのBlack式のグリークス(額面100円あたり)。"""
-        days = 20.5
+class TradeRiskTest(unittest.TestCase):
+    def test_trade_rows(self):
+        """約定の行を1回で: [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta, Bus days, Message]。
+        空欄の行は空欄、計算できない行は空欄にして Message に理由。"""
+        now = datetime(2026, 12, 14, 10, 0)
+        days = term.remaining_days(now, EXPIRY)
         t = days / term.TRADING_DAYS
         prem = pricer.black_premium("Put", 128.10, 128.0, 4.5, t)
-        out = udf.FutOptGreeks("P", 128.10, 128.0, prem, days)
-        self.assertEqual(len(out), 1)
-        vol, d, g, v, th = out[0]
+        col = lambda v: [v, v, v, v]  # noqa: E731
+        with mock.patch.object(udf_common, "_today", return_value=now.date()), \
+                mock.patch.object(udf_common, "_now", return_value=now):
+            out = udf.FutOptTradeRisk(["P", "", "C", "C"], [128.0, "", 127.0, 128.0], [prem, "", 1.0, prem],
+                                      col(128.10), col(COUPON), col(MATURITY), col(DIRTY), col(DELIVERY),
+                                      col(RISK_START), col(EXPIRY), now.date())
+        self.assertEqual(len(out), 4)
+        self.assertTrue(all(len(r) == futures_options.TRADE_COLUMNS for r in out))
+        risk = udf._risk(COUPON, MATURITY, DIRTY, DELIVERY, RISK_START)
+        self.assertEqual(out[0][:4], list(risk))
+        vol = out[0][4]
         self.assertAlmostEqual(vol, 4.5, places=6)
         ref = pricer.black_greeks("Put", 128.10, 128.0, vol, t)
-        self.assertEqual([d, g, v, th], [ref.delta, ref.gamma, ref.vega, ref.theta])
-        self.assertLess(d, 0)
-        with self.assertRaises(ValueError):  # 本源的価値以下
-            udf.FutOptGreeks("Call", 128.10, 127.0, 1.0, days)
-        with self.assertRaisesRegex(ValueError, "プレミアム"):
-            udf.FutOptGreeks("Call", 128.10, 128.0, "", days)
+        self.assertEqual(out[0][5:9], [ref.delta, ref.gamma, ref.vega, ref.theta])
+        self.assertEqual(out[0][9:], [days, ""])
+        self.assertEqual(out[1], [""] * 11)  # 入力の無い行
+        self.assertEqual(out[2][:10], [""] * 10)  # 本源的価値 1.1 以下
+        self.assertNotEqual(out[2][10], "")
+        self.assertIsInstance(out[3][4], float)
+        with mock.patch.object(udf_common, "_today", return_value=now.date()), \
+                self.assertRaisesRegex(ValueError, "行数"):
+            udf.FutOptTradeRisk(["C"], [128.0, 129.0], [0.3], [128.1], [COUPON], [MATURITY], [DIRTY], [DELIVERY],
+                                [RISK_START], [EXPIRY], now.date())
 
 
 class _Frame:
@@ -211,19 +242,28 @@ class _Frame:
 
 class TradesTest(unittest.TestCase):
     def test_frames(self):
-        """ティックの表 → 約定(EVENT_TYPE=trade だけ)と、ある時刻の直前の気配のミッド。時刻はUTC → JST。"""
+        """ティックの表 → 約定(EVENT_TYPE=trade だけ)。時刻はUTC → JST。"""
         utc = [datetime(2026, 12, 14, 1, 0, 0), datetime(2026, 12, 14, 2, 0, 0), datetime(2026, 12, 14, 6, 13, 11)]
         df = _Frame(utc, EVENT_TYPE=["trade", "trade", "settlement price"], TRDPRC_1=[0.25, 0.26, 0.28],
                     TRDVOL_1=[5, 10, None])
         trades = tick_source.trades_from_frame(df)
         self.assertEqual(trades, [tick_source.Trade(datetime(2026, 12, 14, 10, 0), 0.25, 5.0),
                                   tick_source.Trade(datetime(2026, 12, 14, 11, 0), 0.26, 10.0)])
-        q = _Frame([datetime(2026, 12, 14, 1, 59, 50), datetime(2026, 12, 14, 1, 59, 58), datetime(2026, 12, 14, 2, 0, 1)],
-                   BID=[128.27, None, 128.30], ASK=[128.29, 128.28, 128.31], TRDPRC_1=[None, 128.28, None])
-        self.assertAlmostEqual(tick_source.mid_from_frame(q, datetime(2026, 12, 14, 11, 0)), 128.275)  # Bidを持ち越す
-        only_trade = _Frame([datetime(2026, 12, 14, 1, 59, 58)], BID=[None], ASK=[None], TRDPRC_1=[128.28])
-        self.assertEqual(tick_source.mid_from_frame(only_trade, datetime(2026, 12, 14, 11, 0)), 128.28)
-        self.assertIsNone(tick_source.mid_from_frame(q, datetime(2026, 12, 14, 10, 0)))
+
+    def test_last_trade_at(self):
+        """約定時の先物 = その時刻以前の最後の約定。直前の10分に無ければ since から読み直す。"""
+        when, since = datetime(2026, 12, 14, 11, 0), datetime(2026, 12, 11, 15, 30)
+        utc = [datetime(2026, 12, 14, 1, 59, 50), datetime(2026, 12, 14, 2, 0, 0), datetime(2026, 12, 14, 2, 0, 1)]
+        df = _Frame(utc, EVENT_TYPE=["trade", "trade", "trade"], TRDPRC_1=[128.27, 128.28, 128.30], TRDVOL_1=[1, 2, 3])
+        with mock.patch.object(tick_source, "_history", return_value=df) as h:
+            self.assertEqual(tick_source.last_trade_at("JGBH7", when, since).price, 128.28)  # 同じ時刻まで、後は除く
+            self.assertEqual(h.call_args[0][2], when - tick_source.FUTURES_WINDOW)
+        empty = _Frame([], EVENT_TYPE=[], TRDPRC_1=[], TRDVOL_1=[])
+        with mock.patch.object(tick_source, "_history", side_effect=[empty, df]) as h:
+            self.assertEqual(tick_source.last_trade_at("JGBH7", when, since).price, 128.28)
+            self.assertEqual(h.call_args[0][2], since)
+        with mock.patch.object(tick_source, "_history", return_value=empty):
+            self.assertIsNone(tick_source.last_trade_at("JGBH7", when, since))
 
     def test_trades_udf(self):
         """出来高のある行だけLSEGを読み、出来高が変わるまで読み直さない。価格ボラは約定時の先物と残りの期間から。"""
@@ -241,7 +281,7 @@ class TradesTest(unittest.TestCase):
         with mock.patch.object(udf_common, "_today", return_value=today), \
                 mock.patch.object(udf_common, "_now", return_value=now), \
                 mock.patch.object(tick_source, "last_trade", side_effect=last_trade), \
-                mock.patch.object(tick_source, "mid_at", return_value=128.275) as mid:
+                mock.patch.object(tick_source, "last_trade_at", return_value=tick_source.Trade(when, 128.275, 1.0)) as fut:
             args = ("Call", [128.75, 129.0, 129.25], ["JGB1288A7", "JGB1290A7", "JGB1292A7"])
             out = udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, today)
             self.assertEqual(out[0], ["", "", "", "", "", ""])  # 出来高なし → 読まない
@@ -255,7 +295,7 @@ class TradesTest(unittest.TestCase):
             self.assertEqual(len(calls), 2)  # 出来高が同じなら読み直さない
             udf.FutOptTrades(*args, ["", 13, 3], "JGBH7", expiry, today)
             self.assertEqual(len(calls), 3)
-            mid.assert_called_with("JGBH7", when)
+            fut.assert_called_with("JGBH7", when, datetime(2026, 12, 11, 15, 30))
             with self.assertRaisesRegex(ValueError, "今日"):
                 udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, date(2026, 12, 11))
 

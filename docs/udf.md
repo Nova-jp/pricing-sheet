@@ -29,7 +29,7 @@ B5 `=DbStamp(B3)`・B6 `=DataStatus(B3,B5)`(`OK`以外は赤)。UDFは`engine/co
   (終了日の空欄・評価日より後は評価日まで、開始日の空欄はDBの最初から)。
 - **オプションの残りの期間は`udf_common._valuation_moment(TradeDate)`**(今日なら今の時刻、過去日はその日の15時)。
 - **volatileにするのは、`DataStatus`、フィードを読む`LiveQuotes`、今日の時刻で値が変わるもの
-  (`OptionTermTable`・`OptionMarketTable`・`PosVolCalendarFactor`)だけ**。評価日や日付のセルをvolatileにしない。
+  (`OptionTermTable`・`OptionMarketTable`・`PosVolCalendarFactor`・FutOptionの`FutOptBoard`・`FutOptTradeRisk`)だけ**。評価日や日付のセルをvolatileにしない。
   `TODAY()`・`NOW()`も式に使わない(LiveScreenの「Calculated」の表示だけは例外)。
 
 ## エラーの出し方

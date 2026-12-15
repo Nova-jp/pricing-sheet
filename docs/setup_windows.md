@@ -200,7 +200,7 @@ PricingSheet・SwapAnalysis・BondOptionはLSEGから直接取らず、各フロ
 
 - 構成は[fut_option.md](fut_option.md)。開き方はLiveScreenと同じ(**別のExcelのインスタンス**、自動計算で保存してある)。
   LiveScreenと同じExcelで開いてよい(どちらも自動計算)。
-- 初回とUDFの変更時は「Restart UDF Server」→「Import Functions」(`FutOption.py`から`FutOptVol`・`FutOptTrades`等を登録)。
+- 初回とUDFの変更時は「Restart UDF Server」→「Import Functions」(`FutOption.py`から`FutOptBoard`・`FutOptTrades`等を登録)。
 - 気配は`RtGet`、約定時刻はLSEGのティックの履歴(UDFサーバの中でWorkspaceのセッションを開く。Workspaceを起動しておく)。
   毎朝ControlのB3に今日の日付を入れる(Ctrl+;)。約定の読み出しが重いときはControlのB8(Trade ticks)をOff。
 

@@ -226,7 +226,7 @@ engine/
 | `pca.py` | PCA: windowの選び方(`estimate`)、復元日の実績(`observe`)、固有値分解。`principal_components`は「サンプル行列→固有値・固有ベクトル」だけの汎用関数(SwapAnalysisが使う) |
 | `paths.py` | リポジトリ内パス解決(クローン先の絶対パスに依存しない) |
 | `calendar_udf.py` | 日本の祝日の一覧のUDF(`JapanHolidays`、Holidaysシート)。BondOption・FutOptionが再エクスポート |
-| `tick_source.py` | LSEGのティックの履歴から日中の最後の約定とその時刻の気配を読む(FutOptionの`FutOptTrades`だけが使う。日中のUDFからLSEGを読む例外、[decisions.md](decisions.md)) |
+| `tick_source.py` | LSEGのティックの履歴から日中の最後の約定とその時刻以前の先物の約定を読む(FutOptionの`FutOptTrades`だけが使う。日中のUDFからLSEGを読む例外、[decisions.md](decisions.md)) |
 | `udf_common.py` | どのブックのUDFからも使う共有部分: Excel境界の型変換(`_to_date`等)、採否フラグでのレートの選別(`_rates_from_range`)、日付の引数の検査(`_required_date`・`_history_range`)、評価日時点のカーブ一式(`_market`)。各UDFモジュールは`udf_common.xxx(...)`の形(属性参照)で呼ぶ(理由は[decisions.md](decisions.md)の「パッケージ構成」) |
 
 

@@ -9,9 +9,10 @@
   - bp volへの換算・合計などの四則演算はExcelの数式。UDFは限月の規則・残りの営業日数・気配→価格ボラ・CTD・DDだけ。
 
 ■ UDF(本体は engine/fut_option/board.py。JapanHolidays は engine/common/calendar_udf.py を FutOption.py が再エクスポート)
-  FutOptContract / FutOptBusDays / FutOptVol / FutOptRisk / FutOptRepo / FutOptCtd:
-      限月の規則、残りの営業日数、気配→価格ボラ、CTDのDD、CTDを決めるレポの推定(TONA)、CTD(前日の引け、上書き可)
-  FutOptGreeks : 約定(Tradesの行)のプレミアム → 価格ボラとグリークス(額面100円あたり)
+  FutOptBoard     : 板1つの、気配・先物・時刻で変わる計算(価格ボラ・残りの営業日数・CTDのDD)を1回で(volatile)
+  FutOptTradeRisk : 約定の行(上部の3行)のDD・価格ボラ・グリークスを1回で(volatile)
+  FutOptContract / FutOptRepo / FutOptCtd: 限月の規則、CTDを決めるレポの推定(TONA)、CTD(前日の引け、上書き可)。
+      日中に変わらない(再計算されない)ので別のまま
   FutOptTrades : 今日の最後の約定の時刻・値・枚数と、約定時の先物・価格ボラ(LSEGのティックの履歴。日中のUDFから
                  LSEGを読む例外。docs/decisions.md)
 """
@@ -81,50 +82,96 @@ def FutOptContract(option_month) -> List[list]:
     return [[c.underlying], [c.expiry], [c.delivery]]
 
 
-@xw.func(volatile=True)
-def FutOptBusDays(expiry, trade_date) -> float:
-    """
-    取引最終日の15時までの残りの営業日数(今の時刻で数える。日中の残りも減るので volatile。F9のたびに数え直す)。
-    T = この値 / 252(FutOptVol に渡す)。trade_date: TradeDate(今日だけ)。
-    """
-    _live_date(trade_date)
-    d = udf_common._to_date(expiry)
-    if d is None:
-        raise ValueError(f"取引最終日(Expiry)が日付ではありません: {expiry!r}")
-    return term.remaining_days(udf_common._now(), d)
-
-
-@xw.func
-@xw.arg("strikes", ndim=1)
-@xw.arg("bids", ndim=1)
-@xw.arg("asks", ndim=1)
-def FutOptVol(option_type, futures, strikes, bids, asks, bus_days) -> List[list]:
-    """
-    ストライクごとの [Vol Bid, Vol Ask](Black式・割引なしの価格ボラ、%/年)。
-    option_type: "Call" / "Put"。futures: 先物の値(シートでは先物のMid)。strikes・bids・asks: 縦の範囲(行をそろえる)。
-    bus_days: 残りの営業日数(FutOptBusDays のセル)。T = bus_days / 252。
-    気配が無い・本質的価値以下(ボラが無い)のセルは空欄。結果は引数だけで決まる(日付を受け取らない)。
-    """
-    days = _price(bus_days, "残りの営業日数")
-    rows = board.vol_rows(
-        option_type, _price(futures, "先物の値"), strikes or [], bids or [], asks or [], days / term.TRADING_DAYS,
-    )
-    return [["" if v is None else v for v in row] for row in rows] or [[""]]
-
-
-@xw.func
-def FutOptRisk(coupon, maturity, forward_dirty, delivery, risk_start) -> List[list]:
-    """
-    CTDの [先渡複利(%), DD, MD, d²P/dy²](横にスピル。bp vol の換算に使う)。
-    利回りは先物の受渡日(delivery)起点の先渡dirty(先物 × CF + 受渡日の経過利子)から、DD・MD・CXはその利回りのまま
-    risk_start(取引最終日の翌営業日)起点。先物を「持った日のCTDの現物」とみなす取り決め(docs/decisions.md)。
-    結果は引数だけで決まる(日付を受け取らない)。
-    """
-    d = pricer.futures_option_duration(
+def _risk(coupon, maturity, forward_dirty, delivery, risk_start) -> pricer.ForwardDuration:
+    """CTDの [先渡複利(%), DD, MD, d²P/dy²]。利回りは先物の受渡日(delivery)起点の先渡dirty(先物 × CF + 受渡日の
+    経過利子)から、DD・MD・CXはその利回りのまま risk_start(取引最終日の翌営業日)起点。先物を「持った日のCTDの現物」と
+    みなす取り決め(docs/decisions.md の「国債先物のデュレーション」)。"""
+    return pricer.futures_option_duration(
         _jgb(coupon, maturity), _number(forward_dirty, "先渡dirty"), _date(delivery, "先物の受渡日"),
         _date(risk_start, "リスクの起点"),
     )
-    return [list(d)]
+
+
+def _bus_days(expiry) -> float:
+    """取引最終日の15時までの残りの営業日数(今の時刻で数える。日中の残りも減る)。T = この値 / 252。"""
+    return term.remaining_days(udf_common._now(), _date(expiry, "取引最終日(Expiry)"))
+
+
+def _cell(v):
+    return "" if v is None else v
+
+
+@xw.func(volatile=True)
+@xw.arg("strikes", ndim=1)
+@xw.arg("call_bids", ndim=1)
+@xw.arg("call_asks", ndim=1)
+@xw.arg("put_bids", ndim=1)
+@xw.arg("put_asks", ndim=1)
+def FutOptBoard(futures, strikes, call_bids, call_asks, put_bids, put_asks, coupon, maturity, forward_dirty,
+                delivery, risk_start, expiry, trade_date) -> List[list]:
+    """
+    板1つの、気配・先物・時刻で変わる計算をまとめて1回で返す(自動計算のブックでExcel⇔Pythonの往復を減らすため)。
+    行はストライクごとに [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask, Bus days, Fwd yield, DD, MD, CX]。
+      - 価格ボラ: Black式(割引なし)、%/年。気配が無い・本質的価値以下のセルは空欄。
+      - Bus days(取引最終日の15時までの残りの営業日数)・CTDの先渡複利・DD・MD・CX は板で1つなので1行目だけ。
+        DD等の起点は risk_start(取引最終日の翌営業日)、利回りは delivery(先物の受渡日)起点の先渡dirtyから。
+    futures: 先物の値(Futures used)。strikes・call_bids…put_asks: 縦の範囲(行をそろえる)。coupon・maturity: CTD。
+    今の時刻で残りの期間が減るので volatile。trade_date: TradeDate(今日だけ)。bp volへの換算はシートの式。
+    """
+    _live_date(trade_date)
+    days = _bus_days(expiry)
+    if days <= 0:
+        raise ValueError("取引最終日を過ぎています")
+    rows = board.board_rows(
+        _price(futures, "先物の値"), strikes or [], call_bids or [], call_asks or [], put_bids or [], put_asks or [],
+        _risk(coupon, maturity, forward_dirty, delivery, risk_start), days,
+    )
+    return [[_cell(v) for v in row] for row in rows] or [[""]]
+
+
+def _rows(*columns) -> List[tuple]:
+    cols = [list(c) if isinstance(c, (list, tuple)) else [c] for c in columns]
+    n = len(cols[0])
+    if any(len(c) != n for c in cols):
+        raise ValueError(f"約定の行の範囲の行数をそろえてください: {[len(c) for c in cols]}")
+    return list(zip(*cols))
+
+
+@xw.func(volatile=True)
+@xw.arg("option_types", ndim=1)
+@xw.arg("strikes", ndim=1)
+@xw.arg("premiums", ndim=1)
+@xw.arg("futures", ndim=1)
+@xw.arg("coupons", ndim=1)
+@xw.arg("maturities", ndim=1)
+@xw.arg("forward_dirties", ndim=1)
+@xw.arg("deliveries", ndim=1)
+@xw.arg("risk_starts", ndim=1)
+@xw.arg("expiries", ndim=1)
+def FutOptTradeRisk(option_types, strikes, premiums, futures, coupons, maturities, forward_dirties, deliveries,
+                    risk_starts, expiries, trade_date) -> List[list]:
+    """
+    約定の行(上部の3行)をまとめて1回で返す。行ごとに [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta,
+    Bus days, Message](額面100円あたり、先物の価格についての微分。ベガは価格ボラ1%、セータは1営業日)。
+    プレミアムからBlack式(割引なし)の価格ボラを逆算し、そのボラでのグリークス。DD等は FutOptBoard と同じ。
+    種類・ストライク・プレミアムのどれかが空欄の行は空欄。行の誤りは空欄にして Message に理由を出す。
+    今の時刻で残りの期間が減るので volatile。trade_date: TradeDate(今日だけ)。百万円・枚数への換算はシートの式。
+    """
+    _live_date(trade_date)
+    out = []
+    for kind, k, prem, f, c, m, dirty, dlv, start, exp in _rows(
+            option_types, strikes, premiums, futures, coupons, maturities, forward_dirties, deliveries,
+            risk_starts, expiries):
+        if any(udf_common._is_blank(v) for v in (kind, k, prem)):
+            out.append([""] * board.TRADE_COLUMNS)
+            continue
+        try:
+            row = board.trade_row(kind, _price(k, "ストライク"), _price(prem, "プレミアム"), _price(f, "先物の値"),
+                                  _risk(c, m, dirty, dlv, start), _bus_days(exp))
+        except Exception as e:  # noqa: BLE001  行の誤りはその行のMessageに出す
+            row = [""] * (board.TRADE_COLUMNS - 1) + [str(e)]
+        out.append(row)
+    return out or [[""] * board.TRADE_COLUMNS]
 
 
 @xw.func
@@ -163,19 +210,6 @@ def FutOptCtd(underlying, repo, ctd_override, trade_date) -> List[list]:
     return [[c.base_date], [c.settle], [c.code], [c.coupon], [c.maturity], [c.conversion_factor]]
 
 
-@xw.func
-def FutOptGreeks(option_type, futures, strike, premium, bus_days) -> List[list]:
-    """
-    約定(Tradesの行)の [Price vol(%/年), Delta, Gamma, Vega(価格ボラ1%), Theta(1営業日)](横にスピル。額面100円あたり、
-    先物の価格についての微分)。プレミアムからBlack式(割引なし)の価格ボラを逆算し、そのボラでのグリークス。
-    option_type: "Call"/"Put"(C/P)。bus_days: 残りの営業日数(FutOptBusDays のセル)。百万円・枚数への換算はシートの式。
-    結果は引数だけで決まる(日付を受け取らない。今の時刻は bus_days が持つ)。
-    """
-    days = _price(bus_days, "残りの営業日数")
-    return [board.greeks(option_type, _price(futures, "先物の値"), _price(strike, "ストライク"),
-                         _price(premium, "プレミアム"), days / term.TRADING_DAYS)]
-
-
 # 約定時刻・約定時のボラ。出来高が変わった行だけLSEGを読む(キー: RIC・出来高・取引日)。エラーの行は少し後に読み直す
 _TRADE_RETRY = timedelta(seconds=60)
 _trade_cache: Dict[tuple, tuple] = {}
@@ -187,9 +221,10 @@ def _trade_row(option_type, strike: float, ric: str, futures_ric: str, expiry: d
     trade = tick_source.last_trade(ric, since, udf_common._now())
     if trade is None:
         return ["", "", "", "", "", f"No trade since {since:%Y-%m-%d %H:%M}"]
-    fut = tick_source.mid_at(futures_ric, trade.time)
-    if fut is None:
-        return [trade.time, trade.price, _blank_if_none(trade.size), "", "", "No futures quote at the trade time"]
+    fut_trade = tick_source.last_trade_at(futures_ric, trade.time, since)
+    if fut_trade is None:
+        return [trade.time, trade.price, _blank_if_none(trade.size), "", "", "No futures trade before the trade time"]
+    fut = fut_trade.price
     days = term.remaining_days(trade.time, expiry)
     vol = board.trade_vol(option_type, fut, strike, trade.price, days / term.TRADING_DAYS)
     return [trade.time, trade.price, _blank_if_none(trade.size), fut, _blank_if_none(vol),
@@ -206,7 +241,7 @@ def _blank_if_none(value):
 @xw.arg("volumes", ndim=1)
 def FutOptTrades(option_type, strikes, rics, volumes, futures_ric, expiry, trade_date) -> List[list]:
     """
-    行ごとの、今日の最後の約定の [Time(JST), Price, Size, Futures(約定の直前の先物のミッド), Price vol(%/年), Message]。
+    行ごとの、今日の最後の約定の [Time(JST), Price, Size, Futures(約定の直前の先物の約定値), Price vol(%/年), Message]。
     LSEGのティックの履歴を読む(engine/common/tick_source.py。前営業日の夜間取引の始まりから今まで)。今日の出来高
     (volumes、RtGetの ACVOL_1)が0・空欄の行は読まずに空欄。出来高が変わった行だけ読み直す(それ以外は前の結果)。
     価格ボラは約定時の先物と残りの営業日数(約定時刻から満期の15時まで)でBlack式(割引なし)から逆算。
