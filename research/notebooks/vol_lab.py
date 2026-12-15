@@ -14,6 +14,8 @@ DB(data/historical.db)を読むだけ。価格の計算はノーマル(Bachelier
 - 契約のFwd: その日のCMのFwd(満期のグリッド)を満期までの営業日数で線形補間(1Mより短い所は1M・3Mの傾きで外挿)。
 - 契約のIV: 総分散を「市場の時間」m = 営業日数 + θ×(暦日数−営業日数) で線形補間(1Mより短い所は1日あたり一定)。
 - デルタは k 営業日ごとに取り直す。1日の増分 = ガンマ・セータ(IVを据え置いた分)+ ベガ(IVの変化の分)。
+  ガンマ・セータはさらに、セータ(Fwdを据え置いて1日たった分)・デルタ(その時点のデルタとヘッジの差 × Fwdの変化)・
+  ガンマ(残り。Fwdの変化の2次以上)に分ける。4つの和は1日の増分にちょうど一致する。
 - P&Lは建てた時のベガ(営業日ベースのボラ1bpあたり)で割る → 単位は「ボラのbp」(≒ 実現ボラ − IV)。
 """
 
@@ -202,7 +204,7 @@ class Surface:
         f = K.copy()
         mgrid = a["N"] + theta * (a["NC"] - a["N"])
         steps = int(min(h, np.nanmax(np.where(ok0, N0, 0))))
-        mats = {c: np.full((nD, steps), np.nan) for c in ("inc", "gt", "vg", "F", "S")}
+        mats = {c: np.full((nD, steps), np.nan) for c in ("inc", "gt", "vg", "th", "de", "ga", "F", "S")}
         gt, vg, n = np.zeros(nD), np.zeros(nD), np.zeros(nD, int)
         alive, dl = ok0.copy(), np.zeros(nD)
         for st in range(steps):
@@ -226,8 +228,13 @@ class Surface:
                 _interp_rows(mgrid[jnn], a["W"][jnn], np.maximum(mn, 1e-9), True), 0)))
             g1 = straddle_value(fn, K, s_old) - straddle_value(f, K, s) - dl * (fn - f)
             v1 = straddle_value(fn, K, s_new) - straddle_value(fn, K, s_old)
+            th1 = straddle_value(f, K, s_old) - straddle_value(f, K, s)                 # セータ
+            de1 = (straddle_delta(f, K, np.maximum(s_old, 1e-12)) - dl) * (fn - f)     # ヘッジしきれていないデルタ
+            ga1 = g1 - th1 - de1                                                       # ガンマ(2次以上の残り)
             g1, v1 = np.where(alive, g1, 0.0), np.where(alive, v1, 0.0)
-            for c, val in (("inc", g1 + v1), ("gt", g1), ("vg", v1), ("F", fn), ("S", s_new)):
+            th1, de1, ga1 = (np.where(alive, x, 0.0) for x in (th1, de1, ga1))
+            for c, val in (("inc", g1 + v1), ("gt", g1), ("vg", v1), ("th", th1), ("de", de1), ("ga", ga1),
+                           ("F", fn), ("S", s_new)):
                 mats[c][alive, st] = val[alive]
             gt += g1
             vg += v1
@@ -238,8 +245,10 @@ class Surface:
         v0 = np.sqrt(np.maximum(N0, 1) / 252) * 2 * PHI0
         R = pd.DataFrame(dict(
             t0=D, exp=e, ten=t, h=h, k=k, iv=a["vol"][:, ie], N0=N0, K=K,
-            x=np.nansum(mats["inc"], 1) / v0, gth=gt / v0, vg=vg / v0, n=n))[full].set_index("t0")
-        for c in ("inc", "gt", "vg"):
+            x=np.nansum(mats["inc"], 1) / v0, gth=gt / v0, vg=vg / v0,
+            th=np.nansum(mats["th"], 1) / v0, de=np.nansum(mats["de"], 1) / v0, ga=np.nansum(mats["ga"], 1) / v0,
+            n=n))[full].set_index("t0")
+        for c in ("inc", "gt", "vg", "th", "de", "ga"):
             mats[c] = mats[c] / v0[:, None]
         mats["full"] = full
         self._cache[key] = (R, mats)
@@ -258,19 +267,21 @@ class Surface:
         out["累積P&L"] = out["1日のP&L"].cumsum()
         return out
 
-    def ladder(self, weights: Dict[tuple, pd.Series]) -> pd.Series:
-        """毎日1/21ずつ建てる運用の日次P&L。weights = {(e, t, h, k, theta): 建て日ごとの量(ロング=+、ベガ1単位)}。"""
+    def ladder(self, weights: Dict[tuple, pd.Series], per: float = 21, comp: str = "inc") -> pd.Series:
+        """建て続ける運用の日次P&L。weights = {(e, t, h, k, theta): 建て日ごとの量(ロング=+、ベガ1単位)}。
+        各建ての量を per で割る(既定の21は毎日1/21ずつ建てる運用。週1回の建てを1単位ずつなら per=1)。
+        comp: 足す成分(inc=全体、th=セータ、de=デルタ、ga=ガンマ、vg=ベガ、gt=ガンマ・セータ)。"""
         out = np.zeros(self.nD)
         for key, w in weights.items():
             _, M = self.run(*key)
-            inc = M["inc"]
+            inc = M[comp]
             wv = w.reindex(self.D).fillna(0.0).values
             for st in range(inc.shape[1]):
                 col = inc[:, st]
                 ok = ~np.isnan(col) & (wv != 0)
                 j = np.nonzero(ok)[0] + st + 1
                 np.add.at(out, j[j < self.nD], (wv[ok] * col[ok])[j < self.nD])
-        return pd.Series(out / 21, self.D)
+        return pd.Series(out / per, self.D)
 
 
 # ---------------------------------------------------------------- 統計
@@ -379,27 +390,30 @@ def pc2_legs(pc_day: dict, iv1: pd.Series, belly: str = "7Y", wings: Sequence[st
     return q
 
 
-def pc2_book(S: Surface, pc: Dict[pd.Timestamp, dict], entry_ok=lambda d: True, **legs_kw):
-    """毎日建てるPC2の取引。返り値 (建て日ごとの表 x/gth/vg, ladderの日次P&L, 建て日ごとの脚の量)。"""
+def pc2_book(S: Surface, pc: Dict[pd.Timestamp, dict], entry_ok=lambda d: True, k: int = 1, per: float = 21,
+             **legs_kw):
+    """PC2の取引(真ん中買い・両端売りのフライ)を entry_ok の日に建てる。
+    k: デルタを取り直す間隔(営業日。1=毎日の引け、999=建てた時だけ=ヘッジ無し)。per: ladder の割り算(Surface.ladder)。
+    返り値 (建て日ごとの表 x/gth/vg/th/de/ga, ladderの日次P&L, 建て日ごとの脚の量)。"""
     IV1 = S.iv("1M")
     W: Dict[tuple, Dict] = {}
     for d, v in pc.items():
         if not entry_ok(d):
             continue
         for (e, h, t), q in pc2_legs(v, IV1.loc[d], **legs_kw):
-            W.setdefault((e, t, h, 1, 0.0), {})[d] = q
+            W.setdefault((e, t, h, k, 0.0), {})[d] = q
     W = {k: pd.Series(v) for k, v in W.items()}
     idx = sorted(set().union(*[w.index for w in W.values()]))
-    tot = pd.DataFrame(0.0, index=pd.DatetimeIndex(idx), columns=["x", "gth", "vg"])
+    tot = pd.DataFrame(0.0, index=pd.DatetimeIndex(idx), columns=["x", "gth", "vg", "th", "de", "ga"])
     valid = pd.Series(True, tot.index)
     for key, w in W.items():
         R, _ = S.run(*key)
-        part = R[["x", "gth", "vg"]].reindex(tot.index)
+        part = R[["x", "gth", "vg", "th", "de", "ga"]].reindex(tot.index)
         valid &= part.x.notna() | (w.reindex(tot.index).fillna(0) == 0)
         tot += part.fillna(0).mul(w.reindex(tot.index).fillna(0), axis=0)
     tot = tot[valid]
     W = {k: w.reindex(tot.index).dropna() for k, w in W.items()}
-    return tot, S.ladder(W), W
+    return tot, S.ladder(W, per), W
 
 
 # ---------------------------------------------------------------- 夜の種類(④・⑤)

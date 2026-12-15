@@ -388,3 +388,5 @@ HistChart chart "…": HistChart!$Q$29 | …
   週末とIVの形)の可視化と検証。部品は`vol_lab.py`(Traditionのプレミアム→IV、ATMストラドルの一括の時価評価、
   ローリングPCA)。P&Lは建てた時のベガ1単位あたりのボラbp。
   出力にはLSEG・Traditionのデータが入るので、**出力を消してからコミットする**(`tools.template --check`が止める)。
+- `research/notebooks/gamma_fly.ipynb` — ③のフライ(真ん中買い・両端売り、PC1のガンマ中立)を毎週1本建てて満期まで持つ
+  バックテスト(真ん中・量の決め方・デルタのヘッジの有無を比べる)。部品は`vol_lab.py`。出力は同じく消してからコミットする。
