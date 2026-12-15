@@ -1,0 +1,612 @@
+# シートの並び
+sheet Curve
+sheet Calc
+sheet Schedule
+sheet Holidays
+# 定義名
+name Holidays = Holidays!$A$2:$A$402
+name LNDF = LAMBDA(x,LNINTERP(x,NodeDates,NodeLn))
+name LNINTERP = LAMBDA(x,ds,ls,LET(n,ROWS(ds),IF(OR(x<INDEX(ds,1),x>INDEX(ds,n)),NA(),LET(i,XMATCH(x,ds,-1),da,INDEX(ds,i),la,INDEX(ls,i),IF(x=da,la,LET(db,INDEX(ds,i+1),lb,INDEX(ls,i+1),la+(lb-la)*(x-da)/(db-da)))))))
+name MFADJ = LAMBDA(d,LET(f,WORKDAY.INTL(d-1,1,1,Holidays),IF(MONTH(f)<>MONTH(d),WORKDAY.INTL(d+1,-1,1,Holidays),f)))
+name MeetingDates = Schedule!$A$2:$A$81
+name NodeDates = INDEX(ANCHORARRAY(Calc!$F$2),0,1)
+name NodeLn = INDEX(ANCHORARRAY(Calc!$F$2),0,2)
+name PAR = LAMBDA(sm,lm,LET(ds,QDATES(sm,lm),n,ROWS(ds),dfs,EXP(MAP(ds,LAMBDA(x,LNDF(x)))),taus,(DROP(ds,1)-DROP(ds,-1))/365,(INDEX(dfs,1)-INDEX(dfs,n))/SUM(taus*DROP(dfs,1))*100))
+name QDATES = LAMBDA(sm,lm,LET(u,EDATE(SpotDate,sm),n,ROUNDUP(lm/12,0),VSTACK(MFADJ(u),MAP(SEQUENCE(n),LAMBDA(k,MFADJ(EDATE(u,MIN(12*k,lm))))))))
+name SpotDate = Curve!$C$6
+name TradeDate = Curve!$C$5
+# Curve
+Curve!B2 : "BOJ OIS spot curve (TONA)"
+Curve!B3 : "Yellow cells are inputs. Beyond the meeting swaps, the overnight forward is flat between nodes (step), so tenors between nodes (e.g. 18M) depend on that assumption."
+Curve!B5 : "Trade date"
+Curve!B6 : "Spot date"
+Curve!C6 = IF(C5="","",WORKDAY.INTL(WORKDAY.INTL(C5-1,1,1,Holidays),2,1,Holidays))
+Curve!M8 : "Spot-starting OIS (annual payments, ACT/365F)"
+Curve!B9 : "Meeting"
+Curve!C9 : "Decision date"
+Curve!D9 : "Rate (%)"
+Curve!E9 : "Start"
+Curve!F9 : "End"
+Curve!G9 : "Days"
+Curve!H9 : "Used"
+Curve!I9 : "Curve rate (%)"
+Curve!J9 : "Diff (bp)"
+Curve!M9 : "Tenor"
+Curve!N9 : "Months"
+Curve!O9 : "Start"
+Curve!P9 : "End"
+Curve!Q9 : "Par rate (%)"
+Curve!R9 : "Zero (%)"
+Curve!S9 : "DF (spot=1)"
+Curve!B10 : "RD"
+Curve!C10 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),1),""))
+Curve!E10 = IF(H10,SpotDate,"")
+Curve!F10:F29 = IF(H10,C10,"")
+Curve!G10:G29 = IF(H10,F10-E10,"")
+Curve!H10 = AND(SpotDate<>"",C10<>"",D10<>"",C10>SpotDate)
+Curve!I10:I29 = IF(H10,IFERROR((EXP(LNDF(E10)-LNDF(F10))-1)/(G10/365)*100,""),"")
+Curve!J10:J29 = IF(I10="","",(I10-D10)*100)
+Curve!M10 : "1M"
+Curve!N10 : 1
+Curve!O10:O27 = IF(SpotDate="","",SpotDate)
+Curve!P10:P27 = IF(SpotDate="","",MFADJ(EDATE(SpotDate,N10)))
+Curve!Q10:Q27 = IF(P10="","",IFERROR(PAR(0,N10),""))
+Curve!R10:R27 = IF(Q10="","",-LNDF(P10)/((P10-O10)/365)*100)
+Curve!S10:S27 = IF(Q10="","",EXP(LNDF(P10)))
+Curve!B11 : "M1"
+Curve!C11 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),2),""))
+Curve!E11:E29 = IF(H11,WORKDAY.INTL(C10,1,1,Holidays),"")
+Curve!H11:H29 = AND(H10,C11<>"",D11<>"",C11>C10)
+Curve!M11 : "2M"
+Curve!N11 : 2
+Curve!B12 : "M2"
+Curve!C12 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),3),""))
+Curve!M12 : "3M"
+Curve!N12 : 3
+Curve!B13 : "M3"
+Curve!C13 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),4),""))
+Curve!M13 : "4M"
+Curve!N13 : 4
+Curve!B14 : "M4"
+Curve!C14 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),5),""))
+Curve!M14 : "5M"
+Curve!N14 : 5
+Curve!B15 : "M5"
+Curve!C15 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),6),""))
+Curve!M15 : "6M"
+Curve!N15 : 6
+Curve!B16 : "M6"
+Curve!C16 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),7),""))
+Curve!M16 : "7M"
+Curve!N16 : 7
+Curve!B17 : "M7"
+Curve!C17 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),8),""))
+Curve!M17 : "8M"
+Curve!N17 : 8
+Curve!B18 : "M8"
+Curve!C18 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),9),""))
+Curve!M18 : "9M"
+Curve!N18 : 9
+Curve!B19 : "M9"
+Curve!C19 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),10),""))
+Curve!M19 : "10M"
+Curve!N19 : 10
+Curve!B20 : "M10"
+Curve!C20 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),11),""))
+Curve!M20 : "11M"
+Curve!N20 : 11
+Curve!B21 : "M11"
+Curve!C21 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),12),""))
+Curve!M21 : "1Y"
+Curve!N21 : 12
+Curve!B22 : "M12"
+Curve!C22 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),13),""))
+Curve!M22 : "15M"
+Curve!N22 : 15
+Curve!B23 : "M13"
+Curve!C23 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),14),""))
+Curve!M23 : "18M"
+Curve!N23 : 18
+Curve!B24 : "M14"
+Curve!C24 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),15),""))
+Curve!M24 : "21M"
+Curve!N24 : 21
+Curve!B25 : "M15"
+Curve!C25 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),16),""))
+Curve!M25 : "2Y"
+Curve!N25 : 24
+Curve!B26 : "M16"
+Curve!C26 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),17),""))
+Curve!M26 : "3Y"
+Curve!N26 : 36
+Curve!B27 : "M17"
+Curve!C27 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),18),""))
+Curve!M27 : "4Y"
+Curve!N27 : 48
+Curve!B28 : "M18"
+Curve!C28 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),19),""))
+Curve!M28 : "Zero: continuous, ACT/365F. Blank = beyond the last node."
+Curve!B29 : "M19"
+Curve!C29 = IF(SpotDate="","",IFERROR(INDEX(FILTER(MeetingDates,MeetingDates>SpotDate),20),""))
+Curve!B31 : "Forwards and optional nodes: start/length in months from spot, annual payments. Leave the rate blank to skip a row."
+Curve!B32 : "Quote"
+Curve!C32 : "Start (M)"
+Curve!D32 : "Length (M)"
+Curve!E32 : "Rate (%)"
+Curve!F32 : "Start date"
+Curve!G32 : "End date"
+Curve!H32 : "Status"
+Curve!I32 : "Curve rate (%)"
+Curve!J32 : "Diff (bp)"
+Curve!B33 : "1y1y"
+Curve!C33 : 12
+Curve!D33:D35 : 12
+Curve!F33:F42 = IF(OR(SpotDate="",C33="",D33=""),"",MFADJ(EDATE(SpotDate,C33)))
+Curve!G33:G42 = IF(F33="","",MFADJ(EDATE(EDATE(SpotDate,C33),D33)))
+Curve!H33 = IF(OR(F33="",E33=""),"",IFERROR(XLOOKUP(1,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!I33:I42 = IF(F33="","",IFERROR(PAR(C33,D33),""))
+Curve!J33:J42 = IF(OR(I33="",E33=""),"",(I33-E33)*100)
+Curve!B34 : "2y1y"
+Curve!C34 : 24
+Curve!H34 = IF(OR(F34="",E34=""),"",IFERROR(XLOOKUP(2,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!B35 : "3y1y"
+Curve!C35 : 36
+Curve!H35 = IF(OR(F35="",E35=""),"",IFERROR(XLOOKUP(3,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!H36 = IF(OR(F36="",E36=""),"",IFERROR(XLOOKUP(4,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!H37 = IF(OR(F37="",E37=""),"",IFERROR(XLOOKUP(5,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!H38 = IF(OR(F38="",E38=""),"",IFERROR(XLOOKUP(6,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!H39 = IF(OR(F39="",E39=""),"",IFERROR(XLOOKUP(7,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!H40 = IF(OR(F40="",E40=""),"",IFERROR(XLOOKUP(8,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!H41 = IF(OR(F41="",E41=""),"",IFERROR(XLOOKUP(9,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve!H42 = IF(OR(F42="",E42=""),"",IFERROR(XLOOKUP(10,INDEX(ANCHORARRAY(Calc!$H$2),0,1),TAKE(Calc!$C$43:$C$52,ROWS(ANCHORARRAY(Calc!$H$2)))),""))
+Curve chart "Overnight forward (step)": Calc!$N$2:$N$113 | Calc!$O$2:$O$113
+# Calc
+Calc!A1 : "Node date"
+Calc!B1 : "Ln DF"
+Calc!C1 : "Source / status"
+Calc!D1 : "Fwd (cont.)"
+Calc!F1 : "Node date"
+Calc!G1 : "Ln DF"
+Calc!H1 : "Quote row"
+Calc!I1 : "Start (M)"
+Calc!J1 : "Length (M)"
+Calc!K1 : "Rate (%)"
+Calc!L1 : "End date"
+Calc!N1 : "Chart date"
+Calc!O1 : "O/N fwd (%)"
+Calc!A2 = IF(SpotDate="","",SpotDate)
+Calc!B2 = IF(A2="","",0)
+Calc!C2 : "Spot"
+Calc!F2 = FILTER(A2:B52,A2:A52<>"")
+Calc!H2 = LET(sm,Curve!$C$33:$C$42,lm,Curve!$D$33:$D$42,rt,Curve!$E$33:$E$42,e,Curve!$G$33:$G$42,keep,(sm<>"")*(lm<>"")*(rt<>"")*(e<>""),IFERROR(SORTBY(FILTER(HSTACK(SEQUENCE(10),sm,lm,rt,e),keep),FILTER(e,keep),1),""))
+Calc!N2 = IFERROR(LET(ds,NodeDates,ls,NodeLn,da,DROP(ds,-1),db,DROP(ds,1),f,-(DROP(ls,1)-DROP(ls,-1))/((db-da)/365),on,(EXP(f/365)-1)*365*100,HSTACK(TOCOL(HSTACK(da,db)),TOCOL(HSTACK(on,on)))),"")
+Calc!A3 = IF(AND(Curve!H10,Curve!E10>A2),Curve!E10,"")
+Calc!B3 = IF(A3="","",B2-D2*(A3-A2)/365)
+Calc!C3 = IF(A3="","",Curve!B10&" start")
+Calc!A4 = IF(Curve!H10,Curve!F10,"")
+Calc!B4 = IF(A4="","",IF(A3="",B2,B3)-D4*Curve!G10/365)
+Calc!C4 = IF(A4="","",Curve!B10)
+Calc!D4 = IF(A4="","",LET(t,Curve!G10/365,LN(1+Curve!D10/100*t)/t))
+Calc!A5 = IF(AND(Curve!H11,Curve!E11>A4),Curve!E11,"")
+Calc!B5 = IF(A5="","",B4-D4*(A5-A4)/365)
+Calc!C5 = IF(A5="","",Curve!B11&" start")
+Calc!A6 = IF(Curve!H11,Curve!F11,"")
+Calc!B6 = IF(A6="","",IF(A5="",B4,B5)-D6*Curve!G11/365)
+Calc!C6 = IF(A6="","",Curve!B11)
+Calc!D6 = IF(A6="","",LET(t,Curve!G11/365,LN(1+Curve!D11/100*t)/t))
+Calc!A7 = IF(AND(Curve!H12,Curve!E12>A6),Curve!E12,"")
+Calc!B7 = IF(A7="","",B6-D6*(A7-A6)/365)
+Calc!C7 = IF(A7="","",Curve!B12&" start")
+Calc!A8 = IF(Curve!H12,Curve!F12,"")
+Calc!B8 = IF(A8="","",IF(A7="",B6,B7)-D8*Curve!G12/365)
+Calc!C8 = IF(A8="","",Curve!B12)
+Calc!D8 = IF(A8="","",LET(t,Curve!G12/365,LN(1+Curve!D12/100*t)/t))
+Calc!A9 = IF(AND(Curve!H13,Curve!E13>A8),Curve!E13,"")
+Calc!B9 = IF(A9="","",B8-D8*(A9-A8)/365)
+Calc!C9 = IF(A9="","",Curve!B13&" start")
+Calc!A10 = IF(Curve!H13,Curve!F13,"")
+Calc!B10 = IF(A10="","",IF(A9="",B8,B9)-D10*Curve!G13/365)
+Calc!C10 = IF(A10="","",Curve!B13)
+Calc!D10 = IF(A10="","",LET(t,Curve!G13/365,LN(1+Curve!D13/100*t)/t))
+Calc!A11 = IF(AND(Curve!H14,Curve!E14>A10),Curve!E14,"")
+Calc!B11 = IF(A11="","",B10-D10*(A11-A10)/365)
+Calc!C11 = IF(A11="","",Curve!B14&" start")
+Calc!A12 = IF(Curve!H14,Curve!F14,"")
+Calc!B12 = IF(A12="","",IF(A11="",B10,B11)-D12*Curve!G14/365)
+Calc!C12 = IF(A12="","",Curve!B14)
+Calc!D12 = IF(A12="","",LET(t,Curve!G14/365,LN(1+Curve!D14/100*t)/t))
+Calc!A13 = IF(AND(Curve!H15,Curve!E15>A12),Curve!E15,"")
+Calc!B13 = IF(A13="","",B12-D12*(A13-A12)/365)
+Calc!C13 = IF(A13="","",Curve!B15&" start")
+Calc!A14 = IF(Curve!H15,Curve!F15,"")
+Calc!B14 = IF(A14="","",IF(A13="",B12,B13)-D14*Curve!G15/365)
+Calc!C14 = IF(A14="","",Curve!B15)
+Calc!D14 = IF(A14="","",LET(t,Curve!G15/365,LN(1+Curve!D15/100*t)/t))
+Calc!A15 = IF(AND(Curve!H16,Curve!E16>A14),Curve!E16,"")
+Calc!B15 = IF(A15="","",B14-D14*(A15-A14)/365)
+Calc!C15 = IF(A15="","",Curve!B16&" start")
+Calc!A16 = IF(Curve!H16,Curve!F16,"")
+Calc!B16 = IF(A16="","",IF(A15="",B14,B15)-D16*Curve!G16/365)
+Calc!C16 = IF(A16="","",Curve!B16)
+Calc!D16 = IF(A16="","",LET(t,Curve!G16/365,LN(1+Curve!D16/100*t)/t))
+Calc!A17 = IF(AND(Curve!H17,Curve!E17>A16),Curve!E17,"")
+Calc!B17 = IF(A17="","",B16-D16*(A17-A16)/365)
+Calc!C17 = IF(A17="","",Curve!B17&" start")
+Calc!A18 = IF(Curve!H17,Curve!F17,"")
+Calc!B18 = IF(A18="","",IF(A17="",B16,B17)-D18*Curve!G17/365)
+Calc!C18 = IF(A18="","",Curve!B17)
+Calc!D18 = IF(A18="","",LET(t,Curve!G17/365,LN(1+Curve!D17/100*t)/t))
+Calc!A19 = IF(AND(Curve!H18,Curve!E18>A18),Curve!E18,"")
+Calc!B19 = IF(A19="","",B18-D18*(A19-A18)/365)
+Calc!C19 = IF(A19="","",Curve!B18&" start")
+Calc!A20 = IF(Curve!H18,Curve!F18,"")
+Calc!B20 = IF(A20="","",IF(A19="",B18,B19)-D20*Curve!G18/365)
+Calc!C20 = IF(A20="","",Curve!B18)
+Calc!D20 = IF(A20="","",LET(t,Curve!G18/365,LN(1+Curve!D18/100*t)/t))
+Calc!A21 = IF(AND(Curve!H19,Curve!E19>A20),Curve!E19,"")
+Calc!B21 = IF(A21="","",B20-D20*(A21-A20)/365)
+Calc!C21 = IF(A21="","",Curve!B19&" start")
+Calc!A22 = IF(Curve!H19,Curve!F19,"")
+Calc!B22 = IF(A22="","",IF(A21="",B20,B21)-D22*Curve!G19/365)
+Calc!C22 = IF(A22="","",Curve!B19)
+Calc!D22 = IF(A22="","",LET(t,Curve!G19/365,LN(1+Curve!D19/100*t)/t))
+Calc!A23 = IF(AND(Curve!H20,Curve!E20>A22),Curve!E20,"")
+Calc!B23 = IF(A23="","",B22-D22*(A23-A22)/365)
+Calc!C23 = IF(A23="","",Curve!B20&" start")
+Calc!A24 = IF(Curve!H20,Curve!F20,"")
+Calc!B24 = IF(A24="","",IF(A23="",B22,B23)-D24*Curve!G20/365)
+Calc!C24 = IF(A24="","",Curve!B20)
+Calc!D24 = IF(A24="","",LET(t,Curve!G20/365,LN(1+Curve!D20/100*t)/t))
+Calc!A25 = IF(AND(Curve!H21,Curve!E21>A24),Curve!E21,"")
+Calc!B25 = IF(A25="","",B24-D24*(A25-A24)/365)
+Calc!C25 = IF(A25="","",Curve!B21&" start")
+Calc!A26 = IF(Curve!H21,Curve!F21,"")
+Calc!B26 = IF(A26="","",IF(A25="",B24,B25)-D26*Curve!G21/365)
+Calc!C26 = IF(A26="","",Curve!B21)
+Calc!D26 = IF(A26="","",LET(t,Curve!G21/365,LN(1+Curve!D21/100*t)/t))
+Calc!A27 = IF(AND(Curve!H22,Curve!E22>A26),Curve!E22,"")
+Calc!B27 = IF(A27="","",B26-D26*(A27-A26)/365)
+Calc!C27 = IF(A27="","",Curve!B22&" start")
+Calc!A28 = IF(Curve!H22,Curve!F22,"")
+Calc!B28 = IF(A28="","",IF(A27="",B26,B27)-D28*Curve!G22/365)
+Calc!C28 = IF(A28="","",Curve!B22)
+Calc!D28 = IF(A28="","",LET(t,Curve!G22/365,LN(1+Curve!D22/100*t)/t))
+Calc!A29 = IF(AND(Curve!H23,Curve!E23>A28),Curve!E23,"")
+Calc!B29 = IF(A29="","",B28-D28*(A29-A28)/365)
+Calc!C29 = IF(A29="","",Curve!B23&" start")
+Calc!A30 = IF(Curve!H23,Curve!F23,"")
+Calc!B30 = IF(A30="","",IF(A29="",B28,B29)-D30*Curve!G23/365)
+Calc!C30 = IF(A30="","",Curve!B23)
+Calc!D30 = IF(A30="","",LET(t,Curve!G23/365,LN(1+Curve!D23/100*t)/t))
+Calc!A31 = IF(AND(Curve!H24,Curve!E24>A30),Curve!E24,"")
+Calc!B31 = IF(A31="","",B30-D30*(A31-A30)/365)
+Calc!C31 = IF(A31="","",Curve!B24&" start")
+Calc!A32 = IF(Curve!H24,Curve!F24,"")
+Calc!B32 = IF(A32="","",IF(A31="",B30,B31)-D32*Curve!G24/365)
+Calc!C32 = IF(A32="","",Curve!B24)
+Calc!D32 = IF(A32="","",LET(t,Curve!G24/365,LN(1+Curve!D24/100*t)/t))
+Calc!A33 = IF(AND(Curve!H25,Curve!E25>A32),Curve!E25,"")
+Calc!B33 = IF(A33="","",B32-D32*(A33-A32)/365)
+Calc!C33 = IF(A33="","",Curve!B25&" start")
+Calc!A34 = IF(Curve!H25,Curve!F25,"")
+Calc!B34 = IF(A34="","",IF(A33="",B32,B33)-D34*Curve!G25/365)
+Calc!C34 = IF(A34="","",Curve!B25)
+Calc!D34 = IF(A34="","",LET(t,Curve!G25/365,LN(1+Curve!D25/100*t)/t))
+Calc!A35 = IF(AND(Curve!H26,Curve!E26>A34),Curve!E26,"")
+Calc!B35 = IF(A35="","",B34-D34*(A35-A34)/365)
+Calc!C35 = IF(A35="","",Curve!B26&" start")
+Calc!A36 = IF(Curve!H26,Curve!F26,"")
+Calc!B36 = IF(A36="","",IF(A35="",B34,B35)-D36*Curve!G26/365)
+Calc!C36 = IF(A36="","",Curve!B26)
+Calc!D36 = IF(A36="","",LET(t,Curve!G26/365,LN(1+Curve!D26/100*t)/t))
+Calc!A37 = IF(AND(Curve!H27,Curve!E27>A36),Curve!E27,"")
+Calc!B37 = IF(A37="","",B36-D36*(A37-A36)/365)
+Calc!C37 = IF(A37="","",Curve!B27&" start")
+Calc!A38 = IF(Curve!H27,Curve!F27,"")
+Calc!B38 = IF(A38="","",IF(A37="",B36,B37)-D38*Curve!G27/365)
+Calc!C38 = IF(A38="","",Curve!B27)
+Calc!D38 = IF(A38="","",LET(t,Curve!G27/365,LN(1+Curve!D27/100*t)/t))
+Calc!A39 = IF(AND(Curve!H28,Curve!E28>A38),Curve!E28,"")
+Calc!B39 = IF(A39="","",B38-D38*(A39-A38)/365)
+Calc!C39 = IF(A39="","",Curve!B28&" start")
+Calc!A40 = IF(Curve!H28,Curve!F28,"")
+Calc!B40 = IF(A40="","",IF(A39="",B38,B39)-D40*Curve!G28/365)
+Calc!C40 = IF(A40="","",Curve!B28)
+Calc!D40 = IF(A40="","",LET(t,Curve!G28/365,LN(1+Curve!D28/100*t)/t))
+Calc!A41 = IF(AND(Curve!H29,Curve!E29>A40),Curve!E29,"")
+Calc!B41 = IF(A41="","",B40-D40*(A41-A40)/365)
+Calc!C41 = IF(A41="","",Curve!B29&" start")
+Calc!A42 = IF(Curve!H29,Curve!F29,"")
+Calc!B42 = IF(A42="","",IF(A41="",B40,B41)-D42*Curve!G29/365)
+Calc!C42 = IF(A42="","",Curve!B29)
+Calc!D42 = IF(A42="","",LET(t,Curve!G29/365,LN(1+Curve!D29/100*t)/t))
+Calc!A43 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",1>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,1,2),lm,INDEX(q,1,3),rt,INDEX(q,1,4)/100,ds,FILTER($A$2:$A$42,$A$2:$A$42<>""),ls,FILTER($B$2:$B$42,$A$2:$A$42<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A44 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",2>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,2,2),lm,INDEX(q,2,3),rt,INDEX(q,2,4)/100,ds,FILTER($A$2:$A$43,$A$2:$A$43<>""),ls,FILTER($B$2:$B$43,$A$2:$A$43<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A45 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",3>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,3,2),lm,INDEX(q,3,3),rt,INDEX(q,3,4)/100,ds,FILTER($A$2:$A$44,$A$2:$A$44<>""),ls,FILTER($B$2:$B$44,$A$2:$A$44<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A46 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",4>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,4,2),lm,INDEX(q,4,3),rt,INDEX(q,4,4)/100,ds,FILTER($A$2:$A$45,$A$2:$A$45<>""),ls,FILTER($B$2:$B$45,$A$2:$A$45<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A47 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",5>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,5,2),lm,INDEX(q,5,3),rt,INDEX(q,5,4)/100,ds,FILTER($A$2:$A$46,$A$2:$A$46<>""),ls,FILTER($B$2:$B$46,$A$2:$A$46<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A48 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",6>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,6,2),lm,INDEX(q,6,3),rt,INDEX(q,6,4)/100,ds,FILTER($A$2:$A$47,$A$2:$A$47<>""),ls,FILTER($B$2:$B$47,$A$2:$A$47<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A49 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",7>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,7,2),lm,INDEX(q,7,3),rt,INDEX(q,7,4)/100,ds,FILTER($A$2:$A$48,$A$2:$A$48<>""),ls,FILTER($B$2:$B$48,$A$2:$A$48<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A50 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",8>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,8,2),lm,INDEX(q,8,3),rt,INDEX(q,8,4)/100,ds,FILTER($A$2:$A$49,$A$2:$A$49<>""),ls,FILTER($B$2:$B$49,$A$2:$A$49<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A51 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",9>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,9,2),lm,INDEX(q,9,3),rt,INDEX(q,9,4)/100,ds,FILTER($A$2:$A$50,$A$2:$A$50<>""),ls,FILTER($B$2:$B$50,$A$2:$A$50<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+Calc!A52 = LET(q,ANCHORARRAY($H$2),IF(OR(INDEX(q,1,1)="",10>ROWS(q)),HSTACK("","",""),LET(sm,INDEX(q,10,2),lm,INDEX(q,10,3),rt,INDEX(q,10,4)/100,ds,FILTER($A$2:$A$51,$A$2:$A$51<>""),ls,FILTER($B$2:$B$51,$A$2:$A$51<>""),n,ROWS(ds),L,INDEX(ds,n),lL,INDEX(ls,n),qd,QDATES(sm,lm),m,ROWS(qd),S,INDEX(qd,1),E,INDEX(qd,m),IF(E<=L,HSTACK("","","Inside curve (not used)"),IF(S>L,IF(m<>2,HSTACK("","","Not solvable (not used)"),LET(t,(E-S)/365,f,LN(1+rt*t)/t,HSTACK(E,lL-f*(E-L)/365,"Used"))),IF(AND(m>2,INDEX(qd,MAX(1,m-1))>L),HSTACK("","","Not solvable (not used)"),LET(dfS,EXP(LNINTERP(S,ds,ls)),cs,DROP(qd,1),taus,(cs-DROP(qd,-1))/365,known,IF(m>2,SUM(DROP(taus,-1)*EXP(MAP(DROP(cs,-1),LAMBDA(x,LNINTERP(x,ds,ls))))),0),HSTACK(E,LN((dfS-rt*known)/(1+rt*INDEX(taus,m-1))),"Used"))))))))
+# Schedule
+Schedule!A1 : "BOJ decision date"
+Schedule!B1 : "Second day of each BOJ meeting, ascending. Past dates are skipped automatically."
+Schedule!A2 : 46325
+Schedule!A3 : 46374
+Schedule!A4 : 46409
+Schedule!A5 : 46464
+Schedule!A6 : 46505
+Schedule!A7 : 46549
+Schedule!A8 : 46590
+Schedule!A9 : 46652
+Schedule!A10 : 46689
+Schedule!A11 : 46738
+# Holidays
+Holidays!A1 : "Holiday"
+Holidays!B1 : "Tokyo weekday holidays (QuantLib Japan calendar). Add new holidays at the end."
+Holidays!A2 : 45658
+Holidays!A3 : 45659
+Holidays!A4 : 45660
+Holidays!A5 : 45670
+Holidays!A6 : 45699
+Holidays!A7 : 45712
+Holidays!A8 : 45736
+Holidays!A9 : 45776
+Holidays!A10 : 45782
+Holidays!A11 : 45783
+Holidays!A12 : 45859
+Holidays!A13 : 45880
+Holidays!A14 : 45915
+Holidays!A15 : 45923
+Holidays!A16 : 45943
+Holidays!A17 : 45964
+Holidays!A18 : 45985
+Holidays!A19 : 46022
+Holidays!A20 : 46023
+Holidays!A21 : 46024
+Holidays!A22 : 46034
+Holidays!A23 : 46064
+Holidays!A24 : 46076
+Holidays!A25 : 46101
+Holidays!A26 : 46141
+Holidays!A27 : 46146
+Holidays!A28 : 46147
+Holidays!A29 : 46148
+Holidays!A30 : 46223
+Holidays!A31 : 46245
+Holidays!A32 : 46286
+Holidays!A33 : 46287
+Holidays!A34 : 46288
+Holidays!A35 : 46307
+Holidays!A36 : 46329
+Holidays!A37 : 46349
+Holidays!A38 : 46387
+Holidays!A39 : 46388
+Holidays!A40 : 46398
+Holidays!A41 : 46429
+Holidays!A42 : 46441
+Holidays!A43 : 46468
+Holidays!A44 : 46506
+Holidays!A45 : 46510
+Holidays!A46 : 46511
+Holidays!A47 : 46512
+Holidays!A48 : 46587
+Holidays!A49 : 46610
+Holidays!A50 : 46650
+Holidays!A51 : 46653
+Holidays!A52 : 46671
+Holidays!A53 : 46694
+Holidays!A54 : 46714
+Holidays!A55 : 46752
+Holidays!A56 : 46755
+Holidays!A57 : 46762
+Holidays!A58 : 46794
+Holidays!A59 : 46806
+Holidays!A60 : 46832
+Holidays!A61 : 46876
+Holidays!A62 : 46877
+Holidays!A63 : 46878
+Holidays!A64 : 46951
+Holidays!A65 : 46976
+Holidays!A66 : 47014
+Holidays!A67 : 47018
+Holidays!A68 : 47035
+Holidays!A69 : 47060
+Holidays!A70 : 47080
+Holidays!A71 : 47119
+Holidays!A72 : 47120
+Holidays!A73 : 47121
+Holidays!A74 : 47126
+Holidays!A75 : 47161
+Holidays!A76 : 47172
+Holidays!A77 : 47197
+Holidays!A78 : 47238
+Holidays!A79 : 47241
+Holidays!A80 : 47242
+Holidays!A81 : 47315
+Holidays!A82 : 47378
+Holidays!A83 : 47385
+Holidays!A84 : 47399
+Holidays!A85 : 47445
+Holidays!A86 : 47483
+Holidays!A87 : 47484
+Holidays!A88 : 47485
+Holidays!A89 : 47486
+Holidays!A90 : 47497
+Holidays!A91 : 47525
+Holidays!A92 : 47562
+Holidays!A93 : 47602
+Holidays!A94 : 47606
+Holidays!A95 : 47609
+Holidays!A96 : 47679
+Holidays!A97 : 47707
+Holidays!A98 : 47742
+Holidays!A99 : 47749
+Holidays!A100 : 47770
+Holidays!A101 : 47791
+Holidays!A102 : 47848
+Holidays!A103 : 47849
+Holidays!A104 : 47850
+Holidays!A105 : 47851
+Holidays!A106 : 47861
+Holidays!A107 : 47890
+Holidays!A108 : 47903
+Holidays!A109 : 47928
+Holidays!A110 : 47967
+Holidays!A111 : 47973
+Holidays!A112 : 47974
+Holidays!A113 : 48050
+Holidays!A114 : 48071
+Holidays!A115 : 48106
+Holidays!A116 : 48114
+Holidays!A117 : 48134
+Holidays!A118 : 48155
+Holidays!A119 : 48176
+Holidays!A120 : 48213
+Holidays!A121 : 48214
+Holidays!A122 : 48215
+Holidays!A123 : 48225
+Holidays!A124 : 48255
+Holidays!A125 : 48267
+Holidays!A126 : 48333
+Holidays!A127 : 48337
+Holidays!A128 : 48338
+Holidays!A129 : 48339
+Holidays!A130 : 48414
+Holidays!A131 : 48437
+Holidays!A132 : 48477
+Holidays!A133 : 48478
+Holidays!A134 : 48479
+Holidays!A135 : 48498
+Holidays!A136 : 48521
+Holidays!A137 : 48541
+Holidays!A138 : 48579
+Holidays!A139 : 48582
+Holidays!A140 : 48589
+Holidays!A141 : 48621
+Holidays!A142 : 48633
+Holidays!A143 : 48659
+Holidays!A144 : 48698
+Holidays!A145 : 48702
+Holidays!A146 : 48703
+Holidays!A147 : 48704
+Holidays!A148 : 48778
+Holidays!A149 : 48802
+Holidays!A150 : 48841
+Holidays!A151 : 48845
+Holidays!A152 : 48862
+Holidays!A153 : 48886
+Holidays!A154 : 48906
+Holidays!A155 : 48946
+Holidays!A156 : 48947
+Holidays!A157 : 48953
+Holidays!A158 : 48998
+Holidays!A159 : 49023
+Holidays!A160 : 49067
+Holidays!A161 : 49068
+Holidays!A162 : 49069
+Holidays!A163 : 49142
+Holidays!A164 : 49167
+Holidays!A165 : 49205
+Holidays!A166 : 49226
+Holidays!A167 : 49251
+Holidays!A168 : 49271
+Holidays!A169 : 49310
+Holidays!A170 : 49311
+Holidays!A171 : 49312
+Holidays!A172 : 49317
+Holidays!A173 : 49352
+Holidays!A174 : 49363
+Holidays!A175 : 49389
+Holidays!A176 : 49429
+Holidays!A177 : 49432
+Holidays!A178 : 49433
+Holidays!A179 : 49506
+Holidays!A180 : 49569
+Holidays!A181 : 49576
+Holidays!A182 : 49590
+Holidays!A183 : 49636
+Holidays!A184 : 49674
+Holidays!A185 : 49675
+Holidays!A186 : 49676
+Holidays!A187 : 49677
+Holidays!A188 : 49688
+Holidays!A189 : 49716
+Holidays!A190 : 49754
+Holidays!A191 : 49794
+Holidays!A192 : 49800
+Holidays!A193 : 49801
+Holidays!A194 : 49877
+Holidays!A195 : 49898
+Holidays!A196 : 49933
+Holidays!A197 : 49940
+Holidays!A198 : 49961
+Holidays!A199 : 49982
+Holidays!A200 : 50003
+Holidays!A201 : 50040
+Holidays!A202 : 50041
+Holidays!A203 : 50042
+Holidays!A204 : 50052
+Holidays!A205 : 50082
+Holidays!A206 : 50094
+Holidays!A207 : 50119
+Holidays!A208 : 50159
+Holidays!A209 : 50164
+Holidays!A210 : 50165
+Holidays!A211 : 50166
+Holidays!A212 : 50241
+Holidays!A213 : 50263
+Holidays!A214 : 50304
+Holidays!A215 : 50305
+Holidays!A216 : 50306
+Holidays!A217 : 50325
+Holidays!A218 : 50347
+Holidays!A219 : 50367
+Holidays!A220 : 50405
+Holidays!A221 : 50406
+Holidays!A222 : 50416
+Holidays!A223 : 50447
+Holidays!A224 : 50459
+Holidays!A225 : 50524
+Holidays!A226 : 50528
+Holidays!A227 : 50529
+Holidays!A228 : 50530
+Holidays!A229 : 50605
+Holidays!A230 : 50628
+Holidays!A231 : 50668
+Holidays!A232 : 50671
+Holidays!A233 : 50689
+Holidays!A234 : 50712
+Holidays!A235 : 50732
+Holidays!A236 : 50770
+Holidays!A237 : 50773
+Holidays!A238 : 50780
+Holidays!A239 : 50812
+Holidays!A240 : 50824
+Holidays!A241 : 50850
+Holidays!A242 : 50889
+Holidays!A243 : 50893
+Holidays!A244 : 50894
+Holidays!A245 : 50895
+Holidays!A246 : 50969
+Holidays!A247 : 50993
+Holidays!A248 : 51032
+Holidays!A249 : 51036
+Holidays!A250 : 51053
+Holidays!A251 : 51077
+Holidays!A252 : 51097
+Holidays!A253 : 51137
+Holidays!A254 : 51138
+Holidays!A255 : 51144
+Holidays!A256 : 51189
+Holidays!A257 : 51215
+Holidays!A258 : 51256
+Holidays!A259 : 51259
+Holidays!A260 : 51260
+Holidays!A261 : 51333
+Holidays!A262 : 51396
+Holidays!A263 : 51417
+Holidays!A264 : 51463
+Holidays!A265 : 51501

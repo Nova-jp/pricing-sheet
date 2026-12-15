@@ -5,7 +5,8 @@ Python/QuantLib + LSEG Workspace(データの供給元、詳細は`docs/decision
 `BondOption.xlsm`(`engine/bond_option/`、`docs/bond_option.md`)と、ポジション・リスク管理の
 `PositionSheet.xlsm`(`engine/position/`、`docs/position.md`)、リアルタイムの画面`LiveScreen.xlsm`(`engine/live_screen/`、
 `docs/live_screen.md`。自動計算・RtGet)、国債先物オプションの板`FutOption.xlsm`(`engine/fut_option/`、`docs/fut_option.md`。
-自動計算・RtGet)も含む。
+自動計算・RtGet)、配布用の単独ブック`BojSpotCurve.xlsx`(Excelの数式だけ。`tools/boj_spot_curve_book.py`で作る、
+`docs/boj_spot_curve.md`)も含む。
 詳細設計・運用情報は`docs/`配下を参照(このファイルは要点のみ、肥大化させない)。
 
 - 全体構成・データフロー・モジュール一覧: `docs/architecture.md`

@@ -181,7 +181,7 @@ engine/
   vol/             # SwapAnalysis.xlsm固有のIV vs HV(Fwdの日次変化)・ボラとFwdの水準の散布図
   fwd/             # SwapAnalysis.xlsm固有のFwd(NyMy)の監視とヒストリカル(3方式)
   fut/             # SwapAnalysis.xlsm固有の長期国債先物(つなぎ足・CTDのベーシスのヒストリカル・限月の重ね合わせ)
-  boj/             # SwapAnalysis.xlsm固有のBOJ会合スワップとスポットのずれ
+  boj/             # SwapAnalysis.xlsm固有のBOJ会合スワップとスポットのずれ(spot_curve.pyは配布用BojSpotCurve.xlsxの参照実装)
   bond_option/     # BondOption.xlsm固有の現物オプションの表UDF(計算の部品は common/option/bond/)
   position/        # PositionSheet.xlsm固有のポジション・リスク管理(会社のリスクの抽出+日中の取引のデルタ・ガンマ+現物オプションのグリークス+国債先物オプション+Fwdのスポット換算)
   live_screen/     # LiveScreen.xlsm固有のリアルタイムの画面(スポットの日付・日数の調整幅・プレミアム→σ√T。自動計算+RtGet)
@@ -240,6 +240,7 @@ engine/
 | `PositionSheet.xlsm` | `engine/position/` | [position.md](position.md) |
 | `LiveScreen.xlsm` | `engine/live_screen/` | [live_screen.md](live_screen.md) |
 | `FutOption.xlsm` | `engine/fut_option/` | [fut_option.md](fut_option.md) |
+| `BojSpotCurve.xlsx`(配布用。Excelの数式だけで動く) | `tools/boj_spot_curve_book.py`(作る・突き合わせる)・参照実装`engine/boj/spot_curve.py` | [boj_spot_curve.md](boj_spot_curve.md) |
 
 ## テスト(`tests/`)
 
@@ -266,6 +267,7 @@ engine/
 | `test_live_screen.py` | LiveScreen(スポットの日付・日数の調整幅・プレミアム→σ√Tと日数) |
 | `test_fut_option.py` | FutOption(限月の規則・気配→価格ボラ・残りの営業日数・レポの推定・CTDと上書き・約定のグリークス・ティックからの約定) |
 | `test_position_bond_option.py` | ポジション・リスク管理の現物オプション(グリークス・ピラーへの分解)と会社のベガの振り分け |
+| `test_boj_spot_curve.py` | 配布用BojSpotCurve.xlsxの組み方(入力の再評価・日付がQuantLibのOISと一致) |
 | `test_position_futopt.py` | ポジション・リスク管理の国債先物オプション(銘柄名の読み方・評価値からのボラ・CTDでの換算) |
 | `test_template.py`・`test_udf_arg_names.py` | 雛形の作成と検査、UDFの引数名 |
 | `test_layers.py` | 層と依存の向き(上の「層と依存の向き」の3つの決まり。import を構文木で調べる) |

@@ -39,7 +39,7 @@ TEMPLATE_DIR = ROOT / "templates"
 TEXT_SUFFIX = ".txt"  # 雛形の構造のテキスト: templates/<ブック>.txt
 DEFAULT_BASE = "origin/main"
 
-# 雛形にするブック → {シート名: その行以降を消す行番号、または値を消す範囲("B4:B34")}
+# 雛形にするブック → {シート名: その行以降を消す行番号、または値を消す範囲("B4:B34"。カンマ区切りで複数可)}
 # (LSEGアドインが値として書き込む受信領域・会社のデータを貼る・入れる場所)
 Area = Union[int, str]
 RECEIVE_AREAS: Dict[str, Dict[str, Area]] = {
@@ -58,6 +58,9 @@ RECEIVE_AREAS: Dict[str, Dict[str, Area]] = {
     "LiveScreen.xlsm": {},
     "FutOption.xlsm": {"Control": "B3"},
     "historical_data.xlsx": {"Raw": 3, "RawFixing": 3, "RawVol": 3},
+    # 配布用の単独ブック(tools/boj_spot_curve_book.py が作る)。取引日・会合スワップのレート・フォワード等の
+    # レート(LSEG等の値を入れる場所)を消す。会合の決定日(日銀公表)・休日・任意の行の起算と長さは残す
+    "BojSpotCurve.xlsx": {"Curve": "C5,D10:D29,E33:E42"},
 }
 
 # 生シートの作り物の見本(templates/raw_samples/、tools/raw_sample.py)。CSVとREADME.mdだけを置く
@@ -161,13 +164,16 @@ def _spill_cells(xml: str) -> Set[Tuple[int, int]]:
 
 
 def _in_area(area: Optional[Area], row: int, col: int) -> bool:
-    """受信領域(行番号=その行以降、範囲の文字列=その範囲)に入るか。"""
+    """受信領域(行番号=その行以降、範囲の文字列=その範囲。カンマ区切りで複数)に入るか。"""
     if area is None:
         return False
     if isinstance(area, int):
         return row >= area
-    r1, r2, c1, c2 = _range_bounds(area)
-    return r1 <= row <= r2 and c1 <= col <= c2
+    for part in area.split(","):
+        r1, r2, c1, c2 = _range_bounds(part.strip())
+        if r1 <= row <= r2 and c1 <= col <= c2:
+            return True
+    return False
 
 
 def clean_sheet(xml: str, area: Optional[Area] = None) -> str:
