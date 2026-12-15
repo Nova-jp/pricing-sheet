@@ -36,7 +36,7 @@ Control!B6 format cellIs notEqual: "OK"
 # Position
 Position!B1 = "Now ("&IF(B2="Fixed","fixed","live")&")"
 Position!C1 : "Bond move: compound yield change since close (input, blank = no move). Bonds and bond options."
-Position!H1 : "Now total = position (close + gamma x move; near-expiry options at the delta if exercised) + today's Done trades. Delta: mn/bp, Gamma: mn/bp2. PL: from close (risk x move since close) + trade entry vs close"
+Position!H1 : "Now total = position (close + gamma x move; near-expiry options at 100% delta if ITM now, 0 if OTM) + today's Done trades. Delta: mn/bp, Gamma: mn/bp2. PL: from close (risk x move since close) + trade entry vs close"
 Position!S1 : "Split of the Now total into ASW / Fwd / custom / near-expiry options and the residual (bond incl. bond options). Inputs: mn/bp, sign as the sheet delta"
 Position!AY1 = LET(b,IFERROR(SUMPRODUCT((BondOpt!$B$6:$B$205<>"")*(BondOpt!$AB$6:$AB$205="")*(LEFT(BondOpt!$AS$6:$AS$205,7)<>"Expired")),-1),j,IFERROR(SUMPRODUCT((JGB!$A$6:$A$505<>"")*(JGB!$P$6:$P$505<>"")),-1),f,IFERROR(SUMPRODUCT((FutOpt!$A$6:$A$205<>"")*(FutOpt!$U$6:$U$205<>"")),-1),w,IFERROR(SUMPRODUCT((BondOpt!$AB$6:$AB$205<>"")*((BondOpt!$AS$6:$AS$205&BondOpt!$AZ$6:$AZ$205)<>"")),-1),nb,IFERROR(COUNTIF(BondOpt!$AG$6:$AG$205,"Near"),-1),nf,IFERROR(COUNTIF(FutOpt!$AD$6:$AD$205,"Near"),-1),ns,IFERROR(COUNTIF(Swaption!$P$6:$P$205,"Near"),-1),cnt,LAMBDA(x,IF(x<0,"?",x)),"Close ("&IF(BaseDate="","base date?",TEXT(BaseDate,"yyyy-mm-dd"))&")"&IF(AND(b=0,j=0,f=0,w=0),"","   >> Not in risk: BondOpt "&cnt(b)&", JGB "&cnt(j)&", FutOpt "&cnt(f)&" | Warnings: "&cnt(w)&" (see the Message columns)")&IF(AND(nb=0,nf=0,ns=0),"","   >> Near expiry (in Close; Now / PL via Split Near expiry, see Expiry): BondOpt "&cnt(nb)&", FutOpt "&cnt(nf)&", Swaption "&cnt(ns)))
 Position!BR1 : "PL (approx. since base-date close, mn JPY)"
@@ -606,7 +606,7 @@ Position!AJ39 = Expiry!$BR$3
 Position!AL39 = LET(s,IF(ISNUMBER(S4:S37),S4:S37,0),c,IF(ISNUMBER(C4:C37),C4:C37,0),M39-SUM(s*c)-Z39-AD39-AH39)
 Position!AN39 = LET(s,IF(ISNUMBER(S4:S37),S4:S37,0),d,IF(ISNUMBER(D4:D37),D4:D37,0),O39+SUM(s*d)-V39-AB39-AF39-AJ39)
 Position!AP39 = AL39+AN39
-Position!AY39 : "Swap: company risk (Raw_IR). Bond: Raw_JGB by duration (JGB sheet) + bond options (BondOpt sheet) + JGB futures options (FutOpt sheet, on the Setup I9 pillar; F = incl. futures options). ASW: ASW held (Raw_IR, Setup B23; + = bond +, swap -, not in Bond/Swap). DO 1M/3M/6M: DTIBOR - TONA basis risk (Raw_IR, Setup I22:I24, sign as in the file; not in Bond/Swap/Total). Options expiring by Setup J4 (trade date + Setup I4 bd) are in Close at the close greeks; Now / PL use the Split Near expiry instead (delta if exercised, gamma 0, PL = intrinsic + theta; Expiry sheet). Delta: mn/bp, Gamma: mn/bp2"
+Position!AY39 : "Swap: company risk (Raw_IR). Bond: Raw_JGB by duration (JGB sheet) + bond options (BondOpt sheet) + JGB futures options (FutOpt sheet, on the Setup I9 pillar; F = incl. futures options). ASW: ASW held (Raw_IR, Setup B23; + = bond +, swap -, not in Bond/Swap). DO 1M/3M/6M: DTIBOR - TONA basis risk (Raw_IR, Setup I22:I24, sign as in the file; not in Bond/Swap/Total). Options expiring by Setup J4 (trade date + Setup I4 bd) are in Close at the close greeks; Now / PL use the Split Near expiry instead (100% delta if ITM now, 0 if OTM, gamma 0, PL = intrinsic + theta; Expiry sheet). Delta: mn/bp, Gamma: mn/bp2"
 Position!CH39 = LET(l,XLOOKUP($CF39&"x"&CH$23,INDEX(ANCHORARRAY($DD$4),,1),INDEX(ANCHORARRAY($DD$4),,3),""),c,INDEX(ANCHORARRAY($DH$4),16,1),fl,INDEX(ANCHORARRAY($DS$4),16),fc,INDEX(ANCHORARRAY($DT$4),16),IF(OR(l="",c=""),"",l*fl-c*fc))
 Position!CI39 = LET(l,XLOOKUP($CF39&"x"&CI$23,INDEX(ANCHORARRAY($DD$4),,1),INDEX(ANCHORARRAY($DD$4),,3),""),c,INDEX(ANCHORARRAY($DH$4),16,2),fl,INDEX(ANCHORARRAY($DS$4),16),fc,INDEX(ANCHORARRAY($DT$4),16),IF(OR(l="",c=""),"",l*fl-c*fc))
 Position!CJ39 = LET(l,XLOOKUP($CF39&"x"&CJ$23,INDEX(ANCHORARRAY($DD$4),,1),INDEX(ANCHORARRAY($DD$4),,3),""),c,INDEX(ANCHORARRAY($DH$4),16,3),fl,INDEX(ANCHORARRAY($DS$4),16),fc,INDEX(ANCHORARRAY($DT$4),16),IF(OR(l="",c=""),"",l*fl-c*fc))
@@ -1526,17 +1526,17 @@ FutOpt!AC6:AC205 = IF(W6="","",$C6*$L6)
 FutOpt!AD6:AD205 = IF($A6="","",IF(ISNUMBER(ExpiryCutoff),IF(NOT(ISNUMBER($D6)),"",IF($D6<TradeDate,"Expired",IF($D6<=ExpiryCutoff,"Near",""))),NA()))
 FutOpt!U6:U205 format expression: U6<>""
 # Swaption
-Swaption!A1 : "Swaptions (Raw_Swaption, company values at the close of the base date). Near-expiry rows (P): the company delta / gamma split on the pillars (Z:AA) is in Close Swap and taken out of Now / PL, the delta if exercised (Q, AO) goes to the Position Split Near expiry; their vega is taken out of the vega grid (AC:AM)."
+Swaption!A1 : "Swaptions (Raw_Swaption, company values at the close of the base date). Near-expiry rows (P): the company delta / gamma split on the pillars (Z:AA) is in Close Swap and taken out of Now / PL, the delta at expiry (Q, AO: 100% if ITM now, 0 if OTM) goes to the Position Split Near expiry; their vega is taken out of the vega grid (AC:AM)."
 Swaption!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Cutoff: "&IF(ISERROR(ExpiryCutoff),"?",TEXT(ExpiryCutoff,"yyyy-mm-dd"))&"   Units: mn JPY (delta mn/bp, gamma mn/bp2, theta mn/day, vega mn / bp vol)"
 Swaption!Y2 : "Near-expiry company delta / gamma split on the pillars by the forward swap's delta (mn)"
 Swaption!AC2 : "Near-expiry company vega on the Position vega grid (mn / bp vol; expiry x tail by years)"
-Swaption!AO2 : "Near-expiry delta if exercised (Q) split on the pillars by the forward swap's delta (mn/bp; Position Split)"
+Swaption!AO2 : "Near-expiry delta at expiry (Q: 100% if ITM now, 0 if OTM) split on the pillars by the forward swap's delta (mn/bp; Position Split)"
 Swaption!J3 : "Near total"
 Swaption!K3:O3 = SUMIFS(K6:K205,$P$6:$P$205,"Near")
 Swaption!Y3 : "Pillar"
 Swaption!Z3 = PosSwaptionGrid(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),IF($P$6:$P$205="Near",$L$6:$L$205,""),IF($P$6:$P$205="Near",$M$6:$M$205,""),Position!$B$4:$B$37,Position!$CZ$4:$DB$37,BaseDate)
 Swaption!AC3 : "Rows = Position CB4:CB20, columns = CC3:CM3"
-Swaption!AO3 = PosSwaptionGrid(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),$Q$6:$Q$205,IF($Q$6:$Q$205="","",0),Position!$B$4:$B$37,Position!$CZ$4:$DB$37,BaseDate)
+Swaption!AO3 = IF(OR(ISERROR($Q$6:$Q$205)),NA(),PosSwaptionGrid(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),$Q$6:$Q$205,IF($Q$6:$Q$205="","",0),Position!$B$4:$B$37,Position!$CZ$4:$DB$37,BaseDate))
 Swaption!R4 : "Calc: PosSwaptionRates at the close (BaseDate), near-expiry rows"
 Swaption!V4 : "Calc: PosSwaptionRates now (TradeDate)"
 Swaption!Y4:Y37 = Position!$B4
@@ -1557,7 +1557,7 @@ Swaption!M5 : "Gamma"
 Swaption!N5 : "Theta"
 Swaption!O5 : "Vega"
 Swaption!P5 : "Near expiry"
-Swaption!Q5 : "Delta (100%)"
+Swaption!Q5 : "Delta (0/100%)"
 Swaption!R5 = PosSwaptionRates(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),Position!$CZ$4:$DB$37,BaseDate)
 Swaption!V5 = PosSwaptionRates(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),Position!$CZ$4:$DB$37,TradeDate)
 Swaption!A6:A205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$11),IF(v="","",v))
@@ -1576,11 +1576,11 @@ Swaption!M6:M205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$23),I
 Swaption!N6:N205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$24),IF(v="","",v/10^6))
 Swaption!O6:O205 = LET(v,INDEX(Raw_Swaption!$A$1:$CZ$2000,ROW()-4,Setup!$R$25),IF(v="","",v/10^6))
 Swaption!P6:P205 = IF($D6="","",IF(ISNUMBER(ExpiryCutoff),IF(NOT(ISNUMBER($D6)),"",IF($D6<TradeDate,"Expired",IF($D6<=ExpiryCutoff,"Near",""))),NA()))
-Swaption!Q6:Q205 = IF($P6="Near",-IF(UPPER(LEFT($C6,1))="B",1,-1)*IF(UPPER(LEFT($B6,1))="P",1,-1)*$J6*$S6,"")
+Swaption!Q6:Q205 = IF($P6="Near",IF(ISNUMBER($V6),IF(IF(UPPER(LEFT($B6,1))="P",1,-1)*($V6-$G6)>0,-IF(UPPER(LEFT($C6,1))="B",1,-1)*IF(UPPER(LEFT($B6,1))="P",1,-1)*$J6*$S6,0),NA()),"")
 # Expiry
-Expiry!A1 : "Near-expiry options (in Close at the base-date close greeks; on Position, Now uses Delta (100%) with gamma 0 and the PL is intrinsic now - intrinsic close + theta x bd since the base date, in the Split Near expiry)"
+Expiry!A1 : "Near-expiry options (in Close at the base-date close greeks; on Position, Now uses Delta (0/100%: 100% if ITM now, 0 if OTM) with gamma 0 and the PL is intrinsic now - intrinsic close + theta x bd since the base date, in the Split Near expiry)"
 Expiry!A2 = "Trade date: "&TEXT(TradeDate,"yyyy-mm-dd")&"   Base date: "&TEXT(BaseDate,"yyyy-mm-dd")&"   Cutoff: "&TEXT(ExpiryCutoff,"yyyy-mm-dd")&" (Setup I4 = "&Setup!$I$4&" bd)"&"   Distance = compound yield bp from the close to the strike (now = minus the Bond move of the pillar). Delta: mn/bp, Gamma: mn/bp2, PV / PL: mn"
-Expiry!BT2 : "Near expiry by pillar (Position: Close includes the close delta / gamma; Now and the Split use Delta (100%))"
+Expiry!BT2 : "Near expiry by pillar (Position: Close includes the close delta / gamma; Now and the Split use Delta (0/100%))"
 Expiry!N3 : "Total"
 Expiry!O3:U3 = SUM(O6:O205)
 Expiry!AM3 : "Total"
@@ -1592,18 +1592,18 @@ Expiry!BU3 : "Close delta Bond"
 Expiry!BV3 : "Close gamma Bond"
 Expiry!BW3 : "Close delta Swap"
 Expiry!BX3 : "Close gamma Swap"
-Expiry!BY3 : "Delta (100%) Bond"
-Expiry!BZ3 : "Delta (100%) Swap"
+Expiry!BY3 : "Delta (0/100%) Bond"
+Expiry!BZ3 : "Delta (0/100%) Swap"
 Expiry!A4 : "Bond options (BondOpt)"
 Expiry!Y4 : "JGB futures options (FutOpt; exercise = futures, delta via CTD / CF on the Setup I9 pillar)"
 Expiry!AW4 : "Swaptions (Swaption sheet; company greeks; exercise = the underlying swap, distance = strike - forward swap rate)"
 Expiry!BT4:BT37 = Position!$B4
 Expiry!BU4:BU37 = SUMIFS($P$6:$P$205,$J$6:$J$205,$BT4)+IF($BT4=Setup!$I$9,N($AO$3),0)
 Expiry!BV4:BV37 = SUMIFS($Q$6:$Q$205,$J$6:$J$205,$BT4)+IF($BT4=Setup!$I$9,N($AP$3),0)
-Expiry!BW4:BW37 = N(Swaption!$Z4)
-Expiry!BX4:BX37 = N(Swaption!$AA4)
+Expiry!BW4:BW37 = IF(ISNUMBER(Swaption!$Z4),Swaption!$Z4,NA())
+Expiry!BX4:BX37 = IF(ISNUMBER(Swaption!$AA4),Swaption!$AA4,NA())
 Expiry!BY4:BY37 = SUMIFS($O$6:$O$205,$J$6:$J$205,$BT4)+IF($BT4=Setup!$I$9,N($AN$3),0)
-Expiry!BZ4:BZ37 = N(Swaption!$AO4)
+Expiry!BZ4:BZ37 = IF(ISNUMBER(Swaption!$AO4),Swaption!$AO4,NA())
 Expiry!A5 : "ID"
 Expiry!B5 : "Bond"
 Expiry!C5 : "Type"
@@ -1618,7 +1618,7 @@ Expiry!K5 : "Bond move (bp)"
 Expiry!L5 : "Dist. close (bp)"
 Expiry!M5 : "Dist. now (bp)"
 Expiry!N5 : "Now"
-Expiry!O5 : "Delta (100%)"
+Expiry!O5 : "Delta (0/100%)"
 Expiry!P5 : "Close delta"
 Expiry!Q5 : "Close gamma"
 Expiry!R5 : "Theta (day)"
@@ -1640,7 +1640,7 @@ Expiry!AJ5 : "Bond move (bp)"
 Expiry!AK5 : "Dist. close (bp)"
 Expiry!AL5 : "Dist. now (bp)"
 Expiry!AM5 : "Now"
-Expiry!AN5 : "Delta (100%)"
+Expiry!AN5 : "Delta (0/100%)"
 Expiry!AO5 : "Close delta"
 Expiry!AP5 : "Close gamma"
 Expiry!AQ5 : "Theta (day)"
@@ -1661,7 +1661,7 @@ Expiry!BG5 : "Fwd now (%)"
 Expiry!BH5 : "Dist. close (bp)"
 Expiry!BI5 : "Dist. now (bp)"
 Expiry!BJ5 : "Now"
-Expiry!BK5 : "Delta (100%)"
+Expiry!BK5 : "Delta (0/100%)"
 Expiry!BL5 : "Close delta"
 Expiry!BM5 : "Close gamma"
 Expiry!BN5 : "Theta (day)"
@@ -1669,8 +1669,8 @@ Expiry!BO5 : "Vega"
 Expiry!BP5 : "Intrinsic close"
 Expiry!BQ5 : "Intrinsic now"
 Expiry!BR5 : "PL"
-Expiry!A6 = IF(COUNTIF(BondOpt!$AG$6:$AG$205,"Near")=0,"(none)",LET(t,FILTER(HSTACK(BondOpt!$A$6:$I$205,BondOpt!$O$6:$O$205,BondOpt!$AA$6:$AC$205,BondOpt!$AE$6:$AE$205,BondOpt!$BF$6:$BH$205),BondOpt!$AG$6:$AG$205="Near"),sg,INDEX(t,,9),cp,IF(UPPER(LEFT(INDEX(t,,3),1))="C",1,-1),k,INDEX(t,,7),f,INDEX(t,,10),h,INDEX(t,,8),e,INDEX(t,,12),pil,INDEX(t,,15),dp,INDEX(t,,16),ddp,INDEX(t,,17),th,INDEX(t,,14),mv,XLOOKUP(pil,Position!$B$4:$B$37,Position!$C$4:$C$37,0)*1,dist,(k-f)/dp,xc,cp*(f-k),x,cp*(f+dp*mv-k),ic,sg*IF(xc>0,xc,0)/100*h,iv,sg*IF(x>0,x,0)/100*h,HSTACK(INDEX(t,,1),INDEX(t,,2),INDEX(t,,3),INDEX(t,,4),INDEX(t,,5),PosBusinessDaysTo(TradeDate,INDEX(t,,5)),k,h,f,pil,mv,dist,dist-mv,IF(x>0,"ITM","OTM"),sg*cp*h*dp/100,e*dp/100,(INDEX(t,,13)*dp^2+e*ddp)/100,th,ic,iv,iv-ic+th*Position!$BS$55)))
-Expiry!Y6 = IF(COUNTIF(FutOpt!$AD$6:$AD$205,"Near")=0,"(none)",LET(t,FILTER(HSTACK(FutOpt!$A$6:$E$205,FutOpt!$F$6:$U$205,FutOpt!$Y$6:$AC$205),FutOpt!$AD$6:$AD$205="Near"),n,INDEX(t,,3),cp,IF(UPPER(LEFT(INDEX(t,,7),1))="C",1,-1),k,INDEX(t,,8),f,INDEX(t,,9),cf,INDEX(t,,18),dp,INDEX(t,,19),th,INDEX(t,,24),mv,XLOOKUP(Setup!$I$9,Position!$B$4:$B$37,Position!$C$4:$C$37,0)*1+0*n,dist,(k-f)*cf/dp,xc,cp*(f-k),x,cp*(f+dp/cf*mv-k),ic,n*IF(xc>0,xc,0),iv,n*IF(x>0,x,0),HSTACK(INDEX(t,,1),INDEX(t,,6),INDEX(t,,7),INDEX(t,,4),PosBusinessDaysTo(TradeDate,INDEX(t,,4)),k,n,f,INDEX(t,,17),cf,IF(ISNUMBER(n),Setup!$I$9,Setup!$I$9),mv,dist,dist-mv,IF(x>0,"ITM","OTM"),cp*n*100/cf*dp/100,INDEX(t,,22),INDEX(t,,23),th,ic,iv,iv-ic+th*Position!$BS$55)))
+Expiry!A6 = IF(COUNTIF(BondOpt!$AG$6:$AG$205,"Near")=0,"(none)",LET(t,FILTER(HSTACK(BondOpt!$A$6:$I$205,BondOpt!$O$6:$O$205,BondOpt!$AA$6:$AC$205,BondOpt!$AE$6:$AE$205,BondOpt!$BF$6:$BH$205),BondOpt!$AG$6:$AG$205="Near"),sg,INDEX(t,,9),cp,IF(UPPER(LEFT(INDEX(t,,3),1))="C",1,-1),k,INDEX(t,,7),f,INDEX(t,,10),h,INDEX(t,,8),e,INDEX(t,,12),pil,INDEX(t,,15),dp,INDEX(t,,16),ddp,INDEX(t,,17),th,INDEX(t,,14),mv,XLOOKUP(pil,Position!$B$4:$B$37,Position!$C$4:$C$37,0)*1,dist,(k-f)/dp,xc,cp*(f-k),x,cp*(f+dp*mv-k),ic,sg*IF(xc>0,xc,0)/100*h,iv,sg*IF(x>0,x,0)/100*h,HSTACK(INDEX(t,,1),INDEX(t,,2),INDEX(t,,3),INDEX(t,,4),INDEX(t,,5),PosBusinessDaysTo(TradeDate,INDEX(t,,5)),k,h,f,pil,mv,dist,dist-mv,IF(x>0,"ITM","OTM"),IF(x>0,sg*cp*h*dp/100,0),e*dp/100,(INDEX(t,,13)*dp^2+e*ddp)/100,th,ic,iv,iv-ic+th*Position!$BS$55)))
+Expiry!Y6 = IF(COUNTIF(FutOpt!$AD$6:$AD$205,"Near")=0,"(none)",LET(t,FILTER(HSTACK(FutOpt!$A$6:$E$205,FutOpt!$F$6:$U$205,FutOpt!$Y$6:$AC$205),FutOpt!$AD$6:$AD$205="Near"),n,INDEX(t,,3),cp,IF(UPPER(LEFT(INDEX(t,,7),1))="C",1,-1),k,INDEX(t,,8),f,INDEX(t,,9),cf,INDEX(t,,18),dp,INDEX(t,,19),th,INDEX(t,,24),mv,XLOOKUP(Setup!$I$9,Position!$B$4:$B$37,Position!$C$4:$C$37,0)*1+0*n,dist,(k-f)*cf/dp,xc,cp*(f-k),x,cp*(f+dp/cf*mv-k),ic,n*IF(xc>0,xc,0),iv,n*IF(x>0,x,0),HSTACK(INDEX(t,,1),INDEX(t,,6),INDEX(t,,7),INDEX(t,,4),PosBusinessDaysTo(TradeDate,INDEX(t,,4)),k,n,f,INDEX(t,,17),cf,IF(ISNUMBER(n),Setup!$I$9,Setup!$I$9),mv,dist,dist-mv,IF(x>0,"ITM","OTM"),IF(x>0,cp*n*100/cf*dp/100,0),INDEX(t,,22),INDEX(t,,23),th,ic,iv,iv-ic+th*Position!$BS$55)))
 Expiry!AW6 = IF(COUNTIF(Swaption!$P$6:$P$205,"Near")=0,"(none)",LET(t,FILTER(HSTACK(Swaption!$A$6:$Q$205,IF(Swaption!$R$6:$S$205="",NA(),Swaption!$R$6:$S$205),IF(Swaption!$V$6:$W$205="",NA(),Swaption!$V$6:$W$205)),Swaption!$P$6:$P$205="Near"),bs,IF(UPPER(LEFT(INDEX(t,,3),1))="B",1,-1),cp,IF(UPPER(LEFT(INDEX(t,,2),1))="P",1,-1),k,INDEX(t,,7),n,INDEX(t,,10),th,INDEX(t,,14),fc,INDEX(t,,18),rc,INDEX(t,,19),fn,INDEX(t,,20),rn,INDEX(t,,21),xc,cp*(fc-k),x,cp*(fn-k),ic,-bs*IF(xc>0,xc,0)*100*n*rc,iv,-bs*IF(x>0,x,0)*100*n*rn,HSTACK(INDEX(t,,1),INDEX(t,,2),INDEX(t,,3),INDEX(t,,4),PosBusinessDaysTo(TradeDate,INDEX(t,,4)),INDEX(t,,5),INDEX(t,,6),k,n,fc,fn,(k-fc)*100,(k-fn)*100,IF(x>0,"ITM","OTM"),INDEX(t,,17),INDEX(t,,12),INDEX(t,,13),th,INDEX(t,,15),ic,iv,iv-ic+th*Position!$BS$55)))
 Expiry!BT38 : "Total"
 Expiry!BU38:BZ38 = SUM(BU4:BU37)
