@@ -26,6 +26,8 @@ vol_refresh_sec = 60
 #   curve のデータセットのライブのレートで組んだカーブ(historical_curve.toml と同じテナー)でvolに換えて書く。
 #   読む側は銘柄・RICで引き当て、volは3列目を読む(VolPCA・VolHV・VolLevel・PositionSheet・BondOption)。
 #   4列目は購読したプレミアムのまま(BondOptionの行列で確認用に見せる。カーブを組めずvolが空欄でも残る)
+#   同時に、名前に "_stdev" を付けたデータセット(例 "vol_stdev")に、3列目だけ満期までの標準偏差 σ√T(bp)にした行を書く
+#   (残りの数え方に依らない。ブックが TimeDecay の日数で割ってvolに直す。engine/common/option/term.py)
 # BID・ASKのどちらかが無い、または銘柄の状態が異常(Suspect等)のときは、値を空欄にする(黙って古い値を使わない)
 
 [[datasets]]

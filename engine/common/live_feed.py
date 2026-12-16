@@ -22,6 +22,10 @@ RICを購読し続け、最新の値を data/live.db(engine/common/live_store.py
     (そのブローカーにクオートが無いテナー)は購読せず、値を空欄にする
   - kind="vol": [銘柄, RIC, 営業日ベースのノーマルvol(bp/年), プレミアム(bp、購読した PRIMACT_1 のまま)]。
     volは3列目(読む側は列の位置で読む。最後の列ではない)。プレミアムは確認・表示用(BondOptionの行列)
+    同じ時に、名前に "_stdev" を付けたデータセット(例 "vol_stdev")に [銘柄, RIC, 満期までの標準偏差 σ√T(bp),
+    プレミアム] を書く(行の形は同じで、3列目だけが違う)。σ√T は満期までの残りの数え方に依らないので、ブックが
+    自分の数え方(TimeDecay)の日数で割ってvolに直す(engine/common/option/term.py)。状態(ハートビート)は元の
+    データセットと同じ。列を足さずに別の名前にしたのは、"vol" を読むシートでスピルの右隣が埋まっているため
   - kind="fut": [Ticker, BID, ASK, 直近の約定(CF_LAST), 受渡日(DELIV_DATE)]。長期国債先物のつなぎ足(JGBc1・JGBc2)。
     片側だけの気配もそのまま書く(ミッドか約定のどちらを使うかはブックの式)。受渡日はブックで限月の答え合わせに使う
   銘柄の状態が異常(Suspect・存在しない等)か、BID・ASKのどちらかが無ければ値を空欄にする
@@ -55,6 +59,7 @@ from engine.common.paths import LIVE_DATA_DIR, REPO_ROOT
 from engine.common.swaption_source import in_grid as swaption_in_grid, ric as swaption_ric
 
 DEFAULT_CONFIG = REPO_ROOT / "live_feed.toml"
+STDEV_SUFFIX = "_stdev"  # kind="vol" のデータセットの σ√T を書くデータセットの名前の後ろ
 CURVE_CONFIG = REPO_ROOT / "historical_curve.toml"  # ボラの計算に使うカーブのテナー・構築方法
 LOG_PATH = LIVE_DATA_DIR / "live_feed.log"  # live.dbと同じ場所(メインの作業ツリー)
 
@@ -138,6 +143,9 @@ def parse_config(raw: dict) -> FeedConfig:
     names = [d.name for d in datasets]
     if len(set(names)) != len(names):
         raise ValueError(f"datasets の name が重複しています: {names}")
+    for d in datasets:
+        if d.kind == "vol" and stdev_dataset(d.name) in names:
+            raise ValueError(f"datasets の name {stdev_dataset(d.name)!r} は {d.name!r}(vol)の σ√T に使うので付けられません")
     kinds = {d.name: d.kind for d in datasets}
     for d in datasets:
         if d.kind == "vol" and kinds.get(d.curve) != "ois":
@@ -145,6 +153,11 @@ def parse_config(raw: dict) -> FeedConfig:
                 f'datasets {d.name!r}(vol)の curve には kind="ois" のデータセットの name を書いてください: {d.curve!r}'
             )
     return FeedConfig(timing, tuple(datasets))
+
+
+def stdev_dataset(name: str) -> str:
+    """kind="vol" のデータセット name の σ√T を書くデータセットの名前(例 "vol" → "vol_stdev")。"""
+    return f"{name}{STDEV_SUFFIX}"
 
 
 def _parse_dataset(raw: dict) -> Dataset:
@@ -289,8 +302,9 @@ class VolCalculator:
         self.builder = get_curve_builder(config.builder)
 
     def rows(self, premium_rows: List[list], swap_rows: List[list], now: datetime) -> List[list]:
-        """[銘柄, RIC, プレミアム] → [銘柄, RIC, vol, プレミアム]。満期までの残りは now の時刻で数える(日中の残りも減らす。
-        engine/common/option/term.py)。カーブを組めなければ例外。"""
+        """[銘柄, RIC, プレミアム] → [銘柄, RIC, vol, プレミアム, σ√T]。volの満期までの残りは now の時刻で数える
+        (日中の残りも減らす。engine/common/option/term.py の Continuous)。σ√T(bp)は数え方に依らない。
+        カーブを組めなければ例外。"""
         import QuantLib as ql
 
         from engine.common.option.swaption.convert import PremiumConverter
@@ -306,7 +320,7 @@ class VolCalculator:
         out = []
         for label, ric, premium in premium_rows:
             v = converter.convert(label, premium)
-            out.append([label, ric, v.vol if v is not None else None, premium])
+            out.append([label, ric, v.vol, premium, v.stdev] if v is not None else [label, ric, None, premium, None])
         return out
 
 
@@ -419,6 +433,8 @@ class LiveFeed:
                     msg = f"{len(bad)}銘柄が異常(値は空欄): {', '.join(sorted(bad)[:5])}"
             result.append(FeedStatus(name, st, msg, now, ds.last_tick_at,
                                      self.config.timing.stale_after_sec, self.pid))
+            if ds.dataset.kind == "vol":  # σ√T のデータセットは元のデータセットと同じ状態
+                result.append(result[-1]._replace(dataset=stdev_dataset(name)))
         return result
 
     def check_single_instance(self, now: datetime) -> None:
@@ -446,7 +462,10 @@ class LiveFeed:
                 due = last is None or (now - last).total_seconds() >= timing.vol_refresh_sec
                 if dirty[name] or dirty[ds.dataset.curve] or due:
                     self._vol_written[name] = now
-                    self.store.publish(name, self._vol_rows(name, ds, now), now=now)
+                    rows = self._vol_rows(name, ds, now)
+                    self.store.publish(name, [r[:4] for r in rows], now=now)
+                    self.store.publish(stdev_dataset(name), [[label, ric, stdev, premium]
+                                                             for label, ric, _, premium, stdev in rows], now=now)
         if heartbeat_due:
             self._last_heartbeat = now
             statuses = self.statuses(now)
@@ -462,7 +481,7 @@ class LiveFeed:
             if self._vol_errors.get(name) != message:
                 log.warning("%s: ボラを計算できません: %s", name, message)
             self._vol_errors[name] = message
-            return [[label, ric, None, premium] for label, ric, premium in premiums]
+            return [[label, ric, None, premium, None] for label, ric, premium in premiums]
         if name in self._vol_errors:
             log.info("%s: ボラの計算が戻りました", name)
             del self._vol_errors[name]
