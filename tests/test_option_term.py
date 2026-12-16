@@ -130,6 +130,84 @@ class IntradayTest(unittest.TestCase):
                                math.sqrt(close / morning), places=12)
 
 
+class DailyModeTest(unittest.TestCase):
+    """Daily: 今日から満期日までの営業日数(両端を含む)。時刻は見ず、満期日当日は1。"""
+
+    EXPIRY = date(2026, 12, 30)  # JBF7(2027年1月限)の取引最終日。12/31〜1/3は休日
+
+    def setUp(self):
+        # Continuous の設定(option_time.toml)に左右されないことも確かめるため、時間帯の方式にしておく
+        self._previous = term.set_config(term.TimeConfig())
+        self.addCleanup(term.set_config, self._previous)
+
+    def days(self, when):
+        return term.remaining_days(when, self.EXPIRY, mode=term.DAILY_MODE)
+
+    def test_counts_today_and_the_expiry_day(self):
+        self.assertEqual(self.days(date(2026, 12, 16)), 11)  # 12/16〜12/30の営業日
+        self.assertEqual(self.days(date(2026, 12, 29)), 2)
+        self.assertEqual(self.days(self.EXPIRY), 1)  # 満期日当日は1(0にしない)
+        self.assertLessEqual(self.days(date(2026, 12, 31)), 0)  # 過ぎたら0以下
+
+    def test_is_the_close_count_plus_the_expiry_day(self):
+        for d in (date(2026, 12, 16), date(2026, 12, 25), date(2026, 12, 29)):
+            self.assertEqual(self.days(d), term.business_days(d, self.EXPIRY) + 1)
+
+    def test_ignores_the_time_and_steps_at_midnight(self):
+        for t in (datetime(2026, 12, 16, 0, 1), datetime(2026, 12, 16, 9), datetime(2026, 12, 16, 15),
+                  datetime(2026, 12, 16, 23, 59)):
+            self.assertEqual(self.days(t), 11)
+        self.assertEqual(self.days(datetime(2026, 12, 17, 0, 1)), 10)
+
+    def test_holiday_counts_from_the_next_business_day(self):
+        self.assertEqual(self.days(date(2026, 12, 19)), self.days(date(2026, 12, 21)))  # 土曜 = 月曜
+
+    def test_option_term_and_calendar_days(self):
+        self.assertEqual(term.option_term(date(2026, 12, 16), self.EXPIRY, mode=term.DAILY_MODE), 11 / 252)
+        self.assertEqual(term.option_term(self.EXPIRY, self.EXPIRY, mode=term.DAILY_MODE), 1 / 252)
+        with self.assertRaises(ValueError):
+            term.option_term(date(2026, 12, 31), self.EXPIRY, mode=term.DAILY_MODE)
+        self.assertEqual(term.calendar_days(date(2026, 12, 16), self.EXPIRY, mode=term.DAILY_MODE), 15)
+        self.assertEqual(term.calendar_days(datetime(2026, 12, 30, 14), self.EXPIRY, mode=term.DAILY_MODE), 1)
+
+    def test_continuous_is_the_default_and_unchanged(self):
+        d = date(2026, 12, 16)
+        self.assertEqual(term.remaining_days(d, self.EXPIRY), term.business_days(d, self.EXPIRY))
+        self.assertEqual(term.remaining_days(d, self.EXPIRY, mode="Continuous"), 10)
+        now = datetime(2026, 12, 16, 11)
+        self.assertEqual(term.remaining_days(now, self.EXPIRY, mode=term.CONTINUOUS_MODE),
+                         term.remaining_days(now, self.EXPIRY))
+
+    def test_parse_mode(self):
+        self.assertEqual(term.parse_mode(" daily "), term.DAILY_MODE)
+        self.assertEqual(term.parse_mode("CONTINUOUS"), term.CONTINUOUS_MODE)
+        for bad in ("", None, "session", "Step"):
+            with self.subTest(value=bad), self.assertRaisesRegex(ValueError, "TimeDecay"):
+                term.parse_mode(bad)
+        with self.assertRaises(ValueError):
+            term.remaining_days(date(2026, 12, 16), self.EXPIRY, mode="daily-step")
+
+
+class StdevTest(unittest.TestCase):
+    """σ√T はプレミアムだけで決まる。どの数え方のvolからでも同じ σ√T に戻り、別の数え方の日数で割り直せる。"""
+
+    def test_round_trip(self):
+        for days in (0.4, 1.0, 10.0, 11.0, 250.0):
+            vol = convert.vol_from_stdev(12.5, days)
+            self.assertAlmostEqual(convert.stdev_from_vol(vol, days), 12.5, places=12)
+        with self.assertRaises(ValueError):
+            convert.stdev_from_vol(50.0, 0.0)
+
+    def test_db_vol_rescaled_to_the_daily_mode(self):
+        # 朝バッチのvol(引け時点の日数で割った値)→ σ√T → Daily の日数で割ったvol。σ√T は変わらない
+        d, expiry = date(2026, 12, 16), date(2026, 12, 30)
+        close, daily = term.remaining_days(d, expiry), term.remaining_days(d, expiry, mode=term.DAILY_MODE)
+        db_vol = convert.vol_from_stdev(8.0, close)
+        daily_vol = convert.vol_from_stdev(convert.stdev_from_vol(db_vol, close), daily)
+        self.assertAlmostEqual(daily_vol, db_vol * math.sqrt(close / daily), places=12)
+        self.assertAlmostEqual(daily_vol * math.sqrt(daily / term.TRADING_DAYS), 8.0, places=12)
+
+
 class ConfigFileTest(unittest.TestCase):
     def _load(self, text: str) -> term.TimeConfig:
         with tempfile.TemporaryDirectory() as d:

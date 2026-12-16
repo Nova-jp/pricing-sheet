@@ -6,13 +6,23 @@
 OptionTermTable)、暦日ベースへの掛け目は全てここを使う。volを割った日数と、プライサーに渡すTの日数が
 ずれると、同じプレミアムを再現できなくなるため。
 
-■ 数え方(単位は営業日)
+■ 数え方のモード(mode。ブックごとにControlシートの TimeDecay で選ぶ。ユーザー決定 2026-12-17)
+  - "Continuous"(既定。下の「連続」): 満期日の15時に0になり、日中も時刻で減らす。
+  - "Daily"(日付だけ): 残り = 今日から満期日までの営業日数(両端を含む。満期日当日は1)。時刻は見ず、
+    日付が変わる0時に1日減る。今日が休日なら次の営業日から数える。暦日数 = 満期日 − 今日 + 1。
+  どちらも年率は1年252営業日(TRADING_DAYS)。ブックの中ではモードを1つにそろえる(volを割った日数とTの日数が
+  ずれると、同じプレミアムを再現できない)。ブックの外から読むボラ(フィード・朝バッチ)は、Tに依らない
+  満期までの標準偏差 σ√T に戻してから、ブックのモードの日数で割る(swaption/convert.py)。
+
+■ 連続(Continuous)の数え方(単位は営業日)
   満期日の expiry_time(15時)に残り0。1営業日 = 前の営業日の15時 → 当日の15時(ユーザー決定、2026-11-15)。
   - 日付(date)を渡したとき: その日の15時(引け)時点。残り = 取引日から満期日の前日までの営業日数
     (ql.Japan()、当日を1日と数える)。ヒストリカル(引け値は15時の値)・過去の評価日・朝バッチはこちら。
   - 時刻(datetime)を渡したとき(ライブ): 残り = (今いる1営業日の当日から満期日の前日までの営業日数)
     + (今いる1営業日の残りの割合)。割合は option_time.toml の時間帯(イブニング1:日中2、日中は8:45〜15:00)で
     重みをつけ、時間帯の中では時間に比例して減らす。15時ちょうどの値は日付を渡したときと同じ。
+    option_time.toml の method = "daily" は、ライブでも時刻を見ずにその日の引け時点で数える(Continuous の中の設定。
+    モードの "Daily" とは別)。
   - 年率の日数は1年252営業日。期間 T = 残りの営業日数 / 252。セータの1営業日 = T から 1/252 を引く。
   時刻は日本時間の現地時刻(naive)とする。
 """
@@ -34,7 +44,21 @@ CONFIG_PATH = REPO_ROOT / "option_time.toml"
 SESSION = "session"
 DAILY = "daily"
 
+# 数え方のモード(ブックの TimeDecay の値。セルの表記は英語)
+CONTINUOUS_MODE = "Continuous"
+DAILY_MODE = "Daily"
+MODES = (CONTINUOUS_MODE, DAILY_MODE)
+
 When = Union[date, datetime]
+
+
+def parse_mode(value) -> str:
+    """TimeDecay のセルの値 → CONTINUOUS_MODE か DAILY_MODE(大文字・小文字は問わない)。空欄・それ以外はエラー。"""
+    text = "" if value is None else str(value).strip().lower()
+    for mode in MODES:
+        if text == mode.lower():
+            return mode
+    raise ValueError(f"残存期間の数え方(TimeDecay)は {' / '.join(MODES)} のどちらかです: {value!r}")
 
 
 @dataclass(frozen=True)
@@ -172,26 +196,37 @@ def remaining_fraction(moment: datetime, cfg: Optional[TimeConfig] = None) -> fl
     return 1.0 - done / total
 
 
-def remaining_days(when: When, expiry: date, cfg: Optional[TimeConfig] = None) -> float:
-    """満期日の15時までの残り(営業日)。日付なら引け時点(= business_days)、時刻なら日中の残りも数える。
-    満期を過ぎていれば0以下。"""
+def daily_business_days(trade_date: date, expiry: date) -> int:
+    """Daily モードの残り: 今日から満期日までの営業日数(両端を含む。満期日当日は1、過ぎていれば0以下)。"""
+    return CALENDAR.businessDaysBetween(ql.Date.from_date(trade_date), ql.Date.from_date(expiry), True, True)
+
+
+def remaining_days(when: When, expiry: date, cfg: Optional[TimeConfig] = None, mode: str = CONTINUOUS_MODE) -> float:
+    """満期までの残り(営業日)。満期を過ぎていれば0以下。
+    Continuous: 満期日の15時まで。日付なら引け時点(= business_days)、時刻なら日中の残りも数える。
+    Daily: 日付だけ(daily_business_days)。"""
+    if parse_mode(mode) == DAILY_MODE:
+        return float(daily_business_days(as_date(when), expiry))
     cfg = cfg or config()
     if isinstance(when, datetime) and cfg.method == SESSION:
         return business_days(_unit_day(when, cfg), expiry) + remaining_fraction(when, cfg)
     return float(business_days(as_date(when), expiry))
 
 
-def calendar_days(when: When, expiry: date, cfg: Optional[TimeConfig] = None) -> float:
-    """満期日の15時までの暦日数(暦日ベースのvolの年率に使う)。日付なら満期日 − 取引日。"""
+def calendar_days(when: When, expiry: date, cfg: Optional[TimeConfig] = None, mode: str = CONTINUOUS_MODE) -> float:
+    """満期までの暦日数(暦日ベースのvolの年率に使う)。
+    Continuous: 満期日の15時まで(日付なら満期日 − 取引日)。Daily: 満期日 − 今日 + 1(満期日当日は1)。"""
+    if parse_mode(mode) == DAILY_MODE:
+        return float((expiry - as_date(when)).days + 1)
     cfg = cfg or config()
     if isinstance(when, datetime) and cfg.method == SESSION:
         return (datetime.combine(expiry, cfg.expiry_time) - when) / timedelta(days=1)
     return float((expiry - as_date(when)).days)
 
 
-def option_term(when: When, expiry: date) -> float:
+def option_term(when: When, expiry: date, mode: str = CONTINUOUS_MODE) -> float:
     """期間 T = 満期までの残りの営業日数 / 252(年)。満期を過ぎていればエラー。"""
-    days = remaining_days(when, expiry)
+    days = remaining_days(when, expiry, mode=mode)
     if days <= 0:
         raise ValueError(f"満期 {expiry} が取引日 {as_date(when)} 以前です")
     return days / TRADING_DAYS

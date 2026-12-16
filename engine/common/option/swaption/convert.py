@@ -13,6 +13,8 @@
   年率は ×√252 で表す(vol = σ√T / √N × √252。bp/日 = vol / √252)。分散が営業日にだけ積み上がる見方で、
   年末年始・GWのように休日をまたぐ満期ほど暦日ベース(Traditionの値)とずれる。
   N は満期までの営業日数(engine/common/option/term.py。BondOptionのTと同じ数え方)。
+  σ√T はプレミアムだけで決まり、Nの数え方(term.py のモード)に依らない。フィードは vol と並べて σ√T も書き
+  (データセット "vol_stdev")、ブックは自分のモードの N で割って vol に直す。DBの vol は stdev_from_vol で σ√T に戻す。
 
 ■ 計算(QuantLib)
   原資産のフォワード・スワップ(起算日〜起算日+原資産、規約は STANDARD)を組み、フォワード・レートと
@@ -66,6 +68,14 @@ def expiry_date(trade_date: date, expiry: str) -> date:
 def vol_from_stdev(stdev: float, days: float) -> float:
     """満期までの標準偏差(bp)→ 営業日ベースのノーマルvol(bp/年)。"""
     return stdev / math.sqrt(days) * math.sqrt(TRADING_DAYS)
+
+
+def stdev_from_vol(vol: float, days: float) -> float:
+    """vol_from_stdev の逆: 営業日ベースのノーマルvol(bp/年)と、そのvolを割った日数 → 満期までの標準偏差(bp)。
+    DBの vol_quotes(朝バッチが引け時点の日数 = term.business_days で割った値)を、Tに依らない σ√T に戻すのに使う。"""
+    if not days > 0:
+        raise ValueError(f"満期までの日数は正の値です: {days}")
+    return vol * math.sqrt(days / TRADING_DAYS)
 
 
 CALENDAR_DAYS = 365  # 暦日ベースの年率の日数(Traditionの値と同じ T = 暦日/365)

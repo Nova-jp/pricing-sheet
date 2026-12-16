@@ -33,7 +33,7 @@ R1, R2 = "JPY1M1YTOATM=TRDT", "JPY1M2YTOATM=TRDT"
 
 
 class _FakeVolCalculator:
-    """プレミアムの10分の1をvolとして返す(配線だけを確かめる)。fail に文字列を入れるとその内容で失敗する。"""
+    """プレミアムの10分の1をvol、100分の1をσ√Tとして返す(配線だけを確かめる)。fail に文字列を入れるとその内容で失敗する。"""
 
     def __init__(self):
         self.fail = None
@@ -43,7 +43,8 @@ class _FakeVolCalculator:
         self.calls.append((premium_rows, swap_rows, trade_date))
         if self.fail:
             raise ValueError(self.fail)
-        return [[label, ric, None if p is None else p / 10, p] for label, ric, p in premium_rows]
+        return [[label, ric, None if p is None else p / 10, p, None if p is None else p / 100]
+                for label, ric, p in premium_rows]
 
 
 def at(seconds):
@@ -104,6 +105,7 @@ class ConfigTest(unittest.TestCase):
             ({"datasets": [{"name": "vol", "kind": "vol", "expiries": ["1M"]}]}, "tenors"),
             ({"datasets": [dict(CONFIG["datasets"][1], curve="")]}, "curve"),
             ({"datasets": [CONFIG["datasets"][0], dict(CONFIG["datasets"][1], curve="vol")]}, "curve"),
+            ({"datasets": [*CONFIG["datasets"], dict(CONFIG["datasets"][0], name="vol_stdev")]}, "σ√T"),
         ):
             with self.subTest(pattern=pattern), self.assertRaisesRegex(ValueError, pattern):
                 parse_config(raw)
@@ -207,7 +209,7 @@ class LiveFeedTest(unittest.TestCase):
 
     def test_connecting_is_not_readable_then_ok_after_connect(self):
         self.feed.step(at(0))
-        self.assertEqual(self.states(), {"swap": "connecting", "vol": "connecting"})
+        self.assertEqual(self.states(), {"swap": "connecting", "vol": "connecting", "vol_stdev": "connecting"})
         with self.assertRaisesRegex(ValueError, "connecting"):
             self.store.read_live("swap", "PricingSheet.xlsm", "Main", now=at(0))
 
@@ -217,7 +219,7 @@ class LiveFeedTest(unittest.TestCase):
         self.feed._connecting = False
         self.feed._reconnect()
         self.feed.step(at(2))
-        self.assertEqual(self.states(), {"swap": FEED_OK, "vol": FEED_OK})
+        self.assertEqual(self.states(), {"swap": FEED_OK, "vol": FEED_OK, "vol_stdev": FEED_OK})
         rows = self.store.read_live("swap", "PricingSheet.xlsm", "Main", now=at(2)).rows
         self.assertEqual(rows, [["O/N", 1.25, None, None], ["M1", None, None, None]])
 
@@ -242,6 +244,10 @@ class LiveFeedTest(unittest.TestCase):
         self.feed.step(at(0))
         # [銘柄, RIC, vol, プレミアム]: プレミアムは購読した値のまま4列目に残す
         self.assertEqual(self.store.read("vol").rows, [["1Mx1Y", R1, 2.881, 28.81], ["1Mx2Y", R2, None, None]])
+        # 同じ形で3列目だけ σ√T のデータセット(状態は元と同じ)
+        self.assertEqual(self.store.read("vol_stdev").rows,
+                         [["1Mx1Y", R1, 28.81 / 100, 28.81], ["1Mx2Y", R2, None, None]])
+        self.assertEqual(self.store.read_live("vol_stdev", "BondOption.xlsm", "Option", now=at(0)).rows[0][2], 28.81 / 100)
         premiums, swap_rows, trade_date = self.vol_calc.calls[-1]
         self.assertEqual(swap_rows[0][:2], ["O/N", 1.25])
         self.assertEqual(trade_date, at(0))  # 満期までの残りは書く時刻で数える
@@ -270,6 +276,7 @@ class LiveFeedTest(unittest.TestCase):
         self.feed.step(at(0))
         self.assertEqual([r[2] for r in self.store.read("vol").rows], [None, None])
         self.assertEqual([r[3] for r in self.store.read("vol").rows], [28.81, None])  # プレミアムは残す
+        self.assertEqual([r[2:] for r in self.store.read("vol_stdev").rows], [[None, 28.81], [None, None]])
         status = {s.dataset: s for s in self.store.feed_statuses()}["vol"]
         self.assertEqual(status.state, FEED_OK)
         self.assertIn("カーブを組めません", status.message)
@@ -306,7 +313,7 @@ class LiveFeedTest(unittest.TestCase):
         for ric in vol.dataset.rics:
             vol.on_status({"State": {"Stream": "Open", "Data": "Suspect"}}, ric)
         self.feed.step(at(0))
-        self.assertEqual(self.states(), {"swap": FEED_OK, "vol": "suspect"})
+        self.assertEqual(self.states(), {"swap": FEED_OK, "vol": "suspect", "vol_stdev": "suspect"})
 
     def test_connect_failure_is_retried(self):
         def fail(feed):
@@ -334,7 +341,7 @@ class LiveFeedTest(unittest.TestCase):
 
         self.feed.stop(at(6))
         self.assertTrue(self.connections[0].closed)
-        self.assertEqual(self.states(), {"swap": FEED_STOPPED, "vol": FEED_STOPPED})
+        self.assertEqual(self.states(), {"swap": FEED_STOPPED, "vol": FEED_STOPPED, "vol_stdev": FEED_STOPPED})
         other.check_single_instance(at(7))
         with self.assertRaisesRegex(ValueError, "停止しています"):
             self.store.read_live("swap", "PricingSheet.xlsm", "Main", now=at(7))
@@ -355,10 +362,11 @@ class VolCalculatorTest(unittest.TestCase):
         quotes = {"O/N": 0.477, **SPOT_RATES}
         result = bootstrap_curve(trade_date, quotes)
         ql.Settings.instance().evaluationDate = ql.Date.from_date(trade_date)
-        expected = PremiumConverter(result.curve, trade_date, when=T0).convert("1Yx10Y", 450.0).vol
-        self.assertAlmostEqual(rows[0][2], expected, places=10)
+        expected = PremiumConverter(result.curve, trade_date, when=T0).convert("1Yx10Y", 450.0)
+        self.assertAlmostEqual(rows[0][2], expected.vol, places=10)
         self.assertEqual(rows[0][3], 450.0)  # 元のプレミアムを4列目に残す
-        self.assertEqual(rows[1], ["2Mx6Y", "Y", None, None])
+        self.assertAlmostEqual(rows[0][4], expected.stdev, places=10)  # σ√T(数え方に依らない)
+        self.assertEqual(rows[1], ["2Mx6Y", "Y", None, None, None])
 
     def test_no_swap_rates_is_an_error(self):
         with self.assertRaisesRegex(ValueError, "スワップのレート"):
