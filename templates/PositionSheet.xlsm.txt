@@ -1536,7 +1536,7 @@ Swaption!K3:O3 = SUMIFS(K6:K205,$P$6:$P$205,"Near")
 Swaption!Y3 : "Pillar"
 Swaption!Z3 = PosSwaptionGrid(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),IF($P$6:$P$205="Near",$L$6:$L$205,""),IF($P$6:$P$205="Near",$M$6:$M$205,""),Position!$B$4:$B$37,Position!$CZ$4:$DB$37,BaseDate)
 Swaption!AC3 : "Rows = Position CB4:CB20, columns = CC3:CM3"
-Swaption!AO3 = IF(OR(ISERROR($Q$6:$Q$205)),NA(),PosSwaptionGrid(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),$Q$6:$Q$205,IF($Q$6:$Q$205="","",0),Position!$B$4:$B$37,Position!$CZ$4:$DB$37,BaseDate))
+Swaption!AO3 = PosSwaptionGrid(IF($P$6:$P$205="Near",$E$6:$E$205,""),IF($P$6:$P$205="Near",$F$6:$F$205,""),IFERROR($Q$6:$Q$205,""),IF(IFERROR($Q$6:$Q$205,"")="","",0),Position!$B$4:$B$37,Position!$CZ$4:$DB$37,BaseDate)
 Swaption!R4 : "Calc: PosSwaptionRates at the close (BaseDate), near-expiry rows"
 Swaption!V4 : "Calc: PosSwaptionRates now (TradeDate)"
 Swaption!Y4:Y37 = Position!$B4
@@ -1600,10 +1600,10 @@ Expiry!AW4 : "Swaptions (Swaption sheet; company greeks; exercise = the underlyi
 Expiry!BT4:BT37 = Position!$B4
 Expiry!BU4:BU37 = SUMIFS($P$6:$P$205,$J$6:$J$205,$BT4)+IF($BT4=Setup!$I$9,N($AO$3),0)
 Expiry!BV4:BV37 = SUMIFS($Q$6:$Q$205,$J$6:$J$205,$BT4)+IF($BT4=Setup!$I$9,N($AP$3),0)
-Expiry!BW4:BW37 = IF(ISNUMBER(Swaption!$Z4),Swaption!$Z4,NA())
-Expiry!BX4:BX37 = IF(ISNUMBER(Swaption!$AA4),Swaption!$AA4,NA())
+Expiry!BW4:BW37 = N(Swaption!$Z4)
+Expiry!BX4:BX37 = N(Swaption!$AA4)
 Expiry!BY4:BY37 = SUMIFS($O$6:$O$205,$J$6:$J$205,$BT4)+IF($BT4=Setup!$I$9,N($AN$3),0)
-Expiry!BZ4:BZ37 = IF(ISNUMBER(Swaption!$AO4),Swaption!$AO4,NA())
+Expiry!BZ4:BZ37 = N(Swaption!$AO4)
 Expiry!A5 : "ID"
 Expiry!B5 : "Bond"
 Expiry!C5 : "Type"
