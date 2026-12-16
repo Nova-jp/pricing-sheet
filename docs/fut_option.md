@@ -19,6 +19,13 @@ LiveScreenと同じく**別のExcelのインスタンス**(`excel.exe /x`)で開
     全部(表1つで約630セル)と下流のUDFが計算し直される(値が変わらなくてもExcelは下流を全部計算する)。
 約定の読み出し(下の「約定時刻・約定時のbp vol」)が重いときは、ControlのTrade ticksをOffにする。
 
+**残存期間の数え方**(ControlのB9 **Time decay**、名前`TimeDecay`。ユーザー決定 2026-12-17): `Continuous`(既定)=
+取引最終日の15時までの営業日数を今の時刻で数える(日中も減る)/ `Daily` = 今日から取引最終日までの営業日数(両端を含む。
+取引最終日は1、時刻は見ず0時に1日減る)。年率はどちらも252。板の価格ボラ・Bus days、約定のグリークス、約定時のボラ
+(`FutOptBoard`・`FutOptTradeRisk`・`FutOptTrades`)が全てこれで数える(数え方は`engine/common/option/term.py`、
+[decisions.md](decisions.md)の「満期までの残り」)。このブックの中ではプレミアム→ボラ→グリークスが同じTで閉じているので、
+ほかのブックとモードが違ってもよい。
+
 ## 板(FutOptシートの10行目〜)
 
 同じ形の表を3つ横に並べる(A:U・W:AQ・AS:BM、既定は1月限・2月限・3月限)。本体は`engine/fut_option/board.py`。
@@ -41,7 +48,7 @@ LiveScreenと同じく**別のExcelのインスタンス**(`excel.exe /x`)で開
   やめた。LSEGのボラは暦日ベースの期間で、自前の価格ボラとの差は期間の取り方だけのため)。
 - **価格ボラ**(`FutOptBoard`): Black式(割引なし)の%/年。PositionSheetの国債先物オプションと同じ定義
   (`pricer.implied_price_vol`。アメリカン型をヨーロピアンで近似)。F = 上部の Futures used(先物の最後の出合い`CF_LAST`、Futures overrideに入れればその値)、
-  T = 取引最終日の15時までの残りの営業日数(今の時刻で数える)/ 252。気配が無い・本質的価値以下のセルは空欄。
+  T = 取引最終日までの残りの営業日数(Time decayで数える)/ 252。気配が無い・本質的価値以下のセルは空欄。
 - **bp vol(bp/営業日)= 価格ボラ × Fwd clean / DD / √252**(シートの式)。先物 ≈ CTDの先渡clean ÷ CFとみなし、
   先物の価格の動き(clean)をCTDの利回りの動きに直す。
   - CTD(`FutOptCtd`): 取引日より前で直近の清算値の日(基準日)の、受渡適格銘柄のうちネットベーシス最小(PositionSheetと同じ、
@@ -94,7 +101,7 @@ LiveScreenと同じく**別のExcelのインスタンス**(`excel.exe /x`)で開
 - **コンベンション(板と同じ)**: 原資産 = 限月の規則(1・2月限は3月限)、先物の値 = 原資産の`CF_LAST`(Futures override で上書き)、
   CTD = 前日の引けのネットベーシス最小(CTD override に銘柄コードを入れるとその銘柄。CTDが入れ替わりそうなとき)、
   レポは板のO21、DD = CTDの**行使日(取引最終日の翌営業日)起点**のDD(板の bp vol と同じ軸、ユーザー決定)。
-  残りの期間 = 今の時刻から取引最終日の15時までの営業日数 / 252。
+  残りの期間 = 取引最終日までの営業日数(Time decayで数える)/ 252。
 - **単位・符号はBondOption・PositionSheetと同じ**: n = 枚数(Buyは+、Sellは−。1枚 = 先物の額面1億円なので、BondOptionの
   Notional(億円)と同じ数)。デルタ・ガンマは先物の価格について(Δ・Γ)、CTDの利回りへは DD / CF・CX / CF で直す(先物 = CTD / CF)。
   | 列 | 式 |
@@ -117,7 +124,7 @@ LiveScreenと同じく**別のExcelのインスタンス**(`excel.exe /x`)で開
 (`engine/common/tick_source.py`、`get_history(interval="tick")`)から、前営業日の15:30(夜間取引の始まりの前)から今までの
 **最後の約定**(EVENT_TYPE が trade。板寄せ・清算値の行は数えない)の時刻・値・枚数と、**その時刻以前の先物の最後の約定値**
 (板の Futures used と同じく出合い。ユーザー決定 2026-12-15。約定の前10分のティック、無ければ前営業日の15:30から)を読み、
-その先物と約定時刻からの残りの期間で価格ボラを逆算する。
+その先物と約定時刻からの残りの期間(Time decayで数える。Dailyなら今日の日付で数える)で価格ボラを逆算する。
 bp vol = 価格ボラ × 約定時の先物 × CF / DD / √252(CF・DDは今のもの)。
 
 - **日中のUDFからLSEGを読む例外**([decisions.md](decisions.md)の「日中のUDFからLSEGを読む」)。読むのは今日の出来高
@@ -139,11 +146,11 @@ Controlシートの`ValuationDate`・`DbStamp`・`DataStatus`は`engine/common/s
 | UDF | 返す値 |
 |---|---|
 | `FutOptContract(限月)` | 縦に [原資産の先物のRIC, 取引最終日, 先物の受渡日](暦だけで決まる) |
-| `FutOptBoard(先物, ストライク, コールのBid, Ask, プットのBid, Ask, 利率, 償還日, 先渡dirty, 先物の受渡日, リスクの起点, 取引最終日, 取引日)` | 板1つ。行ごとに [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask](価格ボラ%/年)、1行目だけ続けて [Bus days, 先渡複利, DD, MD, CX](volatile。取引日は今日だけ) |
+| `FutOptBoard(先物, ストライク, コールのBid, Ask, プットのBid, Ask, 利率, 償還日, 先渡dirty, 先物の受渡日, リスクの起点, 取引最終日, TimeDecay, 取引日)` | 板1つ。行ごとに [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask](価格ボラ%/年)、1行目だけ続けて [Bus days, 先渡複利, DD, MD, CX](volatile。取引日は今日だけ) |
 | `FutOptRepo(取引日)` | 縦に [TONAの段のレポ(%), 段の最初の日, 使った実績の最後の日](取引日より前の実績) |
 | `FutOptCtd(原資産, レポ, CTDの上書き, 取引日)` | 縦に [基準日, 清算値, CTD, 利率, 償還日, CF](取引日より前で直近の清算値の日の引け。上書きに銘柄コードを入れるとその銘柄、受渡適格でなければエラー。板は空欄を渡す) |
-| `FutOptTradeRisk(種類, ストライク, プレミアム, 先物, 利率, 償還日, 先渡dirty, 受渡日, リスクの起点, 取引最終日, 取引日)` | 約定の行ごとに [先渡複利, DD, MD, CX, 価格ボラ, Δ, Γ, ν(価格ボラ1%), θ(1営業日), Bus days, message](額面100円あたり。volatile。取引日は今日だけ) |
-| `FutOptTrades(種類, ストライク, RIC, 出来高, 原資産のRIC, 取引最終日, 取引日)` | 行ごとに [約定時刻, 値, 枚数, 約定時の先物, 価格ボラ, message](今日の最後の約定。取引日は今日だけ) |
+| `FutOptTradeRisk(種類, ストライク, プレミアム, 先物, 利率, 償還日, 先渡dirty, 受渡日, リスクの起点, 取引最終日, TimeDecay, 取引日)` | 約定の行ごとに [先渡複利, DD, MD, CX, 価格ボラ, Δ, Γ, ν(価格ボラ1%), θ(1営業日), Bus days, message](額面100円あたり。volatile。取引日は今日だけ) |
+| `FutOptTrades(種類, ストライク, RIC, 出来高, 原資産のRIC, 取引最終日, TimeDecay, 取引日)` | 行ごとに [約定時刻, 値, 枚数, 約定時の先物, 価格ボラ, message](今日の最後の約定。取引日は今日だけ) |
 
 - 気配・今の時刻で計算するUDF(`FutOptBoard`・`FutOptTradeRisk`・`FutOptTrades`)は`TradeDate`が今日でないとエラー(気配は今の値なので、過去の評価日と混ぜない)。
   `FutOptCtd`・`FutOptRepo`はDBの引けだけなので、どの評価日でも計算できる。

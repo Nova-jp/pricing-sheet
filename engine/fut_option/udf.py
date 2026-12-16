@@ -6,6 +6,8 @@
     アドインの RtGet で直接読み、値が届くたびにExcelが再計算する。ブックの名前が違うのでUDFサーバも別のプロセスに
     なり、手動計算のブック(BondOption・PositionSheet等)を待たせない。
   - 評価日は先頭のControlシートの TradeDate。気配で計算するUDFは今日だけを受け付ける(_live_date)。
+  - 残存期間の数え方は Controlシートの TimeDecay(Continuous = 時刻で減らす / Daily = 日付だけ。
+    engine/common/option/term.py)。残りの期間を使うUDF(FutOptBoard・FutOptTradeRisk・FutOptTrades)に引数で渡す。
   - bp volへの換算・合計などの四則演算はExcelの数式。UDFは限月の規則・残りの営業日数・気配→価格ボラ・CTD・DDだけ。
 
 ■ UDF(本体は engine/fut_option/board.py。JapanHolidays は engine/common/calendar_udf.py を FutOption.py が再エクスポート)
@@ -92,9 +94,10 @@ def _risk(coupon, maturity, forward_dirty, delivery, risk_start) -> pricer.Forwa
     )
 
 
-def _bus_days(expiry) -> float:
-    """取引最終日の15時までの残りの営業日数(今の時刻で数える。日中の残りも減る)。T = この値 / 252。"""
-    return term.remaining_days(udf_common._now(), _date(expiry, "取引最終日(Expiry)"))
+def _bus_days(expiry, mode: str) -> float:
+    """取引最終日までの残りの営業日数(mode: Continuous = 15時まで、今の時刻で日中の残りも減る / Daily = 今日から
+    取引最終日までの営業日数、両端を含む)。T = この値 / 252。"""
+    return term.remaining_days(udf_common._now(), _date(expiry, "取引最終日(Expiry)"), mode=mode)
 
 
 def _cell(v):
@@ -108,7 +111,7 @@ def _cell(v):
 @xw.arg("put_bids", ndim=1)
 @xw.arg("put_asks", ndim=1)
 def FutOptBoard(futures, strikes, call_bids, call_asks, put_bids, put_asks, coupon, maturity, forward_dirty,
-                delivery, risk_start, expiry, trade_date) -> List[list]:
+                delivery, risk_start, expiry, time_decay, trade_date) -> List[list]:
     """
     板1つの、気配・先物・時刻で変わる計算をまとめて1回で返す(自動計算のブックでExcel⇔Pythonの往復を減らすため)。
     行はストライクごとに [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask, Bus days, Fwd yield, DD, MD, CX]。
@@ -116,10 +119,11 @@ def FutOptBoard(futures, strikes, call_bids, call_asks, put_bids, put_asks, coup
       - Bus days(取引最終日の15時までの残りの営業日数)・CTDの先渡複利・DD・MD・CX は板で1つなので1行目だけ。
         DD等の起点は risk_start(取引最終日の翌営業日)、利回りは delivery(先物の受渡日)起点の先渡dirtyから。
     futures: 先物の値(Futures used)。strikes・call_bids…put_asks: 縦の範囲(行をそろえる)。coupon・maturity: CTD。
-    今の時刻で残りの期間が減るので volatile。trade_date: TradeDate(今日だけ)。bp volへの換算はシートの式。
+    今の時刻で残りの期間が減るので volatile。time_decay: TimeDecay(残存期間の数え方)。trade_date: TradeDate(今日だけ)。
+    bp volへの換算はシートの式。
     """
     _live_date(trade_date)
-    days = _bus_days(expiry)
+    days = _bus_days(expiry, term.parse_mode(time_decay))
     if days <= 0:
         raise ValueError("取引最終日を過ぎています")
     rows = board.board_rows(
@@ -149,15 +153,17 @@ def _rows(*columns) -> List[tuple]:
 @xw.arg("risk_starts", ndim=1)
 @xw.arg("expiries", ndim=1)
 def FutOptTradeRisk(option_types, strikes, premiums, futures, coupons, maturities, forward_dirties, deliveries,
-                    risk_starts, expiries, trade_date) -> List[list]:
+                    risk_starts, expiries, time_decay, trade_date) -> List[list]:
     """
     約定の行(上部の3行)をまとめて1回で返す。行ごとに [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta,
     Bus days, Message](額面100円あたり、先物の価格についての微分。ベガは価格ボラ1%、セータは1営業日)。
     プレミアムからBlack式(割引なし)の価格ボラを逆算し、そのボラでのグリークス。DD等は FutOptBoard と同じ。
     種類・ストライク・プレミアムのどれかが空欄の行は空欄。行の誤りは空欄にして Message に理由を出す。
-    今の時刻で残りの期間が減るので volatile。trade_date: TradeDate(今日だけ)。百万円・枚数への換算はシートの式。
+    今の時刻で残りの期間が減るので volatile。time_decay: TimeDecay(残存期間の数え方)。trade_date: TradeDate(今日だけ)。
+    百万円・枚数への換算はシートの式。
     """
     _live_date(trade_date)
+    mode = term.parse_mode(time_decay)
     out = []
     for kind, k, prem, f, c, m, dirty, dlv, start, exp in _rows(
             option_types, strikes, premiums, futures, coupons, maturities, forward_dirties, deliveries,
@@ -167,7 +173,7 @@ def FutOptTradeRisk(option_types, strikes, premiums, futures, coupons, maturitie
             continue
         try:
             row = board.trade_row(kind, _price(k, "ストライク"), _price(prem, "プレミアム"), _price(f, "先物の値"),
-                                  _risk(c, m, dirty, dlv, start), _bus_days(exp))
+                                  _risk(c, m, dirty, dlv, start), _bus_days(exp, mode))
         except Exception as e:  # noqa: BLE001  行の誤りはその行のMessageに出す
             row = [""] * (board.TRADE_COLUMNS - 1) + [str(e)]
         out.append(row)
@@ -216,7 +222,7 @@ _trade_cache: Dict[tuple, tuple] = {}
 _BLANK_TRADE = ["", "", "", "", "", ""]
 
 
-def _trade_row(option_type, strike: float, ric: str, futures_ric: str, expiry: date, d: date) -> list:
+def _trade_row(option_type, strike: float, ric: str, futures_ric: str, expiry: date, d: date, mode: str) -> list:
     since = datetime.datetime.combine(board.previous_business_day(d), board.NIGHT_SESSION_START)
     trade = tick_source.last_trade(ric, since, udf_common._now())
     if trade is None:
@@ -225,7 +231,7 @@ def _trade_row(option_type, strike: float, ric: str, futures_ric: str, expiry: d
     if fut_trade is None:
         return [trade.time, trade.price, _blank_if_none(trade.size), "", "", "No futures trade before the trade time"]
     fut = fut_trade.price
-    days = term.remaining_days(trade.time, expiry)
+    days = term.remaining_days(trade.time, expiry, mode=mode)
     vol = board.trade_vol(option_type, fut, strike, trade.price, days / term.TRADING_DAYS)
     return [trade.time, trade.price, _blank_if_none(trade.size), fut, _blank_if_none(vol),
             "" if vol is not None else "No vol (premium at or below intrinsic)"]
@@ -239,16 +245,17 @@ def _blank_if_none(value):
 @xw.arg("strikes", ndim=1)
 @xw.arg("rics", ndim=1)
 @xw.arg("volumes", ndim=1)
-def FutOptTrades(option_type, strikes, rics, volumes, futures_ric, expiry, trade_date) -> List[list]:
+def FutOptTrades(option_type, strikes, rics, volumes, futures_ric, expiry, time_decay, trade_date) -> List[list]:
     """
     行ごとの、今日の最後の約定の [Time(JST), Price, Size, Futures(約定の直前の先物の約定値), Price vol(%/年), Message]。
     LSEGのティックの履歴を読む(engine/common/tick_source.py。前営業日の夜間取引の始まりから今まで)。今日の出来高
     (volumes、RtGetの ACVOL_1)が0・空欄の行は読まずに空欄。出来高が変わった行だけ読み直す(それ以外は前の結果)。
-    価格ボラは約定時の先物と残りの営業日数(約定時刻から満期の15時まで)でBlack式(割引なし)から逆算。
+    価格ボラは約定時の先物と残りの営業日数(約定時刻から数える。数え方は time_decay = TimeDecay)でBlack式(割引なし)から逆算。
     bp volへの換算はシートの式(板と同じ Fwd clean・DD)。行の誤りはその行の Message に出す。
     strikes・rics・volumes: 縦の範囲(行をそろえる)。futures_ric: 原資産の先物のRIC。trade_date: TradeDate(今日だけ)。
     """
     d = _live_date(trade_date)
+    mode = term.parse_mode(time_decay)
     exp = _date(expiry, "取引最終日(Expiry)")
     pricer.parse_option_type(option_type)
     if udf_common._is_blank(futures_ric):
@@ -264,11 +271,11 @@ def FutOptTrades(option_type, strikes, rics, volumes, futures_ric, expiry, trade
         if strike is None or vol is None or udf_common._is_blank(ric):
             out.append(list(_BLANK_TRADE))
             continue
-        key = (str(ric).strip().upper(), vol, fric.upper(), d)
+        key = (str(ric).strip().upper(), vol, fric.upper(), d, mode)
         hit = _trade_cache.get(key)
         if hit is None or (hit[1] and now - hit[0] > _TRADE_RETRY):
             try:
-                row, failed = _trade_row(option_type, strike, str(ric).strip(), fric, exp, d), False
+                row, failed = _trade_row(option_type, strike, str(ric).strip(), fric, exp, d, mode), False
             except Exception as e:  # noqa: BLE001  LSEGの失敗はその行のMessageに出す
                 row, failed = ["", "", "", "", "", f"LSEG: {e}"], True
             _trade_cache[key] = hit = (now, failed, row)
