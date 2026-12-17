@@ -49,11 +49,11 @@ RECEIVE_AREAS: Dict[str, Dict[str, Area]] = {
     "SwapAnalysis.xlsm": {"Control": "B3"},
     "BondOption.xlsm": {"Control": "B3"},
     # 会社のリスク・約定・保有銘柄のシートをそのまま貼る生シート(全行)、取引日(Control!B3)、
-    # 日中の取引の入力(PositionシートのB44:J93)。値は消し、数式だけ残す。Setupの列名・
+    # 日中の取引の入力(PositionシートのM80:U129)。値は消し、数式だけ残す。Setupの列名・
     # dataset名・テナーの対応(黄色のセル)は社内データではないので残す(毎回入れ直さずに済むように。ユーザー指示 2026-11-03)
     "PositionSheet.xlsm": {
         "Raw_IR": 1, "Raw_IRVOL": 1, "Raw_Swaption": 1, "Raw_BondOption": 1, "Raw_JGB": 1, "Control": "B3",
-        "Position": "B44:J93",
+        "Position": "M80:U129",
     },
     "LiveScreen.xlsm": {},
     "FutOption.xlsm": {"Control": "B3"},
@@ -126,6 +126,7 @@ UDF_MODULES = (
     ROOT / "engine" / "fut_option" / "udf.py",
     ROOT / "engine" / "common" / "calendar_udf.py",
     ROOT / "engine" / "common" / "live_udf.py",
+    ROOT / "engine" / "common" / "pca_udf.py",
     ROOT / "engine" / "common" / "status_udf.py",
 )
 
