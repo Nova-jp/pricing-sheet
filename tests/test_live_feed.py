@@ -68,6 +68,8 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual([r[0] for r in vol.rows], swaption_source.labels())  # 朝バッチの格子と同じ
         self.assertEqual(sorted({r[0].split("x")[1] for r in vol.rows}), sorted(swaption_source.TENORS))
         self.assertEqual(vol.curve, "swap")
+        jgb = {d.name: d for d in config.datasets}["jgb"]
+        self.assertEqual(jgb.rows, tuple((f"{n}Y", f"JP{n}YT=RR") for n in (2, 5, 10, 20, 30, 40)))
         self.assertEqual(config.timing.stale_after_sec, 10)
 
     def test_totan_datasets_have_the_same_tickers(self):
@@ -165,6 +167,21 @@ class DatasetFeedTest(unittest.TestCase):
         self.vol.on_refresh({"PRIMACT_1": 29.0}, R1)
         self.assertEqual(self.vol.rows()[0][2], 29.0)
         self.assertEqual(self.vol.bad(), {})
+
+    def test_jgb_rows_are_simple_yield_mid_and_the_current_bond(self):
+        # 単利のミッド(RT_YIELD_1・SEC_YLD_1)、中身の銘柄のRIC(BKGD_REF)から銘柄コード、償還日、クーポン
+        ds = parse_config({"datasets": [{"name": "jgb", "kind": "jgb", "rows": [
+            ["10Y", "JP10YT=RR"], ["2Y", "JP2YT=RR"]]}]}).datasets[0]
+        feed = DatasetFeed(ds)
+        feed.on_refresh({"RT_YIELD_1": 2.684, "SEC_YLD_1": 2.66, "BID": 2.695, "ASK": 2.673,
+                         "BKGD_REF": "JP03850067=", "MATUR_DATE": "2036-09-20", "COUPN_RATE": 2.8}, "JP10YT=RR")
+        self.assertEqual(feed.rows(), [
+            ["10Y", (2.684 + 2.66) / 2, "JB385", datetime(2036, 9, 20), 2.8],
+            ["2Y", None, None, None, None],  # まだ届いていない
+        ])
+        # 片側だけの気配は空欄。新発でカレントが替われば銘柄コードも替わる
+        feed.on_update({"SEC_YLD_1": None, "BKGD_REF": "JP03860067="}, "JP10YT=RR")
+        self.assertEqual(feed.rows()[0][1:3], [None, "JB386"])
 
     def test_not_found_ric_is_bad(self):
         self.vol.on_status({"State": {"Data": "Suspect", "Stream": "Closed", "Code": "NotFound",
