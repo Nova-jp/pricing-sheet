@@ -22,6 +22,7 @@ import numpy as np  # noqa: E402
 import QuantLib as ql  # noqa: E402
 
 from engine.common import udf_common  # noqa: E402
+from engine.common import pca_udf  # noqa: E402
 from engine.pca import udf  # noqa: E402
 from engine.common.history import SWAP, VOL, load_history, parse_dataset  # noqa: E402
 from engine.common.pca import (  # noqa: E402
@@ -263,7 +264,7 @@ class PcaGridTest(unittest.TestCase):
     def _grid(self, settings, today=DAYS[-1]):
         history = _history()
         udf._estimate_cached.cache_clear()
-        with mock.patch.object(udf, "load_history", return_value=history),                 mock.patch.object(udf_common, "_db_key", return_value=1),                 mock.patch.object(udf_common, "_today", return_value=today):
+        with mock.patch.object(pca_udf, "load_history", return_value=history),                 mock.patch.object(udf_common, "_db_key", return_value=1),                 mock.patch.object(udf_common, "_today", return_value=today):
             return history, udf.PcaGrid(LABELS, settings)
 
     def test_cases(self):
@@ -308,7 +309,7 @@ class PcaGridTest(unittest.TestCase):
         # PcaModelの列は PcaGridの「銘柄」以降と同じ [Label, Mean, Scale, Std, PC1, …]
         history = _history()
         udf._estimate_cached.cache_clear()
-        with mock.patch.object(udf, "load_history", return_value=history),                 mock.patch.object(udf_common, "_db_key", return_value=1):
+        with mock.patch.object(pca_udf, "load_history", return_value=history),                 mock.patch.object(udf_common, "_db_key", return_value=1):
             table = udf.PcaModel(LABELS, "Level", "No", 10, window_end=DAYS[-6])
         self.assertEqual(table[0], udf.GRID_HEADER[6:] + [f"PC{j + 1}" for j in range(len(LABELS))])
         model = _est(history, LEVEL, 10, DAYS[-6])
@@ -320,7 +321,7 @@ class PcaGridTest(unittest.TestCase):
         history = _history()
         udf._estimate_cached.cache_clear()
         udf._resid_std_cached.cache_clear()
-        with mock.patch.object(udf, "load_history", return_value=history),                 mock.patch.object(udf_common, "_db_key", return_value=1),                 mock.patch.object(udf_common, "_today", return_value=DAYS[-1]):
+        with mock.patch.object(pca_udf, "load_history", return_value=history),                 mock.patch.object(udf_common, "_db_key", return_value=1),                 mock.patch.object(udf_common, "_today", return_value=DAYS[-1]):
             rows = udf.PcaGridResidStd(LABELS, settings, [1, "", 3], 20)
             grid = udf.PcaGrid(LABELS, settings)
             single = udf.PcaResidStd(LABELS, "Change", "Yes", 8, 3, DAYS[-1], 20)
@@ -348,7 +349,7 @@ class PcaWindowTest(unittest.TestCase):
     def _window(self, today, window_end):
         history = _history()
         udf._estimate_cached.cache_clear()
-        with mock.patch.object(udf, "load_history", return_value=history), \
+        with mock.patch.object(pca_udf, "load_history", return_value=history), \
                 mock.patch.object(udf_common, "_db_key", return_value=1), \
                 mock.patch.object(udf_common, "_today", return_value=today):
             return dict(udf.PcaWindow(LABELS, "Level", "No", 10, window_end))
@@ -376,7 +377,7 @@ class PcaActualTest(unittest.TestCase):
     """復元日は必須。今日ならRealTimeのライブの値、過去の日付ならDBのその日の引け値。"""
 
     def _info(self, recon_date, today=DAYS[-1], real_time=None):
-        with mock.patch.object(udf, "load_history", return_value=_history()), \
+        with mock.patch.object(pca_udf, "load_history", return_value=_history()), \
                 mock.patch.object(udf_common, "_today", return_value=today):
             return dict(udf.PcaActualInfo(LABELS, "Level", recon_date, real_time))
 

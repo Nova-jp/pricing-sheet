@@ -31,7 +31,7 @@ import QuantLib as ql
 
 from engine.common.conventions import CALENDAR, forward_start_date
 from engine.common.curve import spot_date_for
-from engine.common.forward import ForwardPricer, last_date
+from engine.common.forward import ForwardPricer, label_name, last_date, live_terms, parse_label  # noqa: F401(fwd/udf・テストが使う)
 from engine.common.swap_pricer import swap_dates
 from engine.common.terms import STANDARD, SwapTerms
 
@@ -40,7 +40,6 @@ FIXED = "FIXED"
 ROLLING = "ROLLING"
 MODES = (CMT, FIXED, ROLLING)
 
-_LABEL = re.compile(r"^(\d+[MY])X?(\d+[MY])$")
 _HORIZON_MARGIN = timedelta(days=40)  # カーブを読む範囲の余裕(満期日の休日調整分)
 
 
@@ -48,20 +47,6 @@ class CurveSource(Protocol):
     def dates(self) -> List[date]: ...
 
     def load(self, as_of_date: date, until: Optional[date] = None): ...
-
-
-def parse_label(label) -> Tuple[str, str]:
-    """「N先M年」(例 5y5y・1y1y。5Yx5Yも可)→ ("5Y", "5Y")。"""
-    m = _LABEL.match(str(label).strip().upper().replace(" ", ""))
-    if m is None:
-        raise ValueError(f"銘柄は「何年先+何年」で指定してください(例 5y5y・1y1y): {label!r}")
-    return m.group(1), m.group(2)
-
-
-def label_name(label) -> str:
-    """表示用の名前(例 5y5y)。"""
-    start, tail = parse_label(label)
-    return f"{start}{tail}".lower()
 
 
 def parse_mode(value) -> str:
@@ -160,9 +145,3 @@ def compute(curves: CurveSource, labels: Sequence[str], base_date: date) -> FwdH
             prev[m] = [pricer.rate(t) for t in next_terms[m]]
         today_terms = next_terms
     return series
-
-
-def live_terms(labels: Sequence[str], as_of_date: date) -> List[SwapTerms]:
-    """ライブ(今日のカーブ)で評価する取引(今日のスポット日+N年からM年。基準日=今日の3方式と同じ取引)。"""
-    spot = spot_date_for(as_of_date)
-    return [SwapTerms(forward_start_date(spot, e), STANDARD, tenor=t) for e, t in map(parse_label, labels)]

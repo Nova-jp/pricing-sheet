@@ -30,7 +30,7 @@ from engine.common.historical_store import HistoricalStore
 from engine.common.option.swaption import convert as swaption
 from engine.common.option.term import parse_mode
 from engine.common.udf_common import _is_blank, _to_date
-from engine.position import (bond_options, bonds, forwards, futures_options, intraday, jgb_curve,
+from engine.position import (bond_options, bonds, forwards, futures_options, intraday, jgb_curve, market_view,
                              pillars as grid_pillars, swaptions, trades, vega)
 
 
@@ -740,3 +740,74 @@ def PosBondRiskGrid(codes, faces, price_gammas, pillars, real_time_range, base_d
 
     return _cached("grid", (_freeze([codes, faces, price_gammas, theta_column]), labels, _freeze(real_time_range), d),
                    compute)
+
+
+# ---- 下段のマーケットの枠(ASW・Fwd。docs/position.md の「マーケットの枠」) ----
+
+def _asw_convention(value) -> str:
+    conv = str(value).strip().upper()
+    if conv not in market_view.asw.MMS_CONVENTIONS:
+        raise ValueError(f"PA/SAのどちらかを指定してください: {value!r}")
+    return conv
+
+
+@xw.func
+@xw.arg("codes", ndim=1)
+@xw.arg("maturities", ndim=1)
+@xw.arg("coupons", ndim=1)
+@xw.arg("yields", ndim=1)
+@xw.arg("real_time_range", ndim=2)
+def PosAswRates(codes, maturities, coupons, yields, real_time_range, convention, valuation_date) -> List[list]:
+    """カレント等の行ごとの見出し行 [Compound (%), MMS (%), ASW (bp), Message]。ASW = 現物の複利 − MMS
+    (engine/position/market_view.py、定義は朝バッチの asw_quotes と同じ)。
+    codes・maturities・coupons: フィード("jgb")の銘柄コード・償還日・利率(%)。yields: 使う単利(%、上書きを反映した値)。
+    real_time_range: フラグ/Ticker/Value のカーブの範囲。valuation_date: 評価日(TradeDate。今日ならライブのカーブ)。
+    convention: MMSの固定側の頻度(PA/SA)。銘柄コードが空欄の行は空欄、計算できない行はMessageに理由。"""
+    conv = _asw_convention(convention)
+    cols = [list(v or []) for v in (codes, maturities, coupons, yields)]
+    if len({len(c) for c in cols}) != 1:
+        raise ValueError("銘柄コード・償還日・利率・単利の行数が違います")
+    rows = [[c, _to_date(m), _optional_number(cp, "利率"), _optional_number(y, "単利")] for c, m, cp, y in zip(*cols)]
+    d = udf_common._required_date(valuation_date)
+
+    def compute():
+        return [list(market_view.ASW_HEADER)] + market_view.asw_rows(
+            lambda: udf_common._market(real_time_range, d).base, rows, conv)
+
+    return _cached("asw_rates", (_freeze(rows), conv, _freeze(real_time_range), d), compute)
+
+
+@xw.func
+@xw.arg("codes", ndim=1)
+def PosCloseAsw(codes, convention, base_date) -> List[list]:
+    """銘柄コード(JB380の形)ごとの基準日の引けのASW(bp、DBの asw_quotes。朝バッチが計算した値)の縦1列。
+    空欄の行・DBにその日の値が無い銘柄は空欄。"""
+    conv = _asw_convention(convention)
+    d = _base_date(base_date)
+    out = []
+    with udf_common._historical_store() as store:
+        for code in list(codes or []):
+            if _is_blank(code):
+                out.append([""])
+                continue
+            q = store.asw_quotes_for(market_view.bond_code(code), d, d).get(d)
+            out.append([""] if q is None else [(q.pa if conv == "PA" else q.sa) * 100.0])
+    return out
+
+
+@xw.func
+@xw.arg("labels", ndim=1)
+@xw.arg("real_time_range", ndim=2)
+def PosForwardRates(labels, real_time_range, valuation_date, terms_date) -> List[list]:
+    """Fwd(NyMy、例 1y1y)ごとのFwdスワップレート(%、labelsと同じ並びの縦1列。空欄の行は空欄)。
+    取引は terms_date(TradeDate)のスポット日+N年から M年の標準のOIS(分析ブックの FwdLive と同じ)。
+    それを valuation_date のカーブで評価する: 今は TradeDate(ライブ)、引けは BaseDate と基準日のカーブの範囲
+    (MarketのCloseCurve)を渡す(同じ取引なので差に1日分のロールダウンが入らない)。"""
+    cells = list(labels or [])
+    names = [market_view.label_name(v) for v in cells if not _is_blank(v)]
+    if not names:
+        raise ValueError("Fwdの銘柄を1つ以上入れてください(例 1y1y)")
+    start = udf_common._required_date(terms_date, "取引の基準日(TradeDate)")
+    market = udf_common._market(real_time_range, valuation_date).base
+    rates = iter(market_view.forward_rates(market, names, start))
+    return [[""] if _is_blank(v) else [next(rates)] for v in cells]
