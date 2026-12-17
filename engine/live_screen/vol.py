@@ -7,9 +7,10 @@ ql.bachelierBlackFormulaImpliedVol)。UDFが返すのは σ√T と日数だけ�
 Excelの数式にする(四則演算):
   ノーマルvol(営業日) = σ√T / √営業日数 × √252     BP vol(営業日) = σ√T / √営業日数   (bp/日)
   ノーマルvol(暦日)   = σ√T / √暦日数 × √365       BP vol(暦日)   = σ√T / √暦日数     (bp/日)
-  - 営業日数は満期までの残り(engine/common/option/term.py。ライブは日中の残りも減らす)で、営業日ベースの値は
-    フィード(LiveQuotes("vol"))のvolと同じになる。
-  - 暦日数 = 満期日 − 取引日(Traditionのvolと同じ T = 暦日/365。convert.calendar_factor と同じ数え方)。
+  - 営業日数・暦日数は Controlシートの TimeDecay で数える(engine/common/option/term.py)。
+    Continuous: 営業日数は満期日の15時までの残り(日中の残りも減らす。営業日ベースの値はフィードの
+    LiveQuotes("vol")のvolと同じ)、暦日数 = 満期日 − 取引日(Traditionのvolと同じ T = 暦日/365)。
+    Daily: 営業日数 = 今日から満期日までの営業日数(両端を含む)、暦日数 = 満期日 − 取引日 + 1。
 """
 
 from datetime import date, datetime
@@ -23,13 +24,13 @@ from engine.common.option.swaption.convert import PremiumConverter, expiry_date
 
 class ExpiryDays(NamedTuple):
     expiry: date  # 満期日
-    business_days: float  # 満期までの残りの営業日数(now 時点)
-    calendar_days: int  # 満期日 − 取引日(暦日)
+    business_days: float  # 満期までの残りの営業日数(now 時点。mode で数える)
+    calendar_days: float  # 暦日数(Continuous: 満期日 − 取引日、Daily: 満期日 − 取引日 + 1)
 
 
-def expiry_days(trade_date: date, now: term.When, expiry: str) -> ExpiryDays:
+def expiry_days(trade_date: date, now: term.When, expiry: str, mode: str = term.CONTINUOUS_MODE) -> ExpiryDays:
     end = expiry_date(trade_date, str(expiry).strip().upper())
-    return ExpiryDays(end, term.remaining_days(now, end), (end - trade_date).days)
+    return ExpiryDays(end, term.remaining_days(now, end, mode=mode), term.calendar_days(trade_date, end, mode=mode))
 
 
 def stdev_grid(

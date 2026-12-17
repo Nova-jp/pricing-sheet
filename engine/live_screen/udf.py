@@ -17,7 +17,7 @@ LiveScreen.xlsm(スワップとボラのリアルタイムの画面)のUDF。
   - SwapDateGrid      : 取引日×テナーの起算日・満期日・長さ・前の営業日との長さの差(Datesシート)
   - SwapLengthAdjust  : テナーごとの日数の調整幅(Swapシート。定義は engine/live_screen/day_length.py)
   - SwaptionStdevGrid : 満期×原資産のプレミアム → σ√T(Volシート。定義は engine/live_screen/vol.py)
-  - SwaptionExpiryDays: 満期ごとの満期日・残りの営業日数・暦日数(Volシート)
+  - SwaptionExpiryDays: 満期ごとの満期日・残りの営業日数・暦日数(Volシート。数え方は ControlのTimeDecay)
 """
 
 import datetime
@@ -26,6 +26,7 @@ from typing import List
 import xlwings as xw
 
 from engine.common import udf_common
+from engine.common.option import term
 from engine.common.udf_common import _is_blank
 from engine.live_screen import day_length, vol
 
@@ -157,19 +158,22 @@ def SwaptionStdevGrid(rates, expiries, tenors, premiums, trade_date) -> List[lis
 @xw.func
 @xw.arg("expiries", ndim=1)
 @xw.arg("premiums", ndim=2)
-def SwaptionExpiryDays(expiries, premiums, trade_date) -> List[list]:
+def SwaptionExpiryDays(expiries, premiums, time_decay, trade_date) -> List[list]:
     """
-    満期ごとの [Expiry(満期日), Bus days(満期の15時までの残りの営業日数、日中の残りも減らす), Cal days(満期日−今日)]。
+    満期ごとの [Expiry(満期日), Bus days(満期までの残りの営業日数), Cal days(暦日数)]。数え方は time_decay(TimeDecay):
+    Continuous = 満期の15時までの営業日数(日中の残りも減らす)・満期日−今日、Daily = 今日から満期日までの営業日数
+    (両端を含む)・満期日−今日+1(engine/common/option/term.py)。
     premiums: プレミアムの範囲。値は使わず、プレミアムが届くたびに残りの営業日数を数え直すために渡す。
-    trade_date: TradeDate(今日だけ。_live_date。日中の残りは今の時刻で数える)。
+    trade_date: TradeDate(今日だけ。_live_date。Continuous の日中の残りは今の時刻で数える)。
     """
     today = _live_date(trade_date)
+    mode = term.parse_mode(time_decay)
     now = udf_common._now()
     out = []
     for e in _labels(expiries):
         if not e:
             out.append(["", "", ""])
             continue
-        d = vol.expiry_days(today, now, e)
+        d = vol.expiry_days(today, now, e, mode)
         out.append([d.expiry, d.business_days, d.calendar_days])
     return out or [[""]]

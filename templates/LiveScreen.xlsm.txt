@@ -6,6 +6,7 @@ sheet Vol
 # 定義名
 name DATES_Center = IF(DATES_CenterIn="",TradeDate,DATES_CenterIn)
 name DATES_CenterIn = Dates!$B$1
+name TimeDecay = Control!$B$8
 name TradeDate = Control!$B$4
 # Control
 Control!A1 : "Control"
@@ -20,6 +21,10 @@ Control!C5 : "Morning batch run that the DB had when the trade date was entered.
 Control!A6 : "Status"
 Control!B6 = DataStatus(B3,B5)
 Control!C6 : "Not OK = red. After running the morning batch, re-enter the trade date (even the same date)."
+Control!A8 : "Time decay"
+Control!B8 : "Continuous"
+Control!C8 : "How to count the time to expiry for every option calculation in this book. Continuous = business days to the expiry day's 15:00, decreasing during the day by the clock. Daily = business days from today to the expiry day inclusive (1 on the expiry day), by the date only. Both annualize by 252."
+Control!B8 validation list: "Continuous,Daily"
 Control!B6 format cellIs notEqual: "OK"
 # Swap
 Swap!A1 : "Swap (live)"
@@ -209,7 +214,7 @@ Vol!S4 : "Cal days"
 Vol!A5 : "1M"
 Vol!B5:N17 = IFERROR(_xll.RtGet("IDN","JPY"&$A5&B$4&"TOATM=TRDT","PRIMACT_1"),"")
 Vol!P5 : "1M"
-Vol!Q5 = SwaptionExpiryDays($A$5:$A$17,$B$5:$N$17,TradeDate)
+Vol!Q5 = SwaptionExpiryDays($A$5:$A$17,$B$5:$N$17,TimeDecay,TradeDate)
 Vol!A6 : "3M"
 Vol!P6 : "3M"
 Vol!A7 : "6M"
