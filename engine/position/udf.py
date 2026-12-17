@@ -30,7 +30,8 @@ from engine.common.historical_store import HistoricalStore
 from engine.common.option.swaption import convert as swaption
 from engine.common.option.term import parse_mode
 from engine.common.udf_common import _is_blank, _to_date
-from engine.position import bond_options, bonds, forwards, futures_options, intraday, swaptions, trades, vega
+from engine.position import (bond_options, bonds, forwards, futures_options, intraday, pillars as grid_pillars,
+                             swaptions, trades, vega)
 
 
 def _labels(values) -> Tuple[str, ...]:
@@ -53,8 +54,9 @@ def _rows(table) -> List[list]:
 
 
 def _deltas_row(deltas: dict, pillars: Tuple[str, ...]) -> list:
-    """{カーブのラベル(小文字): デルタ} → ピラーの並び(カーブに使っていないピラーは0)。"""
-    return [float(deltas.get(p.lower(), 0.0)) for p in pillars]
+    """{カーブのラベル(小文字): デルタ} → ピラーの並び(カーブに使っていないピラーは0)。並びに無いテナー(4M等)は
+    長さがそれ以上で一番短いピラーにまとめる(engine/position/pillars.py)。"""
+    return grid_pillars.rebucket(deltas, pillars)
 
 
 def _blank_row(n: int) -> list:
@@ -323,7 +325,8 @@ def PosIntradayRisk(trade_table, pillars, real_time_range, valuation_date=None) 
             out.append([
                 r.rate, "" if r.pv is None else r.pv,
                 sum(_deltas_row(r.deltas, labels)), sum(_deltas_row(r.gammas, labels)),
-                r.pillar or "", "" if r.trade_move is None else r.trade_move,
+                grid_pillars.display_label(r.pillar, labels) if r.pillar and labels else (r.pillar or ""),
+                "" if r.trade_move is None else r.trade_move,
                 "" if r.product == intraday.OIS or r.trade_move is not None
                 else "約定の利回りとの差を出せません(DBに引け値がありません)",
             ])
@@ -636,22 +639,59 @@ def PosSwaptionGrid(starts, ends, deltas, gammas, pillars, real_time_range, base
 
 
 @xw.func
+@xw.arg("starts", ndim=1)
+@xw.arg("ends", ndim=1)
+@xw.arg("pillars", ndim=1)
+@xw.arg("real_time_range", ndim=2)
+def PosSwaptionPillarDeltas(starts, ends, pillars, real_time_range, base_date) -> List[list]:
+    """スワップションの行ごとの、原資産のフォワードスワップ(EffectiveDate〜EndDate、標準のOIS、基準日のカーブ)の
+    想定元本1百万円・固定受けのピラーごとのデルタ(百万円/bp)。見出し行 = pillars、行 = 入力と同じ並び。
+    行使されたときのデルタ(満期が近いもののITMの判定はメインのシート)を、シートで 想定元本 × Payer/Receiver ×
+    売買の符号 を掛けてピラーに分けるのに使う。開始日・終了日が空欄の行は空欄、エラーの行は先頭の列にメッセージ。
+    並びに無いテナーは長さがそれ以上で一番短いピラーにまとめる(engine/position/pillars.py)。"""
+    d = _base_date(base_date)
+    labels = _labels(pillars)
+    s, e = swaptions.optional(starts), swaptions.optional(ends)
+    if len(s) != len(e):
+        raise ValueError(f"EffectiveDateとEndDateの行数が違います({len(s)}行と{len(e)}行)")
+
+    def compute():
+        out: List[list] = [list(labels)]
+        for row in swaptions.unit_deltas(udf_common._market(real_time_range, d), s, e):
+            if row is None:
+                out.append(_blank_row(len(labels)))
+            elif isinstance(row, Exception):
+                out.append([str(row)] + _blank_row(len(labels) - 1))
+            else:
+                out.append(_deltas_row(row, labels))
+        return out
+
+    return _cached("swaption_pillar_deltas", (_freeze([s, e]), labels, _freeze(real_time_range), d), compute)
+
+
+@xw.func
 @xw.arg("codes", ndim=1)
 @xw.arg("real_time_range", ndim=2)
-def PosBondOptPillars(codes, real_time_range, base_date) -> List[list]:
+@xw.arg("pillars", ndim=1)
+def PosBondOptPillars(codes, real_time_range, base_date, pillars=None) -> List[list]:
     """現物オプションの行ごとの [Pillar, dP, d2P](見出し行つき)。原資産の銘柄を載せるピラーと、額面100円あたりの
     複利1bpの単価の変化・2階(基準日のDB、PosBondRiskGridと同じ値)。Expiryシートの行使されたときのデルタ・
-    ストライクまでの距離(bp)に使う。銘柄が空欄の行は空欄、エラーの行はPillarの列にメッセージ。"""
+    ストライクまでの距離(bp)に使う。銘柄が空欄の行は空欄、エラーの行はPillarの列にメッセージ。
+    pillars: グリッドのピラーの並び(省略可)。渡すと、並びに無いテナー(4M等)を長さがそれ以上で一番短いピラーに
+    まとめた名前にする(engine/position/pillars.py)。省略するとカーブのテナーのまま。"""
     d = _base_date(base_date)
     code_column = _column(codes)
+    labels = _labels(pillars)
 
     def compute():
         curves = udf_common._market(real_time_range, d)
         with udf_common._historical_store() as store:
             rows = bond_options.row_pillars(curves, store, code_column)
+        if labels:
+            rows = [[grid_pillars.display_label(r[0], labels)] + r[1:] if r[1] != "" else r for r in rows]
         return [list(bond_options.ROW_PILLAR_HEADER)] + rows
 
-    return _cached("pillars", (_freeze([code_column]), _freeze(real_time_range), d), compute)
+    return _cached("pillars", (_freeze([code_column]), labels, _freeze(real_time_range), d), compute)
 
 
 @xw.func

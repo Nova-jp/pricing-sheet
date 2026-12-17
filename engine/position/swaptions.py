@@ -63,6 +63,25 @@ def rate_rows(curves: CurveSet, starts: Sequence, ends: Sequence) -> List[list]:
     return rows
 
 
+def unit_deltas(curves: CurveSet, starts: Sequence, ends: Sequence) -> List[object]:
+    """行ごとの、想定元本1百万円・固定受けの原資産のスワップのピラーごとのデルタ {カーブのラベル: 百万円/bp}。
+    開始日・終了日が空欄の行はNone、エラーの行は例外オブジェクト。"""
+    out: List[object] = []
+    jobs = []
+    for i, (s, e) in enumerate(zip(starts, ends)):
+        if _is_blank(s) and _is_blank(e):
+            out.append(None)
+            continue
+        try:
+            jobs.append((i, _unit_params(curves, *_dates(s, e))))
+            out.append(None)
+        except Exception as ex:  # 行ごとにメッセージを出して他の行は続ける
+            out.append(ex)
+    for (i, _), deltas in zip(jobs, bucketed_deltas(curves, [p for _, p in jobs]) if jobs else []):
+        out[i] = dict(deltas)
+    return out
+
+
 def pillar_split(curves: CurveSet, starts: Sequence, ends: Sequence, deltas: Sequence,
                  gammas: Sequence) -> Dict[str, List[float]]:
     """デルタが入った行(空欄は飛ばす = 外さない行)の会社のデルタ・ガンマを、原資産のスワップの形でピラーに分けて
