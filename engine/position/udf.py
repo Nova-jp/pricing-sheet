@@ -215,6 +215,20 @@ def PosBusinessDaysTo(trade_date, dates) -> List[list]:
 
 
 @xw.func
+def PosBusinessDates(trade_date, count) -> List[list]:
+    """取引日から count 個の営業日(ql.Japan。1行目 = 取引日、k行目 = 取引日の k−1 営業日後)の縦1列。
+    StrikeMapシートの行(満期の日付)。各日の`PosBusinessDaysTo`は行の番号(0始まり)と一致する。"""
+    d = _to_date(trade_date)
+    if d is None:
+        raise ValueError("取引日を入れてください(ControlのTradeDate)")
+    n = _number(count, "count")
+    if n < 1 or n != int(n):
+        raise ValueError(f"countは1以上の整数にしてください: {count!r}")
+    a = ql.Date.from_date(d)
+    return [[CALENDAR.advance(a, k, ql.Days).to_date()] for k in range(int(n))]
+
+
+@xw.func
 @xw.arg("datasets", ndim=1)
 @xw.arg("expiries", ndim=1)
 @xw.arg("tails", ndim=1)

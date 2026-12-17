@@ -342,6 +342,14 @@ class CloseRatesTest(unittest.TestCase):
             udf.PosExpiryCutoff(None, 1)
         out = udf.PosBusinessDaysTo(friday, [friday, date(2026, 10, 13), None, date(2026, 10, 8)])
         self.assertEqual(out, [[0], [1], [""], [-1]])
+        dates = udf.PosBusinessDates(friday, 3)
+        self.assertEqual(dates, [[friday], [date(2026, 10, 13)], [date(2026, 10, 14)]])  # 10/12(スポーツの日)を飛ばす
+        self.assertEqual(udf.PosBusinessDaysTo(friday, [r[0] for r in dates]), [[0], [1], [2]])
+        for bad in (0, 1.5, "x"):
+            with self.assertRaises(ValueError):
+                udf.PosBusinessDates(friday, bad)
+        with self.assertRaises(ValueError):
+            udf.PosBusinessDates(None, 3)
 
     def test_company_vega_grid_udf(self):
         out = udf.PosVegaGrid(["A", "A"], ["1M", "3D"], ["1Y", "1Y"], [2e6, 1e6], "A", ["1W", "2W", "1M"], ["1Y"])
