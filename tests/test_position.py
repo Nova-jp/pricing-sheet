@@ -145,6 +145,57 @@ class BondRiskTest(unittest.TestCase):
         self.assertAlmostEqual(sum(g[0] for g in grid[1:]), rows[1][col["Delta"]] + rows[2][col["Delta"]])
 
 
+class JgbCurveTest(unittest.TestCase):
+    """CurveMapの点: 最新の引けの日の銘柄だけ、複利は現物のリスクと同じ、受渡日までに償還する銘柄は出さない。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = HistoricalStore(Path(self.tmp.name) / "historical.db")
+        thursday = FRIDAY - datetime.timedelta(days=1)
+        self.store.save_jgb_bonds([
+            JgbRecord("JB999", "JP09990067=", "XX", 1.7, date(2035, 9, 20)),
+            JgbRecord("JN999", "JP09990042=", "YY", 0.5, date(2028, 3, 1)),  # 前の日の引けしかない
+            JgbRecord("JX23", "JP00230068=", "ZZ", 2.5, date(2036, 6, 20)),
+            JgbRecord("JN998", "JP09980042=", "WW", 0.1, date(2026, 9, 28)),  # 受渡日(9/28)に償還
+            JgbRecord("JB99", "JP00990067=", "VV", 0.8, date(2034, 3, 20)),  # 回号が小さい10年(カレントでない)
+        ])
+        self.store.save_jgb_closes([
+            JgbClose(FRIDAY, "JB999", 1.700), JgbClose(FRIDAY, "JX23", 2.815), JgbClose(FRIDAY, "JN998", 0.1),
+            JgbClose(FRIDAY, "JB99", 1.5), JgbClose(thursday, "JN999", 0.9),
+        ])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_curve_rows(self):
+        with mock.patch.object(udf_common, "_historical_store", lambda: self.store):
+            udf._bond_cache.clear()
+            rows = udf.PosJgbCurve(FRIDAY)
+        self.assertEqual(rows[0], ["Code", "Kind", "Maturity", "Years", "Simple", "Compound", "Close date", "Current"])
+        rows = rows[:1] + [r for r in rows[1:] if r[0] != "JB99"]
+        self.assertEqual([r[0] for r in rows[1:]], ["JB999", "JX23"])  # 償還日の順
+        self.assertEqual([r[1] for r in rows[1:]], ["10Y", "30Y"])
+        self.assertEqual([r[7] for r in rows[1:]], [True, True])  # 年限ごとに回号が一番大きい銘柄
+        with self.store:
+            risk = bonds.bond_risk(self.store, bonds.BondPosition("JB999", 1.0), FRIDAY)
+        jb = rows[1]
+        self.assertEqual(jb[4], 1.7)
+        self.assertAlmostEqual(jb[5], risk.compound_yield, places=12)
+        self.assertAlmostEqual(jb[3], bond.years_to_maturity(bond.Jgb(1.7, date(2035, 9, 20)), date(2026, 9, 28)))
+        self.assertEqual(jb[6], FRIDAY)
+        with mock.patch.object(udf_common, "_historical_store", lambda: self.store):
+            jb99 = [r for r in udf.PosJgbCurve(FRIDAY) if r[0] == "JB99"][0]
+        self.assertFalse(jb99[7])
+
+    def test_no_close(self):
+        with mock.patch.object(udf_common, "_historical_store", lambda: self.store):
+            udf._bond_cache.clear()
+            with self.assertRaises(ValueError):
+                udf.PosJgbCurve(date(2026, 9, 1))
+            with self.assertRaises(ValueError):
+                udf.PosJgbCurve(None)
+
+
 class TradeRiskTest(unittest.TestCase):
     def setUp(self):
         self.curves = _curves()

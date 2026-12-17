@@ -1,6 +1,7 @@
 # シートの並び
 sheet Control
 sheet Position
+sheet CurveMap
 sheet Risk
 sheet Market
 sheet Setup
@@ -1114,6 +1115,46 @@ Position!N4:N37 format dataBar
 Position!P4:P37 format dataBar
 Position!U4:U37 format dataBar
 Position!W4:W37 format dataBar
+# CurveMap
+CurveMap!A1 : "JGB curve at the close of the base date, with each bond's position delta as an arrow (Raw_JGB bonds + bond options on the bond, close of the base date). Down arrow = long (delta < 0), up = short."
+CurveMap!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Close date: "&IFERROR(TEXT(INDEX(ANCHORARRAY($Z$5),2,7),"yyyy-mm-dd"),"?")
+CurveMap!A3 : "Max arrow (bp)"
+CurveMap!B3 : 40
+CurveMap!C3 : "Length of the longest arrow on the yield axis (bp). The others are in proportion to their delta."
+CurveMap!A4 : "Largest |delta| (mn/bp)"
+CurveMap!B4 = IFERROR(MAX(ABS(ANCHORARRAY($AL$6))),0)
+CurveMap!C4 : "The bond with this delta gets the longest arrow."
+CurveMap!Z4 : "Calc: PosJgbCurve (all bonds with a close on the close date; Current = latest issue of each kind)"
+CurveMap!AI4 : "Chart data. Arrow (%) = total delta / largest |delta| x max arrow / 100 (on the yield axis). Bond delta = JGB sheet, bond opt delta = BondOpt delta face x dP / 100 (mn/bp)"
+CurveMap!A5 : "Held, not on curve"
+CurveMap!B5 = LET(h,IFERROR(VSTACK(JGB!$F$6:$F$505,BondOpt!$B$6:$B$205),""),c,DROP(TAKE(ANCHORARRAY($Z$5),,1),1),SUM((h<>"")*ISNA(XMATCH(h,c))))
+CurveMap!C5 : "Bonds in JGB / BondOpt that are not on the curve (no close on the close date). They get no arrow."
+CurveMap!Z5 = PosJgbCurve(BaseDate)
+CurveMap!AI5 : "Years"
+CurveMap!AJ5 : "Bond delta"
+CurveMap!AK5 : "Bond opt delta"
+CurveMap!AL5 : "Total delta"
+CurveMap!AM5 : "Arrow (%)"
+CurveMap!AN5 : "Position y"
+CurveMap!AO5 : "2Y"
+CurveMap!AP5 : "5Y"
+CurveMap!AQ5 : "10Y"
+CurveMap!AR5 : "20Y"
+CurveMap!AS5 : "30Y"
+CurveMap!AT5 : "40Y"
+CurveMap!AV5 : "Current years"
+CurveMap!AW5 : "Current y"
+CurveMap!A6 = "Largest arrow = "&TEXT($B$4,"0.0")&" mn/bp   (down = long, up = short; dashed line = current issues)"
+CurveMap!AI6 = DROP(CHOOSECOLS(ANCHORARRAY($Z$5),4),1)
+CurveMap!AJ6 = SUMIFS(JGB!$N$6:$N$505,JGB!$F$6:$F$505,DROP(TAKE(ANCHORARRAY($Z$5),,1),1))
+CurveMap!AK6 = MAP(DROP(TAKE(ANCHORARRAY($Z$5),,1),1),LAMBDA(c,SUM(IFERROR((BondOpt!$B$6:$B$205=c)*BondOpt!$AB$6:$AB$205*BondOpt!$DZ$6:$DZ$205/100,0))))
+CurveMap!AL6 = ANCHORARRAY(AJ6)+ANCHORARRAY(AK6)
+CurveMap!AM6 = IF($B$4=0,0,ANCHORARRAY(AL6)/$B$4*$B$3/100)
+CurveMap!AN6 = IF(ANCHORARRAY(AL6)<>0,DROP(CHOOSECOLS(ANCHORARRAY($Z$5),6),1),NA())
+CurveMap!AO6:AT6 = IF(DROP(CHOOSECOLS(ANCHORARRAY($Z$5),2),1)=AO$5,DROP(CHOOSECOLS(ANCHORARRAY($Z$5),6),1),NA())
+CurveMap!AV6 = LET(t,DROP(ANCHORARRAY($Z$5),1),FILTER(CHOOSECOLS(t,4,6),CHOOSECOLS(t,8)=TRUE))
+CurveMap!B5 format cellIs greaterThan: 0
+CurveMap chart "": CurveMap!$A$6 | CurveMap!$AI$6:$AI$505 | CurveMap!$AO$6:$AO$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AP$6:$AP$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AQ$6:$AQ$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AR$6:$AR$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AS$6:$AS$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AT$6:$AT$505 | CurveMap!$AV$6:$AV$25 | CurveMap!$AW$6:$AW$25 | CurveMap!$AM$6:$AM$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AN$6:$AN$505
 # Risk
 Risk!A1 : "Risk at the close of the base date by grid pillar (sum of the calculation sheets' grids). The main sheet reads this sheet, Market and Control."
 Risk!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Units: mn/bp, mn/bp2, theta mn/bd   Close = all rows incl. near expiry; Now = Close - Near + the near rows below if ITM"

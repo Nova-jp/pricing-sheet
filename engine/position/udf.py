@@ -30,8 +30,8 @@ from engine.common.historical_store import HistoricalStore
 from engine.common.option.swaption import convert as swaption
 from engine.common.option.term import parse_mode
 from engine.common.udf_common import _is_blank, _to_date
-from engine.position import (bond_options, bonds, forwards, futures_options, intraday, pillars as grid_pillars,
-                             swaptions, trades, vega)
+from engine.position import (bond_options, bonds, forwards, futures_options, intraday, jgb_curve,
+                             pillars as grid_pillars, swaptions, trades, vega)
 
 
 def _labels(values) -> Tuple[str, ...]:
@@ -496,6 +496,25 @@ def PosJgbGrid(ids, maturities, faces, yields, pillars, base_date) -> List[list]
             deltas[key] = deltas.get(key, 0.0) + r.delta
             gammas[key] = gammas.get(key, 0.0) + r.gamma
     return [list(JGB_GRID_HEADER)] + [list(x) for x in zip(_deltas_row(deltas, labels), _deltas_row(gammas, labels))]
+
+
+@xw.func
+def PosJgbCurve(base_date) -> List[list]:
+    """
+    基準日の引けの全銘柄のカーブ(CurveMapシート。engine/position/jgb_curve.py)。
+    返り値: 見出し行 [Code, Kind, Maturity, Years, Simple, Compound, Close date, Current] + 銘柄の行(償還日の順)。
+    Kind: 年限(2Y・5Y・10Y・20Y・30Y・40Y、グラフの色分け)。Years: 受渡日(T+1)からの残存年数。
+    Simple・Compound: 引けの単利・半年複利(%)。Close date: 使った引けの日(全行で同じ。基準日以前で最新)。
+    Current: 年限ごとのカレント(回号が一番大きい銘柄)ならTRUE(グラフの補助線)。
+    矢印(銘柄ごとのデルタの合計・長さ・向き)はシートの数式。base_date: 会社のリスクの基準日。
+    """
+    d = _base_date(base_date)
+
+    def compute():
+        with udf_common._historical_store() as store:
+            return [list(jgb_curve.HEADER)] + jgb_curve.curve_rows(store, d)
+
+    return _cached("jgb_curve", (d,), compute)
 
 
 # ---------------------------------------------------------------------------
