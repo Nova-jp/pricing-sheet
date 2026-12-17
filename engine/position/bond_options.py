@@ -18,6 +18,8 @@ Bondのデルタ・ガンマとセータに足す(ユーザー決定、2026-11-1
   取引日 t0 = 基準日、スポット受渡日 = t0のT+1、行使後の受渡日 se = 約定のEffectiveDate。
   スポット単価 = 基準日の引けの単利(DB)からF1(起点 = スポット受渡日)。先渡はレポ(Setupの1セル)でF6。
   ボラ = 基準日のDBのスワップションのvol(vol_quotes)から補間 × Vol ratio(窓はSetup、BondOptionと同じ計算)。
+  T・ボラの格子の満期の軸はControlのTime decay(mode)の数え方。DBのvolは σ√T に戻して mode の日数で割り直す
+  (swaption.convert.close_vol_rows_in_mode。Continuous ならDBの値のまま)。
   HVの履歴が窓に足りないときは、ある分で計算するか比を1にして、messageに警告を出す(リスクからは抜かない。hv.py)。
 
 ■ ピラーへの分け方(チェーンルール)
@@ -79,16 +81,16 @@ def _code(value) -> str:
 
 def market_rows(
     codes: Sequence, expiries: Sequence, settles: Sequence, base_date: date, repo: Optional[float], window,
-    store, rates: hv.CurveRates, vol_rows: Sequence,
+    store, rates: hv.CurveRates, vol_rows: Sequence, mode: str = term.CONTINUOUS_MODE,
 ) -> List[list]:
     """行ごとの [利率, 償還日, 引けの単利, 引けの日付, スポット単価, 先渡clean, 先渡MD, 先渡DD, スワップションのボラ
     (bp/年), Vol ratio, T, message]。銘柄が空欄の行は空欄、行使日が基準日以前の行はmessageだけ。
     repo: レポ(%、Noneなら先渡の列はmessageだけ)。store: 開いたHistoricalStore。rates: Vol ratio用のスワップレート(fill はここで行う)。
-    vol_rows: 基準日のスワップションのvolの [銘柄(1Mx10Y), vol] の行。"""
+    vol_rows: 基準日のスワップションのvolの [銘柄(1Mx10Y), vol] の行(mode の数え方の vol)。mode: Time decay。"""
     blank = [""] * MARKET_COLUMNS
     grid_error = None
     try:
-        grid = vol.build_grid(vol_rows, base_date)
+        grid = vol.build_grid(vol_rows, base_date, mode)
         if not grid:
             raise ValueError(f"{base_date}のスワップションのvolがDBにありません")
     except ValueError as e:
@@ -156,7 +158,7 @@ def market_rows(
             errors.append(f"Vol: {grid_error}")
         else:
             try:
-                row[8] = vol.grid_vol(grid, base_date, te, jgb.maturity)
+                row[8] = vol.grid_vol(grid, base_date, te, jgb.maturity, mode)
             except Exception as e:
                 errors.append(f"Vol: {e}")
         if n_window is None:
@@ -169,7 +171,7 @@ def market_rows(
             except Exception as e:
                 errors.append(f"HV: {e}")
         try:
-            row[10] = term.option_term(base_date, te)
+            row[10] = term.option_term(base_date, te, mode)
         except Exception as e:
             errors.append(f"T: {e}")
         out.append(row + [" / ".join(errors)])

@@ -31,7 +31,7 @@ import QuantLib as ql
 
 from engine.common.conventions import CALENDAR
 from engine.common.option import term
-from engine.common.option.term import TRADING_DAYS, When, as_date, business_days
+from engine.common.option.term import CONTINUOUS_MODE, TRADING_DAYS, When, as_date, business_days
 from engine.common.swap_pricer import PAY, _build_swap
 from engine.common.terms import STANDARD, SwapTerms
 
@@ -99,17 +99,41 @@ def stdev_from_vol(vol: float, days: float) -> float:
     return vol * math.sqrt(days / TRADING_DAYS)
 
 
+def close_vol_in_mode(vol: float, trade_date: date, label, mode: str) -> float:
+    """DBの引けの vol(その日の引け時点 = Continuous の日数で割った値)→ mode の数え方の日数で割った vol。
+    σ√T(stdev_from_vol)に戻してから mode の日数で割り直す。Continuous ならそのまま。満期日はその日の契約(underlying)。"""
+    if mode == CONTINUOUS_MODE:
+        return vol
+    end = underlying(trade_date, label).expiry
+    days = term.remaining_days(trade_date, end, mode=mode)
+    if days <= 0:
+        raise ValueError(f"満期が取引日以前です: {trade_date} {label}")
+    return vol_from_stdev(stdev_from_vol(vol, term.remaining_days(trade_date, end)), days)
+
+
+def close_vol_rows_in_mode(rows, trade_date: date, mode: str) -> list:
+    """[銘柄, vol] の行(DBの vol_quotes)を close_vol_in_mode で mode の vol にした行。直せない行は落とす。"""
+    out = []
+    for label, v in rows:
+        try:
+            out.append([label, close_vol_in_mode(v, trade_date, label, mode)])
+        except ValueError:
+            continue
+    return out
+
+
 CALENDAR_DAYS = 365  # 暦日ベースの年率の日数(Traditionの値と同じ T = 暦日/365)
 
 
-def calendar_factor(when: When, expiry: str) -> float:
+def calendar_factor(when: When, expiry: str, mode: str = CONTINUOUS_MODE) -> float:
     """営業日ベースのvol → 暦日ベースのvol(bp/年)の掛け目 = √(営業日数/252) × √(365/暦日数)。
-    満期までの標準偏差 σ√T は同じで、年率に直す日数だけを替える(日付なら暦日数 = 満期日 − 取引日。
-    時刻なら満期日の15時までの残り。engine/common/option/term.py)。"""
+    満期までの標準偏差 σ√T は同じで、年率に直す日数だけを替える(Continuous: 日付なら暦日数 = 満期日 − 取引日、
+    時刻なら満期日の15時までの残り。Daily: 満期日 − 取引日 + 1。営業日数・暦日数とも mode の数え方。
+    engine/common/option/term.py)。"""
     trade_date = as_date(when)
     end = expiry_date(trade_date, expiry)
-    days = term.remaining_days(when, end)
-    calendar_days = term.calendar_days(when, end)
+    days = term.remaining_days(when, end, mode=mode)
+    calendar_days = term.calendar_days(when, end, mode=mode)
     if days <= 0 or calendar_days <= 0:
         raise ValueError(f"満期が取引日以前です: {trade_date} {expiry}")
     return math.sqrt(days / TRADING_DAYS) * math.sqrt(CALENDAR_DAYS / calendar_days)

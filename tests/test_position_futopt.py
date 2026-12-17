@@ -84,6 +84,14 @@ class FutOptTest(unittest.TestCase):
         e = 20 * fo.LOT_FACE * r[COL["Delta"]] / r[COL["CF"]]
         self.assertLess(e * r[COL["dP"]] / 100, 0)
 
+    def test_daily_mode_term(self):
+        # Daily: 基準日から取引最終日までの営業日数(両端を含む)/252。Continuous(引け)より1日多い
+        with self.store:
+            cont = fo.risk_rows(self.store, ["債先2612C127.50"], [EXPIRY], [0.723519], BASE, REPO)[0]
+            daily = fo.risk_rows(self.store, ["債先2612C127.50"], [EXPIRY], [0.723519], BASE, REPO, "Daily")[0]
+        self.assertAlmostEqual(daily[COL["T"]] - cont[COL["T"]], 1 / 252, places=12)
+        self.assertLess(daily[COL["Vol (%)"]], cont[COL["Vol (%)"]])  # 同じプレミアムを長い T で割る
+
     def test_missing_settle_and_repo(self):
         with self.store:
             rows = fo.risk_rows(self.store, ["債先2703C127.50", "債先2612C127.50"], [date(2027, 2, 26), EXPIRY],
@@ -95,7 +103,7 @@ class FutOptTest(unittest.TestCase):
     def test_udf_header_and_row_count(self):
         with mock.patch.object(udf_common, "_historical_store", lambda: self.store), \
                 mock.patch.object(udf, "_db_key", lambda: None):
-            out = udf.PosFutOptRisk(["", "債先2612C127.50", "JX72 CALL"], ["", EXPIRY, EXPIRY], ["", 0.723519, 0.5], BASE, REPO)
+            out = udf.PosFutOptRisk(["", "債先2612C127.50", "JX72 CALL"], ["", EXPIRY, EXPIRY], ["", 0.723519, 0.5], "Continuous", BASE, REPO)
         self.assertEqual(out[0], fo.HEADER)
         self.assertEqual(len(out), 4)
         self.assertEqual(out[1], [""] * len(fo.HEADER))  # 空行

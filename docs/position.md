@@ -24,6 +24,10 @@
   `TradeDate`か`BaseDate`を引数で受け取る(今日の取引の`PosIntradayRisk`・`PosIntradayGrid`・ライブのvolの掛け目
   `PosVolCalendarFactor`・セータの日数`PosBusinessDays`は`TradeDate`)。過去の基準日で見たいときは、B3にその翌営業日を入れる。
   Controlシートの形は[udf.md](udf.md)の「評価日」。
+- **B8 Time decay(名前`TimeDecay`、`Continuous`(既定)/`Daily`、ユーザー決定 2026-12-17)**: このブックのオプションの満期までの
+  日数の数え方(`engine/common/option/term.py`)。現物オプション・先物オプションの T、ボラの格子の満期の軸、スワップションのvol
+  (ライブ・引け)と暦日ベースへの掛け目を、全部この数え方にそろえる。Continuous = 満期日の15時まで(今日は時刻で減る、過去の日は引け時点)、
+  Daily = その日から満期日までの営業日数(両端を含む、満期日は1)。
 - **会社のファイルの形が変わっても直すのはSetupだけ**: 列は見出しの名前で探す(Setupの列名 → 列番号)。
 - **CloseのリスクはBond・Swap・ASW held・TIBORのDO spread**(XVAは含まない。ユーザー確認)。Swap = 会社の`delta_derivative_base`、Bond = Raw_JGB・
   Raw_BondOption・国債先物オプションからこちらで計算(会社の`delta_bond_base`はJGBシートで照合するだけ)、ASW held = 会社のASWのポジション(下の「ASW held」)、DO spread = 会社のTIBORのポジション(下の「TIBORのDO spread」)。
@@ -48,7 +52,7 @@
 | シート | 中身 |
 |---|---|
 | Position | 管理の1枚。上段の左(C:G)にMove、H:QにNow total(Position・Trades・Total)、S:AQにその分解(Split: ASW・Fwd・Custom 1/2・Near expiry・Residual)、AR:AVにNowのガンマ、AY:BPにClose(左のAXにピラー名をもう一度。スワップ・ASW held・TIBORのDO spreadは会社の値、現物・現物オプション・国債先物オプションはRaw_JGB・Raw_BondOptionから計算)、BR:BYにピラーごとのPL、CA:CDに今日のDoneの取引、CF:CQにベガ(会社の値・ボラのMove・ベガのPL・まとめたグリッド)、CU:DB・DD:DQ・DS:EFにライブのレート・ボラと引けのボラ・計算用の表(折りたたみ)。39〜41行目にNow totalとSplitの列ごとのPL、下段(42行目〜)に今日の取引の入力、BR42:BS55にPLのまとめ |
-| Control | 取引日(B3)・`TradeDate`(B4)・`DbStamp`(B5)・`DataStatus`(B6)・`BaseDate`(B7) |
+| Control | 取引日(B3)・`TradeDate`(B4)・`DbStamp`(B5)・`DataStatus`(B6)・`BaseDate`(B7)・Time decay(B8、`TimeDecay`) |
 | Setup | 満期が近いオプションを外す日数(H4:K4。I4が営業日数、J4が境目の日付 = 名前`ExpiryCutoff`)・現物・先物オプションのレポ(H7:K7。I7が上書き、空欄なら基準日のO/Nの引け。使う値はJ7、K7がどちらか)・HVの窓・`Raw_BondOption`の列名、`Raw_JGB`の列名(L10:N17)、先物オプションのリスクを載せるピラー(I9)、`Raw_Swaption`の列名(P10:R25)、会社のファイルの列名(黄色)と列番号、項目ごとの「生シートの合計」と「グリッドの合計」の差、ASW heldのdataset・列名と合計の比較(A23:F24)、TIBORのDO spreadのdatasetと合計の比較(H20:M24)、ピラーの表(A26:D60。カーブの採否・会社のテナーの表記・生シートの行番号)、ベガのバケットの表(G26:K43) |
 | BondOpt | 現物オプションの約定ごとのグリークスと、ピラーへの分解(下の「現物オプション」) |
 | JGB | 現物の保有銘柄(Raw_JGB)の銘柄ごとのデルタ・ガンマと、ピラーごとの合計・会社のbondとの差(下の「現物」)。Holding Typeが`OPT`の行は読まない |
@@ -82,7 +86,7 @@ Custom 1・Custom 2・Near expiry・Residual Delta)ごとと、Pillar・Move・G
 | CA:CD | 今日のDoneの取引のピラーごとの [Delta Swap, Delta Bond, Gamma Swap, Gamma Bond](`PosIntradayGrid`) |
 | CF:CQ | ベガ(下の「ベガとベガのPL」) |
 | CU:CX / CZ:DB | ライブの読み込み(Fixedなら`LiveSnapshot`)/ 日中の取引のUDFに渡すカーブの範囲(フラグ・ピラー・レート) |
-| DD:DF / DH:DQ | ライブのボラ(`LiveQuotes("vol")`、Fixedなら`LiveSnapshot`)/ 基準日の引けのボラ(`PosCloseVols`、原資産1Y〜30Y) |
+| DD:DF / DH:DQ | ライブのボラ(`SwaptionVolRows(LiveQuotes("vol_stdev"), TimeDecay, TradeDate)`、Fixedなら`LiveSnapshot`)/ 基準日の引けのボラ(`PosCloseVols`、原資産1Y〜30Y) |
 | DS / DT / DV:EF | 暦日ベースへの掛け目(ライブ = 今日、引け = 基準日。`PosVolCalendarFactor`)/ 会社のベガの格子(円、`PosVegaGrid`) |
 
 - **棒グラフ**: 値の右隣の列(N・P・U・W・AA・AC・AE・AG・AI・AK・AM・AO・AQ・AS・AU・AZ・BB・BD・BF・BH・BJ・BM・BO。値を参照して数値は隠す)に
@@ -205,8 +209,10 @@ Custom 1・Custom 2・Near expiry・Residual Delta)ごとと、Pillar・Move・G
   原資産6Y → 5Yと7Yに半分ずつ、原資産9M → 6Mと1Yに半分ずつ)。
   SetupのD22:F22で「生シートの合計」と「表の合計 + 外した分」の差を見る(表記を読めない行があると0にならない)。
 - **24〜40行目 Vol move (bp)**: `ライブのvol × 掛け目(今日) − 基準日の引けのvol × 掛け目(基準日)`。どちらのvolも
-  TraditionのATMストラドルのプレミアムから`engine/common/option/swaption/convert.py`で換算した営業日ベースのノーマルvol(ライブはフィード、
-  引けは朝バッチのDBの`vol_quotes`)で、掛け目 √(営業日数/252) × √(365/暦日数)(`PosVolCalendarFactor`。今日は今の時刻で満期日の15時までの残りを数える。
+  TraditionのATMストラドルのプレミアムから`engine/common/option/swaption/convert.py`で換算した営業日ベースのノーマルvol(ライブはフィードの
+  σ√T(`"vol_stdev"`)を`SwaptionVolRows`がTime decayの日数で割った値、引けは朝バッチのDBの`vol_quotes`を`PosCloseVols`が σ√T に戻して
+  Time decayの基準日の日数で割り直した値。Continuousならどちらも今までどおり)で、掛け目 √(営業日数/252) × √(365/暦日数)
+  (`PosVolCalendarFactor`。営業日数・暦日数ともTime decayの数え方。Continuousの今日は今の時刻で満期日の15時までの残りを数える。
   `engine/common/option/term.py`)で**暦日ベース**に
   直してから差を取る。会社のベガが暦日の年率のvolで微分した値のため(2026-11-10、ユーザー指示)。1W・2Wの行は1Mの行の
   値を使う(市場のボラが無いので1Mを延ばす)。原資産6Mの列は同じ満期の1Yの値を使う(LSEGのどのブローカーにも原資産6Mの
@@ -259,7 +265,7 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
   単価の変化 dP・2階 d2P(ピラーへの分解と同じ値)。Expiryシートで使う。
 - **市場(`PosBondOptMarket`)**: 取引日 = 基準日。利率・償還日はDBの銘柄情報、スポット単価は基準日の引けの単利(DB)から
   F1(起点 = 基準日のT+1)、先渡はSetupのレポ(J7。空欄なら基準日のO/Nの引けになる。上の「ブックの構成」)でF6、MD・DDはF7・F8。ボラは基準日のDBのスワップションのvolから
-  BondOptionと同じ補間 × Vol ratio(窓はSetupの`HV window`)。T = 営業日数/252。
+  BondOptionと同じ補間 × Vol ratio(窓はSetupの`HV window`)。T = 営業日数/252。T・補間の満期の軸・DBのvolはTime decayの数え方(上の「B8 Time decay」)。
 - **グリークス(`PosBondOptGreeks`)**: Black式(割引なし)のプレミアム・デルタ・ガンマ・ベガ(価格ボラ1%あたり)・
   セータ(1営業日、先渡・ボラはそのまま)。額面100円あたり。
 - **ポジション(シートの数式、百万円)**: PV = 符号 × プレミアム/100 × 額面、デルタ換算の額面 = 符号 × デルタ × 額面、
@@ -284,7 +290,7 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
 - **入力**: Raw_JGBの列を見出しの名前で引く(SetupのL10:N17)。Holding Typeが`OPT`で始まる行だけをFutOptのA6にFILTERで並べる
   (Name・Holding Type・枚数 = `Yesterday`・取引最終日 = `Maturity`・引けの評価値 = `Closing Mark Pr`)。枚数は符号つきで、
   1枚 = 先物の額面1億円(ユーザー確認)。0枚の行も並ぶ(リスクは0)。
-- **計算(`PosFutOptRisk`)**: 先物の価格 = DBの基準日の清算値(`fut_settles`)、T = 取引最終日までの営業日数/252、
+- **計算(`PosFutOptRisk`)**: 先物の価格 = DBの基準日の清算値(`fut_settles`)、T = 取引最終日までの営業日数/252(Time decayの数え方)、
   ボラ = 会社の評価値を再現するBlack式(割引なし)の価格ボラ、グリークスは現物オプションと同じ`pricer.black_greeks`。
   アメリカン型をヨーロピアンで近似する(ユーザー了承)。
 - **金利のリスクへの換算**: 先物 ≈ CTDの単価 ÷ 交換係数(CF)とみなす。CTD = 基準日の受渡適格銘柄のうちネットベーシス最小
@@ -333,8 +339,9 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
 | `PosIntradayGrid` | ピラーごとの [Delta Swap, Delta Bond, Gamma Swap, Gamma Bond]。statusでDone / What-if / Allを選ぶ |
 | `PosForwardSpotDeltas` | Fwd nY1Yのリスクのピラーごとの [想定元本, スポット換算のデルタ](上の「デルタの分解」) |
 | `PosCloseRates` | DBのその日の引け値(ピラーの並びの縦1列) |
-| `PosCloseVols` | DBのその日のスワップションのvol(行=満期、列=原資産。無い点は空欄) |
-| `PosVolCalendarFactor` | 満期ごとの暦日ベースへの掛け目(ライブは取引日、引けは基準日。取引日が今日なら今の時刻で数えるのでvolatile) |
+| `PosCloseVols` | DBのその日のスワップションのvol(行=満期、列=原資産。無い点は空欄。Time decayの数え方に直す) |
+| `SwaptionVolRows` | フィードの σ√T の行をTime decayの日数で割ったvolの行(フィードの`"vol"`と同じ形。BondOptionと共通、`engine/common/swaption_vol_udf.py`) |
+| `PosVolCalendarFactor` | 満期ごとの暦日ベースへの掛け目(ライブは取引日、引けは基準日。Time decayの数え方。取引日が今日なら今の時刻で数えるのでvolatile) |
 | `PosVegaGrid` | 会社のベガ(Raw_IRVOLの列)を格子に振り分けた合計(円) |
 | `PosBusinessDays` | 基準日から取引日までの営業日数(セータのPL) |
 | `PosBaseDate` | 基準日(取引日より前でDBにカーブがある直近の日付) |

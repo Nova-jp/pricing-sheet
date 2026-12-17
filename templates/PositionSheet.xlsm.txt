@@ -15,6 +15,7 @@ sheet Raw_JGB
 # 定義名
 name BaseDate = Control!$B$7
 name ExpiryCutoff = Setup!$J$4
+name TimeDecay = Control!$B$8
 name TradeDate = Control!$B$4
 # Control
 Control!A1 : "Control"
@@ -32,6 +33,10 @@ Control!C6 : "Not OK = red. After running the morning batch, re-enter the trade 
 Control!A7 : "BaseDate"
 Control!B7 = PosBaseDate(TradeDate)
 Control!C7 : "Base date (name BaseDate) = the latest close in the DB before the trade date. The company files and the closes are as of this date."
+Control!A8 : "Time decay"
+Control!B8 : "Continuous"
+Control!C8 : "How to count the time to expiry for every option calculation in this book. Continuous = business days to the expiry day's 15:00, decreasing during the day by the clock. Daily = business days from today to the expiry day inclusive (1 on the expiry day), by the date only. Both annualize by 252."
+Control!B8 validation list: "Continuous,Daily"
 Control!B6 format cellIs notEqual: "OK"
 # Position
 Position!B1 = "Now ("&IF(B2="Fixed","fixed","live")&")"
@@ -221,10 +226,10 @@ Position!CU4 = IF($B$2="Fixed",LiveSnapshot("swap"),LiveQuotes("swap"))
 Position!CZ4:CZ37 = Setup!B27
 Position!DA4:DA37 = B4
 Position!DB4:DB37 = E4
-Position!DD4 = IF($B$2="Fixed",LiveSnapshot("vol"),LiveQuotes("vol"))
-Position!DH4 = PosCloseVols($CF$4:$CF$20,$CH$3:$CQ$3,BaseDate)
-Position!DS4 = PosVolCalendarFactor($CF$4:$CF$20,TradeDate)
-Position!DT4 = PosVolCalendarFactor($CF$4:$CF$20,BaseDate)
+Position!DD4 = SwaptionVolRows(IF($B$2="Fixed",LiveSnapshot("vol_stdev"),LiveQuotes("vol_stdev")),TimeDecay,TradeDate)
+Position!DH4 = PosCloseVols($CF$4:$CF$20,$CH$3:$CQ$3,TimeDecay,BaseDate)
+Position!DS4 = PosVolCalendarFactor($CF$4:$CF$20,TimeDecay,TradeDate)
+Position!DT4 = PosVolCalendarFactor($CF$4:$CF$20,TimeDecay,BaseDate)
 Position!DV4 = PosVegaGrid(INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$19),INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$20),INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$21),INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$22),Setup!$B$18,$CF$4:$CF$20,$CG$3:$CQ$3)
 Position!CF5 : "2W"
 Position!CG5 = LET(v,INDEX(ANCHORARRAY($DV$4),2,1),n,INDEX(ANCHORARRAY(Swaption!$AC$4),2,1),IF(AND(v="",n=""),"",N(v)/10^6-N(n)))
@@ -1459,7 +1464,7 @@ BondOpt!AD6:AD205 = IF(OR(Y6="",R6=""),"",I6*Y6*P6/100*R6*H6/100)
 BondOpt!AE6:AE205 = IF(Z6="","",I6*Z6/100*H6)
 BondOpt!AF6:AF205 = AS6&IF(AND(AS6<>"",AZ6<>"")," / ","")&AZ6
 BondOpt!AG6:AG205 = IF(OR($B6="",$E6=""),"",IF(ISNUMBER(ExpiryCutoff),IF(NOT(ISNUMBER($E6)),"",IF($E6<TradeDate,"Expired",IF($E6<=ExpiryCutoff,"Near",""))),NA()))
-BondOpt!AH6 = PosBondOptMarket($B$6:$B$205,$E$6:$E$205,$F$6:$F$205,BaseDate,Setup!$J$7,Setup!$I$8)
+BondOpt!AH6 = PosBondOptMarket($B$6:$B$205,$E$6:$E$205,$F$6:$F$205,TimeDecay,BaseDate,Setup!$J$7,Setup!$I$8)
 BondOpt!AU6 = PosBondOptGreeks($C$6:$C$205,$O$6:$O$205,$G$6:$G$205,$T$6:$T$205,$U$6:$U$205)
 BondOpt!AS6:AS205 format expression: AS6<>""
 BondOpt!AZ6:AZ205 format expression: AZ6<>""
@@ -1506,7 +1511,7 @@ FutOpt!B5 : "Holding type"
 FutOpt!C5 : "Lots"
 FutOpt!D5 : "Last trade"
 FutOpt!E5 : "Mark"
-FutOpt!F5 = PosFutOptRisk(INDEX(ANCHORARRAY($A$6),,1),INDEX(ANCHORARRAY($A$6),,4),INDEX(ANCHORARRAY($A$6),,5),BaseDate,Setup!$J$7)
+FutOpt!F5 = PosFutOptRisk(INDEX(ANCHORARRAY($A$6),,1),INDEX(ANCHORARRAY($A$6),,4),INDEX(ANCHORARRAY($A$6),,5),TimeDecay,BaseDate,Setup!$J$7)
 FutOpt!W5 : "CTD face (mn)"
 FutOpt!X5 : "Price gamma x face"
 FutOpt!Y5 : "Delta (mn/bp)"

@@ -28,6 +28,7 @@ from engine.common.curve import spot_date_for
 from engine.common.history import normalize_label
 from engine.common.historical_store import HistoricalStore
 from engine.common.option.swaption import convert as swaption
+from engine.common.option.term import parse_mode
 from engine.common.udf_common import _is_blank, _to_date
 from engine.position import bond_options, bonds, forwards, futures_options, intraday, swaptions, trades, vega
 
@@ -127,9 +128,11 @@ def PosCloseDoSpreads(pillars, as_of_date) -> List[list]:
 @xw.func
 @xw.arg("expiries", ndim=1)
 @xw.arg("tails", ndim=1)
-def PosCloseVols(expiries, tails, as_of_date) -> List[list]:
+def PosCloseVols(expiries, tails, time_decay, as_of_date) -> List[list]:
     """DBのその日のスワップションATMノーマルvol(bp/年、営業日ベース)。行=満期、列=原資産(値が無ければ空欄)。
-    Positionシートのボラの動き(今のvol − 会社のリスクの基準日の引け)の基準に使う。"""
+    Positionシートのボラの動き(今のvol − 会社のリスクの基準日の引け)の基準に使う。time_decay: ControlのTime decay
+    (DBのvolを σ√T に戻し、その数え方の基準日の日数で割り直す。Continuous ならDBの値のまま)。"""
+    mode = parse_mode(time_decay)
     d = _to_date(as_of_date)
     if d is None:
         raise ValueError("日付を入れてください(会社のリスクの基準日)")
@@ -137,17 +140,29 @@ def PosCloseVols(expiries, tails, as_of_date) -> List[list]:
         vols = {normalize_label(k): v for k, v in store.vol_quotes().get(d, {}).items()}
     if not vols:
         raise ValueError(f"{d}のvolがDBにありません")
-    return [[vols.get(normalize_label(f"{e}x{t}"), "") for t in _labels(tails)] for e in _labels(expiries)]
+    rows = []
+    for e in _labels(expiries):
+        row = []
+        for t in _labels(tails):
+            v = vols.get(normalize_label(f"{e}x{t}"), "")
+            try:
+                row.append(swaption.close_vol_in_mode(v, d, f"{e}x{t}", mode) if v != "" else "")
+            except ValueError:
+                row.append("")
+        rows.append(row)
+    return rows
 
 @xw.func(volatile=True)
 @xw.arg("expiries", ndim=1)
-def PosVolCalendarFactor(expiries, trade_date=None) -> List[list]:
+def PosVolCalendarFactor(expiries, time_decay, trade_date=None) -> List[list]:
     """営業日ベースのvol(DB・フィード)→ 暦日ベースのvol(bp/年)の掛け目の縦1列(満期の並び)。
     = √(取引日から満期日までの営業日数/252) × √(365/暦日数)。会社のベガは暦日の年率のvolで微分した値なので、
     Positionのボラの動きは暦日ベースで見る(ユーザー指示、2026-11-10)。trade_date: 取引日(必須。今日ならライブのvol)。
-    引けのvolには基準日を渡す。今日なら今の時刻で数える(ライブのvolと同じ。日中に変わるので volatile)。"""
+    引けのvolには基準日を渡す。今日なら今の時刻で数える(ライブのvolと同じ。日中に変わるので volatile)。
+    time_decay: ControlのTime decay(営業日数・暦日数とも、その数え方。volと同じ数え方にする)。"""
+    mode = parse_mode(time_decay)
     when = udf_common._valuation_moment(trade_date)
-    return [[swaption.calendar_factor(when, e)] for e in _labels(expiries)]
+    return [[swaption.calendar_factor(when, e, mode)] for e in _labels(expiries)]
 
 
 @xw.func
@@ -509,10 +524,12 @@ def _vol_rows(store, d) -> list:
 @xw.arg("codes", ndim=1)
 @xw.arg("expiries", ndim=1)
 @xw.arg("settles", ndim=1)
-def PosBondOptMarket(codes, expiries, settles, base_date, repo, window) -> List[list]:
+def PosBondOptMarket(codes, expiries, settles, time_decay, base_date, repo, window) -> List[list]:
     """現物オプションの行ごとの [Coupon, Maturity, Close yield, Close date, Spot price, Fwd clean, Fwd MD, Fwd DD,
     Swaption vol, Vol ratio, T, Message](基準日の引け。BondOptionの OptionMarketTable・VolRatioTable と同じ計算)。
-    codes・expiries・settles: 約定の銘柄・行使日・行使後の受渡日(同じ行数の列)。repo: レポ(%)。window: HVの窓。"""
+    codes・expiries・settles: 約定の銘柄・行使日・行使後の受渡日(同じ行数の列)。repo: レポ(%)。window: HVの窓。
+    time_decay: ControlのTime decay(T・ボラの格子の満期の軸の数え方。DBのvolもその数え方に直す)。"""
+    mode = parse_mode(time_decay)
     d = _base_date(base_date)
     r = _optional_number(repo, "Repo")  # 空欄なら約定の行ごとにmessage(約定が無ければ何も出ない)
 
@@ -524,22 +541,24 @@ def PosBondOptMarket(codes, expiries, settles, base_date, repo, window) -> List[
                 _bond_rates = bond_options.hv.CurveRates(store, key)
             _bond_rates.store = store
             return bond_options.market_rows(codes, expiries, settles, d, r, window, store, _bond_rates,
-                                            _vol_rows(store, d))
+                                            swaption.close_vol_rows_in_mode(_vol_rows(store, d), d, mode), mode)
 
-    return _cached("market", (_freeze([codes, expiries, settles]), d, r, window), compute)
+    return _cached("market", (_freeze([codes, expiries, settles]), d, r, window, mode), compute)
 
 
 @xw.func
 @xw.arg("names", ndim=1)
 @xw.arg("expiries", ndim=1)
 @xw.arg("marks", ndim=1)
-def PosFutOptRisk(names, expiries, marks, base_date, repo) -> List[list]:
+def PosFutOptRisk(names, expiries, marks, time_decay, base_date, repo) -> List[list]:
     """
     長期国債先物オプション(Raw_JGBのNameが`債先`の行)の行ごとの [Contract, Type, Strike, Futures, T, Vol (%), Premium,
     Delta, Gamma, Vega, Theta, CTD, CF, dP, d2P, Message](基準日の引け、額面100円あたり。engine/position/futures_options.py)。
     names・expiries・marks: Raw_JGBの Name・Maturity(取引最終日)・Closing Mark Pr の列(同じ行数。FutOptシートが
     Holding Typeが`OPT`の行だけを渡す)。repo: レポ(%)。Nameが空欄の行は空欄。枚数・符号・百万円への換算、ピラーへの合計はシートの数式。
+    time_decay: ControlのTime decay(T の数え方)。
     """
+    mode = parse_mode(time_decay)
     d = _base_date(base_date)
     r = _optional_number(repo, "Repo")
     names, expiries, marks = (_column(v) for v in (names, expiries, marks))
@@ -549,10 +568,10 @@ def PosFutOptRisk(names, expiries, marks, base_date, repo) -> List[list]:
 
     def compute():
         with udf_common._historical_store() as store:
-            rows = futures_options.risk_rows(store, names, dates, marks, d, r)
+            rows = futures_options.risk_rows(store, names, dates, marks, d, r, mode)
         return [list(futures_options.HEADER)] + rows
 
-    return _cached("futopt", (_freeze([names, expiries, marks]), d, r), compute)
+    return _cached("futopt", (_freeze([names, expiries, marks]), d, r, mode), compute)
 
 
 @xw.func
