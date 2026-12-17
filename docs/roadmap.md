@@ -109,7 +109,7 @@ VolPCAの既定は満期×原資産の格子の全点(ユーザー指示「と�
 ## 20. PositionSheetの残り(ユーザーと順に進める。着手前に方針を相談)
 
 - **現物の保有銘柄のデルタの実データでの照合**: JGBシート([position.md](position.md)の「現物」)で、実データの
-  Instrument IDの決まり・`Closing Mark S Yld`の単位と、会社のbondのデルタとの差(デュレーション基準か・単価を掛けるか・
+  Instrument IDの決まりと、会社のbondのデルタとの差(デュレーション基準か・単価を掛けるか・
   どのテナーに載せるか)を確かめる。
 - **現物オプションのベガ・セータの合計をCloseの側にも出すか**: 今はセータの合計がBI1:BN1、ベガは約定ごと(BondOpt)だけ。
 - **生シートの見本を厚くする**: `templates/raw_samples/`のRaw_JGBが1銘柄だけ、Raw_BondOptionに基準日で行使済みの行がある。
