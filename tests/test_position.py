@@ -228,26 +228,41 @@ class CloseRatesTest(unittest.TestCase):
             store = HistoricalStore(Path(tmp) / "historical.db")
             store.save_vol_quotes({FRIDAY: {"1Mx1Y": 30.0, "1Yx10Y": 65.5}})
             with mock.patch.object(udf_common, "_historical_store", lambda: store):
-                out = udf.PosCloseVols(["1M", "1Y"], ["1Y", "10Y"], FRIDAY)
+                out = udf.PosCloseVols(["1M", "1Y"], ["1Y", "10Y"], "Continuous", FRIDAY)
                 self.assertEqual(out, [[30.0, ""], ["", 65.5]])  # 行=満期、列=原資産。無い点は空欄
                 with self.assertRaises(ValueError):
-                    udf.PosCloseVols(["1M"], ["1Y"], date(2026, 9, 28))
+                    udf.PosCloseVols(["1M"], ["1Y"], "Continuous", date(2026, 9, 28))
 
     def test_vol_calendar_factor(self):
         # 2026-09-25(金)の1M: 満期 10/25(日)→ 10/26(月)。暦日31日、営業日20日(10/12 スポーツの日は休み)
         factor = math.sqrt(20 / 252) * math.sqrt(365 / 31)
         self.assertAlmostEqual(swaption.calendar_factor(FRIDAY, "1M"), factor, places=12)
-        out = udf.PosVolCalendarFactor(["1M", "1Y"], FRIDAY)
+        out = udf.PosVolCalendarFactor(["1M", "1Y"], "Continuous", FRIDAY)
         self.assertAlmostEqual(out[0][0], factor, places=12)
         self.assertEqual(len(out), 2)
         # 空欄 = 今日(ライブ)は今の時刻で数える。15時ちょうどなら引けと同じ。8:45はイブニング(1/3)が済んで残り2/3日が多い
         close = datetime.datetime.combine(FRIDAY, datetime.time(15))
         with mock.patch.object(udf_common, "_today", lambda: FRIDAY), mock.patch.object(udf_common, "_now", lambda: close):
-            self.assertAlmostEqual(udf.PosVolCalendarFactor(["1M"], udf_common._today())[0][0], factor, places=12)
+            self.assertAlmostEqual(udf.PosVolCalendarFactor(["1M"], "Continuous", udf_common._today())[0][0], factor, places=12)
         morning = datetime.datetime.combine(FRIDAY, datetime.time(8, 45))
         with mock.patch.object(udf_common, "_today", lambda: FRIDAY), mock.patch.object(udf_common, "_now", lambda: morning):
-            self.assertAlmostEqual(udf.PosVolCalendarFactor(["1M"], udf_common._today())[0][0],
+            self.assertAlmostEqual(udf.PosVolCalendarFactor(["1M"], "Continuous", udf_common._today())[0][0],
                                    math.sqrt((20 + 2 / 3) / 252) * math.sqrt(365 / (31 + 6.25 / 24)), places=12)
+
+    def test_daily_mode_close_vols_and_calendar_factor(self):
+        # 2026-09-25(金)の1M: 満期 10/26(月)。Continuous は営業日20日・暦日31日、Daily は21日・32日(両端を含む)
+        with tempfile.TemporaryDirectory() as tmp:
+            store = HistoricalStore(Path(tmp) / "historical.db")
+            store.save_vol_quotes({FRIDAY: {"1Mx1Y": 30.0}})
+            with mock.patch.object(udf_common, "_historical_store", lambda: store):
+                daily = udf.PosCloseVols(["1M"], ["1Y"], "Daily", FRIDAY)[0][0]
+                with self.assertRaises(ValueError):
+                    udf.PosCloseVols(["1M"], ["1Y"], "", FRIDAY)  # 空欄はエラー
+        self.assertAlmostEqual(daily, 30.0 * math.sqrt(20 / 21), places=12)  # σ√T は同じ
+        factor = udf.PosVolCalendarFactor(["1M"], "Daily", FRIDAY)[0][0]
+        self.assertAlmostEqual(factor, math.sqrt(21 / 252) * math.sqrt(365 / 32), places=12)
+        # 暦日ベースの vol = σ√T × √(365/暦日数)。Continuous と Daily で暦日数だけが違う
+        self.assertAlmostEqual(daily * factor, 30.0 * math.sqrt(20 / 252) * math.sqrt(365 / 32), places=12)
 
     def test_business_days_from_base_date(self):
         self.assertEqual(udf.PosBusinessDays(FRIDAY, date(2026, 9, 28)), 1)  # 金曜の引け → 月曜

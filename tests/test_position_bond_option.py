@@ -101,6 +101,19 @@ class MarketRowsTest(unittest.TestCase):
         self.assertEqual(rows[2][:-1], [""] * (bond_options.MARKET_COLUMNS - 1))
         self.assertIn("JX000", rows[3][-1])
 
+    def test_daily_mode(self):
+        # Daily: T とボラの格子の満期の軸を、両端を含む営業日数で数える。DBのvolは σ√T に戻して直してから渡す
+        from engine.common.option.swaption import convert
+        te, se = date(2026, 10, 26), date(2026, 10, 28)
+        daily_rows = convert.close_vol_rows_in_mode(VOL_ROWS, FRIDAY, "Daily")
+        with self.store:
+            rows = bond_options.market_rows(["JB999"], [te], [se], FRIDAY, 0.5, 3, self.store, _Rates(self.days),
+                                            daily_rows, "Daily")
+        jgb = bond.Jgb(1.7, date(2035, 9, 20))
+        self.assertEqual(rows[0][10], term.option_term(FRIDAY, te, "Daily"))
+        self.assertAlmostEqual(rows[0][10] - term.option_term(FRIDAY, te), 1 / 252, places=12)
+        self.assertAlmostEqual(rows[0][8], vol.bond_option_vol(daily_rows, FRIDAY, te, jgb.maturity, "Daily"), places=12)
+
     def test_short_hv_history_still_gives_a_ratio(self):
         te, se = date(2026, 10, 26), date(2026, 10, 28)
         with self.store:

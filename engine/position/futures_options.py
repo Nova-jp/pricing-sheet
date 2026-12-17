@@ -10,7 +10,7 @@
 
 ■ 計算(すべて基準日の引け)
   1. 先物の価格 F = DBの基準日の清算値(fut_settles、朝バッチが期近から3限月を取る)。
-  2. 期間 T = 取引最終日までの営業日数 / 252(現物オプションと同じ term.option_term)。
+  2. 期間 T = 取引最終日までの営業日数 / 252(現物オプションと同じ term.option_term。数え方はControlのTime decay)。
   3. ボラ = 会社の評価値を再現するBlack式(割引なし)の価格ボラ(pricer.implied_price_vol。BondOption.xlsmのFutOptシートと共用)。
      大阪取引所の先物オプションはアメリカン型だが、ヨーロピアンで近似する(2026-11-23、ユーザー了承)。
   4. グリークス = 現物オプションと同じ pricer.black_greeks(先物の価格での デルタ・ガンマ・ベガ・セータ)。
@@ -75,7 +75,7 @@ def ctd_for(store, contract: jgb_futures.Contract, futures_price: float, base_da
 
 
 def risk_rows(store, names: Sequence, expiries: Sequence, marks: Sequence, base_date: date,
-              repo: Optional[float]) -> List[list]:
+              repo: Optional[float], mode: str = term.CONTINUOUS_MODE) -> List[list]:
     """行ごとの HEADER の値(額面100円あたり。枚数・符号・百万円への換算はシート)。Nameが空欄の行は空欄、
     エラーの行(`債先`の形でないNameを含む)はMessageに理由。シートはRaw_JGBのHolding Typeが`OPT`の行だけを渡す。"""
     blank = [""] * len(HEADER)
@@ -100,7 +100,7 @@ def risk_rows(store, names: Sequence, expiries: Sequence, marks: Sequence, base_
             if price is None:
                 raise ValueError(f"{opt.contract.label}限の{base_date}の清算値がDBにありません(朝バッチ)")
             row[3] = price
-            t = term.option_term(base_date, expiry)
+            t = term.option_term(base_date, expiry, mode)
             row[4] = t
             premium = float(mark)
             vol = pricer.implied_price_vol(opt.option_type, price, opt.strike, premium, t)
