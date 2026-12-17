@@ -398,6 +398,9 @@ def PosForwardSpotDeltas(pillars, risks, real_time_range, valuation_date=None) -
 JGB_HEADER = ["Code", "Coupon", "Maturity", "Yield", "Compound", "MD", "Convexity", "Pillar", "Delta", "Gamma",
               "Message"]
 JGB_GRID_HEADER = ["Delta", "Gamma"]
+# Raw_JGBの Closing Mark S Yld は小数(0.03825 = 3.825%)。%として読むと利回りが1/100になり、単価・MDが膨らむ
+# (JX92の20億でMD 17.1 → 21.5、デルタ −3.6 → −9.6百万円/bp)。値の大きさで単位を判別しない(短い年限は0.5%未満もある)。
+RAW_JGB_YIELD_TO_PERCENT = 100.0
 
 
 def _column(values) -> list:
@@ -428,6 +431,8 @@ def _jgb_rows(ids, maturities, faces, yields, pillars, base_date) -> List[object
                 try:
                     code = bonds.jgb_code(ids[i])
                     y = _optional_number(yields[i], "Yield") if yields else None
+                    if y is not None:
+                        y *= RAW_JGB_YIELD_TO_PERCENT
                     r = bonds.bond_risk(store, bonds.BondPosition(code, _number(face, "Nominal"), y), d)
                     m = _to_date(maturities[i]) if maturities and not _is_blank(maturities[i]) else None
                     if m is not None and m != r.maturity:
@@ -450,7 +455,8 @@ def PosJgbRisk(ids, maturities, faces, yields, pillars, base_date) -> List[list]
     """
     会社のファイルの現物(Raw_JGB)の行ごとのデルタ・ガンマ(修正デュレーション・コンベクシティ。bonds.py)。
     ids: Instrument ID(0-02-回号4桁-000種別)。maturities: Maturity(DBの償還日と照合、空欄なら照合しない)。
-    faces: 額面(百万円、Yesterday)。yields: 単利(%、Closing Mark S Yld。空欄ならDBの基準日の引け値)。
+    faces: 額面(百万円、Yesterday)。yields: 単利(小数、Closing Mark S Yld。0.03825 = 3.825%、
+      100倍して%で使う。空欄ならDBの基準日の引け値)。
     pillars: グリッドのピラー(満期が入る区間の長いほうに載せる)。base_date: 会社のリスクの基準日。
     返り値: 見出し行 [Code, Coupon, Maturity, Yield, Compound, MD, Convexity, Pillar, Delta, Gamma, Message] +
       入力と同じ行数(IDか額面が空欄・額面0の行は空欄)。Delta: 百万円/bp、Gamma: 百万円/bp²。

@@ -319,7 +319,7 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
 - **ブック(JGBシート)**: A:Dに`Raw_JGB`の列(SetupのL10:N14の列名で引く。500行まで)、F5に`PosJgbRisk`の銘柄ごとの表、S3に`PosJgbGrid`のピラーごとの合計(行はPositionと同じ)。U:Xに会社のbond(Raw_IRの`delta_bond_base`・`gamma_bond_base`)と差。PositionのCloseのBond(AY・BL列)はS:Tに現物オプションと国債先物オプションを足した値なので、Now(Close + ガンマ × Move + 今日のDone)も計算した値で動く。SetupのE13・E15は会社のbondの「生シートの合計」と「グリッドの合計」の比較のまま(JGBシートのU38・V38)。
 - **Raw_JGB(`PosJgbRisk`・`PosJgbGrid`)**: ノーショナルは`Yesterday`(百万円)。銘柄は`Instrument ID`
   `0-02-{回号4桁}-000{種別}`(RIC `JP{回号}00{種別}=`と同じ並び、例 `0-02-0023-00068` → JX23)から引き、`Maturity`と
-  DBの償還日を照合する(違えばMessage)。利回りは`Closing Mark S Yld`(単利%)、空欄ならDBの基準日の引け値。IDか額面が
+  DBの償還日を照合する(違えばMessage)。利回りは`Closing Mark S Yld`(単利の小数、0.03825 = 3.825%。100倍して%で使う)、空欄ならDBの基準日の引け値。IDか額面が
   空欄・額面0の行は空欄。償還日だけ・利率+償還日だけでは銘柄が1つに決まらない(DBで7組重なる)のでIDを正にする。
 
 ## 日中の取引(`engine/position/intraday.py`)
@@ -363,7 +363,7 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
   ガンマは対角。ピラーの間に満期があるスワップは、普通のOISでも対角のガンマが補間の非線形性で大きく出る
   (実DBの100億の22Yで20y −6.87、25y −6.69百万円/bp²。パラレルのガンマではない。2026-11-07の検証)。
 - 会社のファイルの日中の取引の列は使わない(ユーザー確認)。
-- Raw_JGBのInstrument IDの決まり・`Closing Mark S Yld`の単位(%)・`Holding Type`の意味は見本1行からの推定。
+- Raw_JGBのInstrument IDの決まり・`Holding Type`の意味は見本1行からの推定。
   会社のbondのデルタ(Raw_IRの`delta_bond_base`)がデュレーション基準か、単価を掛けているか、どのテナーに載せているかも未照合。
 - 会社のベガの単位(円 / 暦日の年率のvol 1bpを想定)と、満期・原資産の表記(見本は`3M`・`1Y`の形。1W・2Wは`1W`・`2W`を想定)。
 - 引けのレート(DBの引け=ONIPE、15時の確定値)とライブ(ONI、Tradition)は系列が違う。相場が動かなくてもMoveが

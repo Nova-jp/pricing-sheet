@@ -116,7 +116,7 @@ class BondRiskTest(unittest.TestCase):
         ids = ["0-02-0023-00068", "0-02-0999-00067", None, "0-02-0023-00068", "0-02-0999-00067", "bad"]
         maturities = [49846, date(2035, 9, 20), None, date(2036, 6, 21), None, None]  # 49846 = 2036-06-20
         faces = [500, 100, None, 1, 0, 1]
-        yields = ["", 1.8, None, None, None, None]
+        yields = ["", 0.018, None, None, None, None]  # Closing Mark S Yld は小数(0.018 = 1.8%)
         with mock.patch.object(udf_common, "_historical_store", lambda: self.store):
             udf._bond_cache.clear()
             rows = udf.PosJgbRisk(ids, maturities, faces, yields, PILLARS, FRIDAY)
@@ -127,7 +127,10 @@ class BondRiskTest(unittest.TestCase):
         self.assertEqual(rows[1][col["Code"]], "JX23")
         self.assertEqual(rows[1][col["Yield"]], 2.815)  # 空欄ならDBの引け値
         self.assertEqual(rows[1][col["Pillar"]], "10Y")  # 残存9.7年 → 9Yと10Yの間
-        self.assertEqual(rows[2][col["Yield"]], 1.8)
+        self.assertAlmostEqual(rows[2][col["Yield"]], 1.8)  # 100倍して%
+        pct = bonds.bond_risk(self.store, bonds.BondPosition(rows[2][col["Code"]], 100.0, 1.8), FRIDAY)
+        self.assertAlmostEqual(rows[2][col["MD"]], pct.modified_duration)
+        self.assertAlmostEqual(rows[2][col["Delta"]], pct.delta)
         self.assertEqual(rows[2][col["Pillar"]], "9Y")
         self.assertEqual(rows[3], [""] * len(udf.JGB_HEADER))
         self.assertIn("償還日", rows[4][col["Message"]])

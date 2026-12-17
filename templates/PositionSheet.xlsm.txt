@@ -1126,7 +1126,7 @@ Setup!D7 = IF(COUNTIF(D27:D60,"NOT FOUND")=0,"OK",COUNTIF(D27:D60,"NOT FOUND")&"
 Setup!H7 : "Repo (%, blank = O/N close)"
 Setup!J7 = IF(I7<>"",I7,XLOOKUP("O/N",Position!$B$4:$B$37,Position!$F$4:$F$37,""))
 Setup!K7 = IF(I7<>"","Override",IF(J7="","No O/N close in the DB: enter the repo","Default = O/N close"))
-Setup!L7 : "Nominal: mn JPY. Yield: simple %, blank = DB close."
+Setup!L7 : "Nominal: mn JPY. Yield: simple, decimal (0.03825 = 3.825%), blank = DB close."
 Setup!P7 : "Company values per trade (JPY, Buy/Sell sign included, delta as Raw_IR). Strike: decimal. Near-expiry rows are taken out of Close Swap and the vega grid."
 Setup!A8 : "Dataset column"
 Setup!B8 : "dataset"
@@ -1489,7 +1489,7 @@ JGB!W4:X37 = S4-N(U4)
 JGB!A5 : "ID"
 JGB!B5 : "Maturity"
 JGB!C5 : "Nominal (mn)"
-JGB!D5 : "Yield (%)"
+JGB!D5 : "Yield (decimal)"
 JGB!F5 = PosJgbRisk($A$6:$A$505,$B$6:$B$505,$C$6:$C$505,$D$6:$D$505,Position!$B$4:$B$37,BaseDate)
 JGB!A6:A505 = LET(v,INDEX(Raw_JGB!$A$1:$CZ$2000,ROW()-4,Setup!$N$11),h,IFERROR(INDEX(Raw_JGB!$A$1:$CZ$2000,ROW()-4,Setup!$N$16),""),IF(OR(v="",LEFT(h,3)="OPT"),"",v))
 JGB!B6:B505 = LET(v,INDEX(Raw_JGB!$A$1:$CZ$2000,ROW()-4,Setup!$N$12),h,IFERROR(INDEX(Raw_JGB!$A$1:$CZ$2000,ROW()-4,Setup!$N$16),""),IF(OR(v="",LEFT(h,3)="OPT"),"",v))
