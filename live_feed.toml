@@ -21,6 +21,7 @@ vol_refresh_sec = 60
 # kind = "ois": 行 = [Ticker, BIDとASKのミッド, 起算日, 満期日]。起算日・満期日はある銘柄(会合スワップ)だけで、
 #   TraditionはGV1_DATE/GV2_DATE、東短はSTART_DT/MATUR_DATE。読む側はTickerで引き当てる(MainシートA列と同じ表記)。
 #   RICを空欄にした行(そのブローカーにクオートが無いテナー)は購読せず、値を空欄にする
+# kind = "jgb": 行 = [Ticker, 単利のミッド(%), 銘柄コード, 償還日, クーポン(%)]。単利は RT_YIELD_1/SEC_YLD_1 のミッド
 # kind = "vol": 行 = [銘柄("1Mx2Y"), RIC, 値(営業日ベースのノーマルvol bp/年 = bp/日×√252), プレミアム(bp)]。満期×原資産の全組み合わせ。
 #   購読するのはTraditionのATMストラドルのプレミアム(JPY{満期}{原資産}TOATM=TRDT の PRIMACT_1)で、
 #   curve のデータセットのライブのレートで組んだカーブ(historical_curve.toml と同じテナー)でvolに換えて書く。
@@ -310,6 +311,21 @@ kind = "fut"
 rows = [
     ["C1", "JGBc1"],
     ["C2", "JGBc2"],
+]
+
+# 現物国債のカレント(LSEGのベンチマーク。中身はTradewebのコンポジットでBBではない、大体の動きを見る用)。行は
+# [Ticker, 単利のミッド(%), 銘柄コード(JB385等), 償還日, クーポン(%)]。新発でカレントが替わると銘柄コードも替わる。
+# 引けからの変化(スライド)は、ブックがDBの引け値(正)との差で出す
+[[datasets]]
+name = "jgb"
+kind = "jgb"
+rows = [
+    ["2Y", "JP2YT=RR"],
+    ["5Y", "JP5YT=RR"],
+    ["10Y", "JP10YT=RR"],
+    ["20Y", "JP20YT=RR"],
+    ["30Y", "JP30YT=RR"],
+    ["40Y", "JP40YT=RR"],
 ]
 
 [[datasets]]

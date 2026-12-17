@@ -28,6 +28,10 @@ RICを購読し続け、最新の値を data/live.db(engine/common/live_store.py
     データセットと同じ。列を足さずに別の名前にしたのは、"vol" を読むシートでスピルの右隣が埋まっているため
   - kind="fut": [Ticker, BID, ASK, 直近の約定(CF_LAST), 受渡日(DELIV_DATE)]。長期国債先物のつなぎ足(JGBc1・JGBc2)。
     片側だけの気配もそのまま書く(ミッドか約定のどちらを使うかはブックの式)。受渡日はブックで限月の答え合わせに使う
+  - kind="jgb": [Ticker, 単利のミッド(%), 銘柄コード, 償還日, クーポン(%)]。現物国債のカレント(LSEGのベンチマーク
+    JP{n}YT=RR。中身はTradewebのコンポジットでBBではない)。単利は RT_YIELD_1(BID側)と SEC_YLD_1(ASK側)のミッド
+    (BID/ASK のフィールドは複利なので使わない)。銘柄コード(JB385等)は中身の銘柄のRIC(BKGD_REF)から作る
+    (新発でカレントが替わると変わる)。引けからの変化(スライド)は、ブックがDBの引け値(正)との差で出す。値は大体の動きを見る用
   銘柄の状態が異常(Suspect・存在しない等)か、BID・ASKのどちらかが無ければ値を空欄にする
   (黙って古い値・片側の値を使わない)。
 
@@ -54,6 +58,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
+from engine.common.jgb_source import code_from_ric
 from engine.common.live_store import FEED_OK, FEED_STOPPED, FeedStatus, LiveStore
 from engine.common.paths import LIVE_DATA_DIR, REPO_ROOT
 from engine.common.swaption_source import in_grid as swaption_in_grid, ric as swaption_ric
@@ -68,6 +73,8 @@ KIND_FIELDS: Dict[str, Tuple[str, ...]] = {
     "ois": ("BID", "ASK", "GV1_DATE", "GV2_DATE", "START_DT", "MATUR_DATE"),
     "vol": ("PRIMACT_1",),  # ATMストラドルのフォワード・プレミアム(bp)。CF_LASTと同じ値
     "fut": ("BID", "ASK", "CF_LAST", "DELIV_DATE"),  # 長期国債先物(気配・約定は単価、受渡日)
+    # 現物国債のカレント: 単利のBID・ASK、中身の銘柄のRIC、償還日、クーポン(BID/ASKは複利なので使わない)
+    "jgb": ("RT_YIELD_1", "SEC_YLD_1", "BKGD_REF", "MATUR_DATE", "COUPN_RATE"),
 }
 
 CONNECTING = "connecting"  # 起動直後・開き直している途中
@@ -263,13 +270,25 @@ class DatasetFeed:
                 label, _number(f.get("BID")), _number(f.get("ASK")), _number(f.get("CF_LAST")),
                 _date(f.get("DELIV_DATE")),
             ]
+        if self.dataset.kind == "jgb":
+            if not f:
+                return [label, None, None, None, None]
+            return [
+                label, _mid(f.get("RT_YIELD_1"), f.get("SEC_YLD_1")), code_from_ric(f.get("BKGD_REF") or ""),
+                _date(f.get("MATUR_DATE")), _number(f.get("COUPN_RATE")),
+            ]
         if not f:
             return [label, None, None, None]
-        bid, ask = _number(f.get("BID")), _number(f.get("ASK"))
-        mid = (bid + ask) / 2 if bid is not None and ask is not None else None
+        mid = _mid(f.get("BID"), f.get("ASK"))
         start = _date(f.get("GV1_DATE")) or _date(f.get("START_DT"))
         end = _date(f.get("GV2_DATE")) or _date(f.get("MATUR_DATE"))
         return [label, mid, start, end]
+
+
+def _mid(bid, ask) -> Optional[float]:
+    """BIDとASKのミッド。片側だけなら空欄(黙って片側の値を使わない)。"""
+    bid, ask = _number(bid), _number(ask)
+    return (bid + ask) / 2 if bid is not None and ask is not None else None
 
 
 def _number(value) -> Optional[float]:
