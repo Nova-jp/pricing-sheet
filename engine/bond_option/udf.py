@@ -38,6 +38,7 @@ from engine.bond_option import table
 from engine.bond_option.table import as_date as _date, as_number as _number
 from engine.common import bond, udf_common
 from engine.common.option.bond import hv, pricer, vol
+from engine.common.option.term import parse_mode
 
 
 def _jgb(coupon, maturity) -> bond.Jgb:
@@ -108,11 +109,12 @@ def ItmBuyWriteStrike(forward, target, price_vol, term) -> float:
 @xw.func(volatile=True)
 @xw.arg("bonds", ndim=1)
 @xw.arg("expiries", ndim=1)
-def OptionTermTable(bonds, expiries, trade_date) -> List[list]:
-    """全行の期間T(年、満期日の15時までの残りの営業日数/252)の縦1列。引数は同じ行数の列の範囲(銘柄・満期)と取引日。
-    取引日が今日なら今の時刻で数える(日中の残りが減っていくので volatile。F9のたびに数え直す)。
+def OptionTermTable(bonds, expiries, time_decay, trade_date) -> List[list]:
+    """全行の期間T(年、満期までの残りの営業日数/252)の縦1列。引数は同じ行数の列の範囲(銘柄・満期)と、
+    残存期間の数え方(TimeDecay。Continuous = 満期日の15時まで、取引日が今日なら今の時刻で数える / Daily = 今日から
+    満期日までの営業日数、両端を含む)と取引日。日中の残りが減っていくので volatile(F9のたびに数え直す)。
     銘柄が空欄の行は空欄。計算できない行は理由の文字列。"""
-    return table.term_table(bonds, expiries, udf_common._valuation_moment(trade_date))
+    return table.term_table(bonds, expiries, udf_common._valuation_moment(trade_date), parse_mode(time_decay))
 
 
 @xw.func(volatile=True)
@@ -124,15 +126,16 @@ def OptionTermTable(bonds, expiries, trade_date) -> List[list]:
 @xw.arg("expiries", ndim=1)
 @xw.arg("vol_range", ndim=2)
 def OptionMarketTable(
-    bonds, coupons, maturities, forward_dirty, forward_settle, expiries, vol_range, trade_date,
+    bonds, coupons, maturities, forward_dirty, forward_settle, expiries, vol_range, time_decay, trade_date,
 ) -> List[list]:
     """全行の [先渡複利(%), 先渡DD, 先渡MD, 先渡のd²P/dy², ノーマルvol(bp/年、補間), message]
     (JgbForwardRisk・SwaptionVolの表版)。
     引数は同じ行数の列の範囲(銘柄・利率・償還日・先渡dirty・行使後の受渡日・満期)と、ボラの範囲・取引日。
-    ボラの補間の満期の軸は OptionTermTable と同じ時点で数える(今日なら今の時刻なので volatile)。"""
+    ボラの補間の満期の軸は OptionTermTable と同じ時点・同じ数え方(time_decay)で数える(今日なら今の時刻なので volatile)。
+    vol_range は同じ数え方で割ったvol(SwaptionVolRows)にする。"""
     return table.market_table(
         bonds, coupons, maturities, forward_dirty, forward_settle, expiries, vol_range,
-        udf_common._valuation_moment(trade_date),
+        udf_common._valuation_moment(trade_date), parse_mode(time_decay),
     )
 
 

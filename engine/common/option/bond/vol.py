@@ -7,7 +7,8 @@ bp/年 = bp/日×√252。engine/common/option/swaption/convert.py)で、LiveQuo
 
 ■ 補間(ユーザーと決めた方式)
   - 軸: 満期 = 取引日→オプション満期、テナー = オプション満期→償還日(行使時点の債券の残存)。
-    満期は残りの営業日数(engine/common/option/term.py。volと同じ数え方。ライブは日中の残りも数える)。格子の点はスワップションの満期日(取引日+期間、
+    満期は残りの営業日数(engine/common/option/term.py。volと同じ数え方で、mode = ブックの TimeDecay。
+    Continuous のライブは日中の残りも数える)。格子の点はスワップションの満期日(取引日+期間、
     休日なら翌営業日)までの営業日数。テナーは暦日/365(うるう日除き)。
   - テナー方向: 満期ごとに vol を線形補間。
   - 満期方向: 分散(σ²t)を線形補間。
@@ -26,7 +27,7 @@ import QuantLib as ql
 
 from engine.common.bond import NO_LEAP
 from engine.common.option.swaption.convert import expiry_date
-from engine.common.option.term import When, as_date, remaining_days
+from engine.common.option.term import CONTINUOUS_MODE, When, as_date, remaining_days
 
 _LABEL = re.compile(r"^\s*(\d+[MY])\s*X\s*(\d+[MY])\s*$", re.I)
 
@@ -43,9 +44,9 @@ def _years(start: date, end: date) -> float:
     return NO_LEAP.dayCount(ql.Date.from_date(start), ql.Date.from_date(end)) / 365
 
 
-def _expiry_days(when: When, period: ql.Period) -> float:
+def _expiry_days(when: When, period: ql.Period, mode: str = CONTINUOUS_MODE) -> float:
     """満期の点: スワップションの満期日までの残りの営業日数(オプション満期と同じ物差し)。"""
-    return remaining_days(when, expiry_date(as_date(when), str(period)))
+    return remaining_days(when, expiry_date(as_date(when), str(period)), mode=mode)
 
 
 def _tenor_years(period: ql.Period) -> float:
@@ -79,8 +80,10 @@ def _value(row: Sequence):
     return row[1] if len(row) == 2 else (row[2] if len(row) > 2 else None)
 
 
-def build_grid(rows: Iterable[Sequence], trade_date: When) -> Dict[float, List[Tuple[float, float]]]:
-    """[銘柄, 値] か [銘柄, RIC, 値, …] の行 → {満期までの営業日数: [(原資産の年数, vol)](原資産の昇順)}。"""
+def build_grid(rows: Iterable[Sequence], trade_date: When,
+               mode: str = CONTINUOUS_MODE) -> Dict[float, List[Tuple[float, float]]]:
+    """[銘柄, 値] か [銘柄, RIC, 値, …] の行 → {満期までの営業日数: [(原資産の年数, vol)](原資産の昇順)}。
+    vol は mode の数え方の日数で割った値であること(同じ mode で満期の点を数える)。"""
     grid: Dict[float, Dict[float, float]] = {}
     for row in rows:
         if not row or row[0] in (None, ""):
@@ -89,7 +92,7 @@ def build_grid(rows: Iterable[Sequence], trade_date: When) -> Dict[float, List[T
         if vol is None:
             continue
         expiry, tenor = parse_label(row[0])
-        grid.setdefault(_expiry_days(trade_date, expiry), {})[_tenor_years(tenor)] = vol
+        grid.setdefault(_expiry_days(trade_date, expiry, mode), {})[_tenor_years(tenor)] = vol
     return {t: sorted(points.items()) for t, points in grid.items() if points}
 
 
@@ -111,16 +114,18 @@ def interpolate(
     return math.sqrt(variance / expiry_days)
 
 
-def bond_option_vol(rows: Iterable[Sequence], trade_date: When, expiry: date, maturity: date) -> float:
+def bond_option_vol(rows: Iterable[Sequence], trade_date: When, expiry: date, maturity: date,
+                    mode: str = CONTINUOUS_MODE) -> float:
     """取引日・オプション満期・債券の償還日 → 補間したノーマルvol(bp/年)。"""
-    return grid_vol(build_grid(rows, trade_date), trade_date, expiry, maturity)
+    return grid_vol(build_grid(rows, trade_date, mode), trade_date, expiry, maturity, mode)
 
 
 def grid_vol(
     grid: Dict[float, List[Tuple[float, float]]], trade_date: When, expiry: date, maturity: date,
+    mode: str = CONTINUOUS_MODE,
 ) -> float:
-    """作り済みの格子から補間する(表UDFは格子を表全体で1回だけ作る)。trade_date は格子を作ったときと同じもの。"""
-    days = remaining_days(trade_date, expiry)
+    """作り済みの格子から補間する(表UDFは格子を表全体で1回だけ作る)。trade_date・mode は格子を作ったときと同じもの。"""
+    days = remaining_days(trade_date, expiry, mode=mode)
     if days <= 0:
         raise ValueError(f"満期 {expiry} が取引日 {as_date(trade_date)} 以前です")
     if maturity <= expiry:

@@ -71,7 +71,8 @@ def _try(f: Callable, errors: List[str], label: str):
         return ""
 
 
-def term_table(bonds: Sequence, expiries: Sequence, trade_date: term.When) -> List[list]:
+def term_table(bonds: Sequence, expiries: Sequence, trade_date: term.When,
+               mode: str = term.CONTINUOUS_MODE) -> List[list]:
     """行ごとの [期間T(年)](term.option_term)。銘柄が空欄の行は空欄。計算できない行(満期が取引日以前等)は
     理由の文字列を返す(message列が無いため。下流の表UDFのmessageにそのまま出る)。"""
     out = []
@@ -80,7 +81,7 @@ def term_table(bonds: Sequence, expiries: Sequence, trade_date: term.When) -> Li
             out.append([""])
             continue
         try:
-            out.append([term.option_term(trade_date, as_date(expiry, "満期"))])
+            out.append([term.option_term(trade_date, as_date(expiry, "満期"), mode=mode)])
         except Exception as e:
             out.append([f"Term: {e}"])
     return out
@@ -89,11 +90,12 @@ def term_table(bonds: Sequence, expiries: Sequence, trade_date: term.When) -> Li
 def market_table(
     bonds: Sequence, coupons: Sequence, maturities: Sequence, forward_dirty: Sequence,
     forward_settle: Sequence, expiries: Sequence, vol_rows: Sequence, trade_date: term.When,
+    mode: str = term.CONTINUOUS_MODE,
 ) -> List[list]:
     """行ごとの [先渡複利(%), 先渡DD, 先渡MD, 先渡のd²P/dy², ノーマルvol(bp/年、補間), message]。
     銘柄が空欄の行は空欄。"""
     grid_errors: List[str] = []
-    grid = _try(lambda: vol.build_grid([list(r) for r in (vol_rows or []) if r is not None], trade_date),
+    grid = _try(lambda: vol.build_grid([list(r) for r in (vol_rows or []) if r is not None], trade_date, mode),
                 grid_errors, "Vol")
     out = []
     for code, coupon, maturity, dirty, settle, expiry in _rows(
@@ -110,7 +112,8 @@ def market_table(
             normal = ""
             errors.extend(grid_errors)
         else:
-            normal = _try(lambda: vol.grid_vol(grid, trade_date, as_date(expiry, "満期"), as_date(maturity, "償還日")),
+            normal = _try(lambda: vol.grid_vol(grid, trade_date, as_date(expiry, "満期"), as_date(maturity, "償還日"),
+                                               mode),
                           errors, "Vol")
         row = list(risk) if risk != "" else ["", "", "", ""]
         out.append(row + [normal, " / ".join(errors)])

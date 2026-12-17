@@ -70,6 +70,27 @@ def vol_from_stdev(stdev: float, days: float) -> float:
     return stdev / math.sqrt(days) * math.sqrt(TRADING_DAYS)
 
 
+def vol_rows_from_stdev(rows, when: When, mode: str) -> list:
+    """フィードの "vol_stdev" の行 [銘柄, RIC, σ√T(bp), プレミアム, …] → 同じ形で3列目を、mode の数え方の
+    満期までの営業日数で割った営業日ベースのノーマルvol(bp/年)にした行(フィードの "vol" と同じ形)。
+    満期日はその日の契約(underlying)。σ√T が無い・0以下、満期までの日数が0以下のセルは空欄。銘柄が空欄の行はそのまま。"""
+    trade_date = as_date(when)
+    out = []
+    for row in rows:
+        row = list(row)
+        if not row or row[0] in (None, "") or len(row) < 3:
+            out.append(row)
+            continue
+        stdev = row[2]
+        vol = ""
+        if isinstance(stdev, (int, float)) and not isinstance(stdev, bool) and math.isfinite(stdev) and stdev > 0:
+            days = term.remaining_days(when, underlying(trade_date, row[0]).expiry, mode=mode)
+            if days > 0:
+                vol = vol_from_stdev(float(stdev), days)
+        out.append(row[:2] + [vol] + row[3:])
+    return out
+
+
 def stdev_from_vol(vol: float, days: float) -> float:
     """vol_from_stdev の逆: 営業日ベースのノーマルvol(bp/年)と、そのvolを割った日数 → 満期までの標準偏差(bp)。
     DBの vol_quotes(朝バッチが引け時点の日数 = term.business_days で割った値)を、Tに依らない σ√T に戻すのに使う。"""
