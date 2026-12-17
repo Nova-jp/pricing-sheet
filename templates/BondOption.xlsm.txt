@@ -28,6 +28,7 @@ name RepoBid = Option!$F$3
 name RepoOffer = Option!$F$4
 name RfRepoSide = RangeFwd!$F$3
 name SchemeTable = Option!$H$2:$J$5
+name TimeDecay = Control!$B$8
 name TradeDate = Control!$B$4
 name VolDays = Option!$C$5
 # Control
@@ -43,12 +44,16 @@ Control!C5 : "Morning batch run that the DB had when the trade date was entered.
 Control!A6 : "Status"
 Control!B6 = DataStatus(B3,B5)
 Control!C6 : "Not OK = red. After running the morning batch, re-enter the trade date (even the same date)."
+Control!A8 : "Time decay"
+Control!B8 : "Continuous"
+Control!C8 : "How to count the time to expiry for every option calculation in this book. Continuous = business days to the expiry day's 15:00, decreasing during the day by the clock. Daily = business days from today to the expiry day inclusive (1 on the expiry day), by the date only. Both annualize by 252."
+Control!B8 validation list: "Continuous,Daily"
 Control!B6 format cellIs notEqual: "OK"
 # Option
 Option!B1 : "Vol"
 Option!C1 : "Live"
 Option!D1 : "Updated"
-Option!E1 = LiveInfo("vol",ANCHORARRAY($CJ$3))
+Option!E1 = LiveInfo("vol_stdev",ANCHORARRAY($CJ$3))
 Option!H1 : "Scheme"
 Option!I1 : "Type"
 Option!J1 : "Repo side"
@@ -63,7 +68,7 @@ Option!E3 : "Repo bid (%)"
 Option!F3 : 1.3
 Option!H3 : "CC"
 Option!L3 : "Data: python -m engine.common.morning_batch (Bonds sheet). Vols: live feed. Premium is not discounted."
-Option!CJ3 = IF($C$1="Fixed",LiveSnapshot("vol"),LiveQuotes("vol"))
+Option!CJ3 = SwaptionVolRows(IF($C$1="Fixed",LiveSnapshot("vol_stdev"),LiveQuotes("vol_stdev")),TimeDecay,TradeDate)
 Option!B4 : "Trade date used"
 Option!C4 = TradeDate
 Option!E4 : "Repo offer (%)"
@@ -213,7 +218,7 @@ Option!AS8:AS107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0
 Option!AT8:AT107 = IF($B8="","",XLOOKUP($C8,INDEX(SchemeTable,0,1),INDEX(SchemeTable,0,2),NA()))
 Option!AU8:AU107 = IF($B8="","",WORKDAY(TradeDate,1,Holidays))
 Option!AV8:AV107 = IF($B8="","",WORKDAY($D8,$E8,Holidays))
-Option!AW8 = OptionTermTable($B$8:$B$107,$D$8:$D$107,TradeDate)
+Option!AW8 = OptionTermTable($B$8:$B$107,$D$8:$D$107,TimeDecay,TradeDate)
 Option!AX8:AX107 = IF($B8="","",JGB_AI($AP8,$AU8,$AQ8))
 Option!AY8:AY107 = IF($B8="","",JGB_AI($AP8,$AV8,$AQ8))
 Option!AZ8:AZ107 = IF($B8="","",JGB_CARRY_COUPONS($AP8,$AQ8,$AU8,$AV8,$K8))
@@ -227,7 +232,7 @@ Option!BG8:BG107 = IF($B8="","",IF($CA8="",NA(),$CA8))
 Option!BH8:BH107 = IF($B8="","",IF($CB8="",NA(),$CB8))
 Option!BI8:BI107 = IF($B8="","",IF($CE8="",NA(),$CE8))
 Option!BJ8:BJ107 = IF($B8="","",IF($CF8="",NA(),$CF8))
-Option!BL8 = OptionMarketTable($B$8:$B$107,$AP$8:$AP$107,$AQ$8:$AQ$107,$BA$8:$BA$107,$AV$8:$AV$107,$D$8:$D$107,ANCHORARRAY($CJ$3),TradeDate)
+Option!BL8 = OptionMarketTable($B$8:$B$107,$AP$8:$AP$107,$AQ$8:$AQ$107,$BA$8:$BA$107,$AV$8:$AV$107,$D$8:$D$107,ANCHORARRAY($CJ$3),TimeDecay,TradeDate)
 Option!BR8 = ItmBuyWriteTable($T$8:$T$107,$R$8:$R$107,$I$8:$I$107,$AE$8:$AE$107,$AW$8:$AW$107)
 Option!BT8 = PremiumTable($AT$8:$AT$107,$R$8:$R$107,$U$8:$U$107,$AE$8:$AE$107,$AW$8:$AW$107)
 Option!BV8 = GreeksTable($AT$8:$AT$107,$R$8:$R$107,$U$8:$U$107,$AE$8:$AE$107,$AW$8:$AW$107)
@@ -487,7 +492,7 @@ RangeFwd!BB8:BB107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList
 RangeFwd!BC8:BC107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,5)))
 RangeFwd!BD8:BD107 = IF($B8="","",WORKDAY(TradeDate,1,Holidays))
 RangeFwd!BE8:BE107 = IF($B8="","",WORKDAY($C8,$D8,Holidays))
-RangeFwd!BF8 = OptionTermTable($B$8:$B$107,$C$8:$C$107,TradeDate)
+RangeFwd!BF8 = OptionTermTable($B$8:$B$107,$C$8:$C$107,TimeDecay,TradeDate)
 RangeFwd!BG8:BG107 = IF($B8="","",JGB_AI($AZ8,$BD8,$BA8))
 RangeFwd!BH8:BH107 = IF($B8="","",JGB_AI($AZ8,$BE8,$BA8))
 RangeFwd!BI8:BI107 = IF($B8="","",JGB_CARRY_COUPONS($AZ8,$BA8,$BD8,$BE8,$J8))
@@ -502,7 +507,7 @@ RangeFwd!BQ8:BQ107 = IF($B8="","",IF($CS8="",NA(),$CS8))
 RangeFwd!BR8:BR107 = IF($B8="","",IF($CV8="",NA(),$CV8))
 RangeFwd!BS8:BS107 = IF($B8="","",IF($CW8="",NA(),$CW8))
 RangeFwd!BT8:BT107 = IF($B8="","",IF(LEFT($U8,5)="Error",NA(),OPT_STRIKE($U8,$M8:$R8,$AZ8,$BA8,$BE8,$H8,$S8,$T8,$G8)))
-RangeFwd!BV8 = OptionMarketTable($B$8:$B$107,$AZ$8:$AZ$107,$BA$8:$BA$107,$BJ$8:$BJ$107,$BE$8:$BE$107,$C$8:$C$107,ANCHORARRAY(Option!$CJ$3),TradeDate)
+RangeFwd!BV8 = OptionMarketTable($B$8:$B$107,$AZ$8:$AZ$107,$BA$8:$BA$107,$BJ$8:$BJ$107,$BE$8:$BE$107,$C$8:$C$107,ANCHORARRAY(Option!$CJ$3),TimeDecay,TradeDate)
 RangeFwd!CB8 = RangeForwardTable($B$8:$B$107,$K$8:$K$107,$BT$8:$BT$107,$S$8:$S$107,$AH$8:$AH$107,$AN$8:$AN$107,$BF$8:$BF$107,$L$8:$L$107/100)
 RangeFwd!CD8 = PremiumTable(IF($B$8:$B$107="","","Call"),$S$8:$S$107,$V$8:$V$107,$AH$8:$AH$107,$BF$8:$BF$107)
 RangeFwd!CF8 = PremiumTable(IF($B$8:$B$107="","","Put"),$S$8:$S$107,$X$8:$X$107,$AN$8:$AN$107,$BF$8:$BF$107)

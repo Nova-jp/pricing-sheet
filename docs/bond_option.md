@@ -36,7 +36,7 @@ UDFは銘柄コードではなく利率・償還日のセルの値を受け取�
 | 満期日(行使日) te | 入力 |
 | 行使後の受渡日 se | teのT+lag(lag = 1または2、行ごとの入力) |
 | 利払日 | 償還日から半年ごとに遡る。休日調整なし。初回が変則の銘柄も名目の利払日から経過利子を数える |
-| 期間T | 満期日の15時までの残りの営業日数 / 252(`engine/common/option/term.py`)。過去の評価日はその日の引け時点 = t0→teの営業日数(当日を含み満期日を含まない)、今日は今の時刻で日中の残りも数える([decisions.md](decisions.md)の「スワップションのボラ」) |
+| 期間T | 満期までの残りの営業日数 / 252(`engine/common/option/term.py`)。数え方はControlのB8 **Time decay**(名前`TimeDecay`、ユーザー決定 2026-12-17): `Continuous`(既定)= 満期日の15時まで。過去の評価日はその日の引け時点 = t0→teの営業日数(当日を含み満期日を含まない)、今日は今の時刻で日中の残りも数える / `Daily` = t0から満期日までの営業日数(両端を含む。満期日は1、時刻は見ない)([decisions.md](decisions.md)の「スワップションのボラ」) |
 
 シートでは、受渡日は`WORKDAY`にHolidaysシートの祝日(`JapanHolidays`、`ql.Japan()`の祝日から土日を除いたもの)を
 渡して数える。s0 = `WORKDAY(t0, 1, Holidays)`、se = `WORKDAY(te, lag, Holidays)`。QuantLibの`advance`と2万通りの日付で
@@ -185,9 +185,11 @@ F10のBlack式(割引なし)を、先渡clean F・価格ボラ σP・期間 T �
 
 ## ボラ
 
-- 供給元: フィード(`live_feed.toml`の`"vol"`)。TraditionのATMストラドルのプレミアム(`JPY{満期}{原資産}TOATM=TRDT`)を
-  フィードがライブのカーブで営業日ベースのノーマルvol(bp/年 = bp/日×√252、`engine/common/option/swaption/convert.py`)に換えたもの。
-  `LiveQuotes("vol")`で読む(Live/Fixedの切り替えは他のフロントシートと同じ)。格子は満期1M〜20Yの13本
+- 供給元: フィード(`live_feed.toml`の`"vol"`の購読)。TraditionのATMストラドルのプレミアム(`JPY{満期}{原資産}TOATM=TRDT`)から
+  フィードがライブのカーブで逆算した満期までの標準偏差 σ√T(`"vol_stdev"`、Tの数え方に依らない)を`LiveQuotes("vol_stdev")`で読み
+  (Live/Fixedの切り替えは他のフロントシートと同じ)、`SwaptionVolRows`(`engine/common/swaption_vol_udf.py`)がTime decayの
+  数え方の日数で割って営業日ベースのノーマルvol(bp/年 = bp/日×√252)にする(CJ3。行の形はフィードの`"vol"`と同じなので、下流の
+  読み方は変わらない)。Continuousならフィードの`"vol"`と同じ値(書いた時刻の差だけ)、DailyならTと同じ日数で割ったvol。格子は満期1M〜20Yの13本
   (2M・6Y・8Y・9Y満期はクオートが無いので使わず、補間で埋める)× 原資産13本(1Y〜10Y・15Y・20Y・30Y。満期+原資産が40年を超える15Yx30Y・20Yx30Yは除く)。
   格子の外(30Y超の原資産。40年債の残り等)は30Yの値で平らに延ばす(2026-11-09、ユーザー了承)。
 - 確認用の行列(Optionシート CO6〜DB53、2026-12-06 ユーザー決定): フィードの行[銘柄, RIC, ノーマルvol, プレミアム]を
@@ -196,7 +198,7 @@ F10のBlack式(割引なし)を、先渡clean F・価格ボラ σP・期間 T �
   補間のUDFは今までどおり縦の行を読む)。フィードの行がエラーなら1セルにそのメッセージ、プレミアムの列が無い(古いフィード)なら
   再起動を促すメッセージを出す。40年超の15Yx30Y・20Yx30Yは空欄。
 - 補間(`engine/common/option/bond/vol.py`): 満期 = 取引日→オプション満期、テナー = オプション満期→償還日(行使時点の残存)。
-  満期は残りの営業日数(Tと同じ数え方。今日は今の時刻で数える)で、格子の点はスワップションの満期日(取引日+期間、
+  満期は残りの営業日数(Tと同じ数え方。Continuousの今日は今の時刻で数える)で、格子の点はスワップションの満期日(取引日+期間、
   休日なら翌営業日)までの残りの営業日数。テナーはD/365。テナー方向はvolで線形、満期方向は分散(σ²×営業日数)で線形、格子の外は端の値で
   平らに延ばす。値の無い点(#N/A等)は使わない。
 - bp/日への換算: ノーマルvol / √252(シートの`VolDays`セル)。volが営業日ベース(bp/日×√252)なので、`VolDays`=252で
@@ -243,8 +245,9 @@ F10のBlack式(割引なし)を、先渡clean F・価格ボラ σP・期間 T �
 | `ValuationDate(評価日)`・`DbStamp(評価日)`・`DataStatus(評価日, DbStamp)` | Controlシートの評価日・DBの朝バッチの実行時刻・状態(全ブック共通。[udf.md](udf.md)の「評価日」) |
 | `JgbMaster(評価日)` | 全銘柄(償還日の順)の [銘柄コード, 利率, 償還日, 引け値の単利, 引けの日付, RIC, ISIN]。引けが無い銘柄は空欄 |
 | `JapanHolidays(開始日, 終了日)` | 日本の祝日(土日を除く)を縦に(`engine/common/calendar_udf.py`。FutOption.xlsmと共通) |
-| `OptionTermTable(銘柄, 満期, 取引日)` | 全行の T(年)の縦1列。銘柄が空欄の行は空欄、計算できない行(満期が取引日以前等)は理由の文字列(下流の表UDFのmessageに出る) |
-| `OptionMarketTable(銘柄, 利率, 償還日, 先渡dirty, 行使後の受渡日, 満期, ボラの範囲, 取引日)` | 全行の [先渡複利, DD, MD, CX(F12), ノーマルvol(補間), message] |
+| `OptionTermTable(銘柄, 満期, TimeDecay, 取引日)` | 全行の T(年)の縦1列。銘柄が空欄の行は空欄、計算できない行(満期が取引日以前等)は理由の文字列(下流の表UDFのmessageに出る) |
+| `OptionMarketTable(銘柄, 利率, 償還日, 先渡dirty, 行使後の受渡日, 満期, ボラの範囲, TimeDecay, 取引日)` | 全行の [先渡複利, DD, MD, CX(F12), ノーマルvol(補間), message] |
+| `SwaptionVolRows(vol_stdevの行, TimeDecay, 取引日)` | フィードの σ√T の行を、Time decay の日数で割った [銘柄, RIC, ノーマルvol(bp/年), プレミアム] に(フィードの`"vol"`と同じ形。volatile。`engine/common/swaption_vol_udf.py`、PositionSheetと共通) |
 | `ItmBuyWriteTable(Strike basis, 先渡clean, スポット単価, 価格ボラ, T)` | 全行の [F11のK, message](Strike basisが"ITMBW"の行だけ) |
 | `PremiumTable(種類, 先渡clean, K, 価格ボラ, T)` | 全行の [プレミアム(額面100円あたりの円), message] |
 | `RangeForwardTable(銘柄, Solve, 固定する脚のK, 先渡clean, コールの価格ボラ, プットの価格ボラ, T, 目標のネット)` | 全行の [解いた脚のK(F14), message]。目標は額面100円あたりの円(空欄は0)。シートは銭/100を渡す |
@@ -292,7 +295,7 @@ UDFは銘柄コードを受けず、利率・償還日のセルの値を受け�
 | Premium | AF Premium(銭), AG 円, AH Strike + premium(ITMBWの確認), AI Quote text, AJ Message |
 | Greeks(AK以外は額面を掛けた百万円) | AK Delta(%), AL Delta(百万円/bp), AM Gamma(百万円/bp²), AN Vega(百万円/normal vol bp), AO Theta(百万円/営業日) |
 | Details(折りたたみ) | AP〜AS 利率・償還日・引け値・引けの日付(列ごとに`BondList`からXLOOKUP), AT Type(対応表から), AU〜AV スポット受渡日・行使後の受渡日, AW T(`OptionTermTable`のスピル), AX〜BA 経過利子×2・期中の利払・Fwd dirty, BB〜BF Fwd yield comp(複利)・DD・MD・CX・ノーマルvolの補間値, BG〜BJ 現物のHV・スワップのHV・HVの窓の最初と最後の日付(計算用のセルを参照) |
-| Calc(折りたたみ) | BL `OptionMarketTable`, BR `ItmBuyWriteTable`, BT `PremiumTable`, BV `GreeksTable`, CA `VolRatioTable`(8行目にスピル), CJ3 ライブのボラ(`LiveQuotes("vol")`、CJ:CMの4列) |
+| Calc(折りたたみ) | BL `OptionMarketTable`, BR `ItmBuyWriteTable`, BT `PremiumTable`, BV `GreeksTable`, CA `VolRatioTable`(8行目にスピル), CJ3 ライブのボラ(`SwaptionVolRows(LiveQuotes("vol_stdev"), TimeDecay, TradeDate)`、CJ:CMの4列) |
 | Live swaption(CO:DB、Calcの右) | 満期×原資産の行列: CO7 プレミアム(bp)、CO23 ノーマルvol(bp/年)、CO39 bp vol(bp/日)(上の「ボラ」の確認用の行列) |
 
 Quote text(客先に返す文面、ユーザーが決定)は「Scheme 銘柄 Expiry ATMのスライド 価格ボラ% プレミアムc」を空白区切りで並べる

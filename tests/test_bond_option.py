@@ -339,7 +339,7 @@ class TableUdfTest(unittest.TestCase):
     def test_term_table(self):
         rows = bo_udf.OptionTermTable(
             ["JS999", None, "JS999", "JS999"],
-            [datetime.datetime(2026, 11, 16), None, datetime.datetime(2026, 10, 16), "M31"], self.T0,
+            [datetime.datetime(2026, 11, 16), None, datetime.datetime(2026, 10, 16), "M31"], "Continuous", self.T0,
         )
         self.assertEqual(rows[0], [option_term(self.T0, date(2026, 11, 16))])
         self.assertEqual(rows[1], [""])  # 銘柄が空欄の行
@@ -352,9 +352,9 @@ class TableUdfTest(unittest.TestCase):
         morning = datetime.datetime(2026, 10, 16, 8, 45)
         with mock.patch.object(udf_common, "_today", lambda: self.T0), \
                 mock.patch.object(udf_common, "_now", lambda: morning):
-            (t,), = bo_udf.OptionTermTable(["JS999"], [expiry], self.T0)
+            (t,), = bo_udf.OptionTermTable(["JS999"], [expiry], "Continuous", self.T0)
             normal = bo_udf.OptionMarketTable(["JS999"], [2.0], [self.MAT], [100.5], [datetime.datetime(2026, 11, 18)],
-                                              [expiry], self.VOLS, self.T0)[0][4]
+                                              [expiry], self.VOLS, "Continuous", self.T0)[0][4]
         self.assertAlmostEqual(t, (business_days(self.T0, date(2026, 11, 16)) + 2 / 3) / 252, places=15)
         self.assertEqual(normal, vol.grid_vol(vol.build_grid(self.VOLS, morning), morning, date(2026, 11, 16), date(2031, 3, 20)))
 
@@ -366,7 +366,7 @@ class TableUdfTest(unittest.TestCase):
         with mock.patch.object(udf_common, "_today", lambda: date(2100, 1, 1)):
             for t0 in (self.T0 + datetime.timedelta(n) for n in range(0, 370, 7)):
                 expiries = [t0 + datetime.timedelta(n) for n in range(1, 400, 3)]
-                rows = bo_udf.OptionTermTable(["JS999"] * len(expiries), expiries, t0)
+                rows = bo_udf.OptionTermTable(["JS999"] * len(expiries), expiries, "Continuous", t0)
                 for te, (t,) in zip(expiries, rows):
                     old = sum(1 for n in range((te - t0).days) if (d := t0 + datetime.timedelta(n)).weekday() < 5
                               and d not in holidays)
@@ -380,7 +380,7 @@ class TableUdfTest(unittest.TestCase):
         rows = bo_udf.OptionMarketTable(
             ["JS999", None, "JS999"], [2.0, None, 2.0], [self.MAT, None, "M31"], [100.5, "", 100.5],
             [se, None, se], [datetime.datetime(2026, 11, 16), None, datetime.datetime(2026, 11, 16)],
-            self.VOLS, self.T0,
+            self.VOLS, "Continuous", self.T0,
         )
         self.assertEqual(len(rows), 3)
         expected = bo_udf.JgbForwardRisk(2.0, self.MAT, 100.5, se)[0] + [
@@ -393,11 +393,56 @@ class TableUdfTest(unittest.TestCase):
     def test_market_table_without_vols_keeps_risk(self):
         rows = bo_udf.OptionMarketTable(
             ["JS999"], [2.0], [self.MAT], [100.5], [datetime.datetime(2026, 11, 18)],
-            [datetime.datetime(2026, 11, 16)], [["", "", ""]], self.T0,
+            [datetime.datetime(2026, 11, 16)], [["", "", ""]], "Continuous", self.T0,
         )
         self.assertNotEqual(rows[0][3], "")  # 先渡のリスクは計算する
         self.assertEqual(rows[0][4], "")
         self.assertIn("Vol", rows[0][5])
+
+    def test_daily_mode_term_and_vols_use_the_same_days(self):
+        """TimeDecay = Daily: T は今日から満期日までの営業日数(両端を含む)/252 で時刻を見ない。フィードの σ√T を同じ日数で
+        割ったvol(SwaptionVolRows)で補間し、格子の満期の点も同じ数え方。"""
+        from engine.common import swaption_vol_udf
+        from engine.common.option.swaption import convert
+        expiry = datetime.datetime(2026, 11, 16)
+        stdev_rows = [["1Mx1Y", "R", 8.0, 30.0], ["1Mx10Y", "R", 16.0, 90.0], ["", "", "", ""]]
+        outs = []
+        for now in (datetime.datetime(2026, 10, 16, 8, 45), datetime.datetime(2026, 10, 16, 14, 0)):
+            with mock.patch.object(udf_common, "_today", lambda: self.T0), \
+                    mock.patch.object(udf_common, "_now", lambda: now):
+                (t,), = bo_udf.OptionTermTable(["JS999"], [expiry], "Daily", self.T0)
+                vols = swaption_vol_udf.SwaptionVolRows(stdev_rows, "Daily", self.T0)
+                normal = bo_udf.OptionMarketTable(["JS999"], [2.0], [self.MAT], [100.5],
+                                                  [datetime.datetime(2026, 11, 18)], [expiry], vols, "Daily",
+                                                  self.T0)[0][4]
+                outs.append((t, vols, normal))
+        self.assertEqual(outs[0], outs[1])  # 時刻で変わらない
+        t, vols, normal = outs[0]
+        days = business_days(self.T0, date(2026, 11, 16)) + 1
+        self.assertEqual(t, days / 252)
+        one_month = convert.underlying(self.T0, "1Mx1Y").expiry
+        n1m = business_days(self.T0, one_month) + 1
+        self.assertAlmostEqual(vols[0][2], 8.0 / n1m ** 0.5 * 252 ** 0.5, places=12)
+        self.assertEqual(vols[0][3], 30.0)  # プレミアムはそのまま
+        self.assertEqual(vols[2], ["", "", "", ""])
+        expected = vol.grid_vol(vol.build_grid(vols, self.T0, "Daily"), self.T0, date(2026, 11, 16),
+                                date(2031, 3, 20), "Daily")
+        self.assertEqual(normal, expected)
+        with self.assertRaisesRegex(ValueError, "TimeDecay"):
+            bo_udf.OptionTermTable(["JS999"], [expiry], "", self.T0)
+
+    def test_swaption_vol_rows_continuous_matches_the_feed_vol(self):
+        """Continuous では、σ√T を引け時点の日数で割った値 = フィード・朝バッチの vol と同じ。読めていない行はエラー。"""
+        from engine.common import swaption_vol_udf
+        from engine.common.option.swaption import convert
+        with mock.patch.object(udf_common, "_today", lambda: date(2100, 1, 1)):
+            rows = swaption_vol_udf.SwaptionVolRows([["1Yx10Y", "R", 50.0, 120.0], ["1Mx1Y", "R", "", 3.0]],
+                                                    "Continuous", self.T0)
+            n = convert.underlying(self.T0, "1Yx10Y").days
+            self.assertAlmostEqual(rows[0][2], convert.vol_from_stdev(50.0, n), places=12)
+            self.assertEqual(rows[1], ["1Mx1Y", "R", "", 3.0])
+            with self.assertRaisesRegex(ValueError, "停止"):
+                swaption_vol_udf.SwaptionVolRows([["フィードが停止しています"]], "Continuous", self.T0)
 
     def test_itm_buy_write_table_only_itmbw_rows(self):
         rows = bo_udf.ItmBuyWriteTable(
