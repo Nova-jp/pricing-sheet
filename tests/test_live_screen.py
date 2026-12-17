@@ -181,16 +181,21 @@ class UdfTest(unittest.TestCase):
         ql.Settings.instance().evaluationDate = ql.Date.from_date(T0)
         expect = PremiumConverter(_market().curve, T0, when=datetime(2026, 10, 23, 15, 0)).convert("1Yx10Y", 450.0)
         self.assertAlmostEqual(stdev[0][0], expect.stdev, places=10)
-        days = udf.SwaptionExpiryDays(["1Y", ""], [[450.0]], T0)
+        days = udf.SwaptionExpiryDays(["1Y", ""], [[450.0]], "Continuous", T0)
         self.assertEqual(days[0], [date(2027, 10, 25), expect.days, (date(2027, 10, 25) - T0).days])
         self.assertEqual(days[1], ["", "", ""])
+        # Daily: 今日から満期日までの営業日数(両端を含む)と、満期日 − 今日 + 1。σ√T は同じものを割る
+        daily = udf.SwaptionExpiryDays(["1Y"], [[450.0]], "Daily", T0)
+        self.assertEqual(daily[0], [date(2027, 10, 25), expect.days + 1, (date(2027, 10, 25) - T0).days + 1])
+        with self.assertRaisesRegex(ValueError, "TimeDecay"):
+            udf.SwaptionExpiryDays(["1Y"], [[450.0]], "", T0)
 
     def test_live_udfs_need_today(self):
         """ライブのレートを使うUDFは取引日を今日だけ受け付ける(空欄・過去日・未来日はエラー。DBの引けと混ぜない)。"""
         calls = [
             lambda d: udf.SwapLengthAdjust(self.RATES, ["5Y"], d),
             lambda d: udf.SwaptionStdevGrid(self.RATES, ["1Y"], ["10Y"], [[450.0]], d),
-            lambda d: udf.SwaptionExpiryDays(["1Y"], [[450.0]], d),
+            lambda d: udf.SwaptionExpiryDays(["1Y"], [[450.0]], "Continuous", d),
         ]
         for call in calls:
             with self.assertRaisesRegex(ValueError, "空欄"):

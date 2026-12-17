@@ -58,10 +58,13 @@ UDFは`engine/live_screen/`(`LiveScreen.py`は再エクスポートだけ)。`co
 | BP vol, calendar (bp/day) | σ√T / √暦日数 |
 
 - 換算(年金・フォワード・`ql.bachelierBlackFormulaImpliedVol`)はフィード・朝バッチと同じ
-  `engine/common/option/swaption/convert.py`。営業日ベースのノーマルvolはフィードの`LiveQuotes("vol")`と同じ値になる
-  (実DBの引けで一致を確認)。
-- 営業日数は満期の15時までの残り(`engine/common/option/term.py`。日中も減る)。暦日数 = 満期日 − 今日
-  (Traditionのvolと同じT=暦日/365。`calendar_factor`と同じ数え方)。
+  `engine/common/option/swaption/convert.py`。Time decayがContinuousなら、営業日ベースのノーマルvolはフィードの
+  `LiveQuotes("vol")`と同じ値になる(実DBの引けで一致を確認)。
+- 営業日数・暦日数はControlのB8 **Time decay**(名前`TimeDecay`、ユーザー決定 2026-12-17。`engine/common/option/term.py`、
+  [decisions.md](decisions.md)の「満期までの残り」)で数える。σ√T はプレミアムだけで決まるので、割る日数だけが変わる。
+  - `Continuous`(既定): 営業日数は満期の15時までの残り(日中も減る)。暦日数 = 満期日 − 今日(Traditionのvolと同じ
+    T=暦日/365。`calendar_factor`と同じ数え方)。
+  - `Daily`: 営業日数 = 今日から満期日までの営業日数(両端を含む、時刻を見ない)。暦日数 = 満期日 − 今日 + 1。
 
 ## 日数の調整幅(Adj)
 
@@ -96,7 +99,7 @@ UDFは`engine/live_screen/`(`LiveScreen.py`は再エクスポートだけ)。`co
 - **日付はQuantLibで出し、プロセスの中で覚える**(取引日とテナーだけで決まる)。ティックごとの計算はパーレートだけに
   なり、調整幅の再計算は34テナーで約0.07秒(初回だけ約0.7秒)。カーブはレートが同じなら作り直さない(`market.curve_set`)。
 - **ライブのレートを使うUDFは、評価日(`TradeDate`)が今日でないとエラー**(ユーザー了承、2026-11-23)。`SwapLengthAdjust`・
-  `SwaptionStdevGrid`・`SwaptionExpiryDays`は`TradeDate`を末尾の引数で受け取る(`engine/live_screen/udf.py`の`_live_date`)。
+  `SwaptionStdevGrid`・`SwaptionExpiryDays`は`TradeDate`を末尾の引数で受け取る(`SwaptionExpiryDays`はその前に`TimeDecay`)(`engine/live_screen/udf.py`の`_live_date`)。
   他のブックのように過去日でDBの引けに切り替えないのは、`RtGet`のレート・プレミアムが今の値で、DBの引けのカーブと混ざるため。
   日付の表(`SwapBusinessDays`)は暦だけで決まるので、どの日付でもよい。
 - 採らなかった案: 起算日・満期日を前日のものに丸ごと替えた差(期間の前進が混ざる)、満期日を休日調整した差(長くなった日が0になる)。
