@@ -33,6 +33,11 @@
   Raw_BondOption・国債先物オプションからこちらで計算(会社の`delta_bond_base`はJGBシートで照合するだけ)、ASW held = 会社のASWのポジション(下の「ASW held」)、DO spread = 会社のTIBORのポジション(下の「TIBORのDO spread」)。
 - **グリッドのピラーはマーケットの基準(ライブのカーブの34本)**。会社のファイルに無いテナー(4M・5M・15M等)の
   Closeの列は空欄。
+- **グリッドに無いテナーは長いほうへまとめる**(2026-12-17、ユーザー指示。`engine/position/pillars.py`)。計算(バンプ・現物の
+  区間分け)はカーブの全部のテナーで行い、UDFに渡したピラーの並びに無いテナーのリスクは、按分せず長さがそれ以上で一番短い
+  ピラーに全部載せる(4M → 6M、15M → 18M、21M → 24M、O/N・1W → 1M、いちばん長いピラーより先はいちばん長いピラー)。
+  ガンマ(対角)もそのまま足す(まとめたピラーどうしの交差の項は入らない)。34本を全部渡せば今までと同じ。
+  組み替え後のブックは1年以下を1M・2M・3M・6M・9M・12Mにし、15M・21Mを外す予定。
 - **引けのレートは朝バッチのDB**(`PosCloseRates`。他のブックと仕組みを揃える。ユーザー指示、2026-11-08)。
 - **金利のMoveはスワップと現物で別**(2026-11-10、ユーザー指示)。スワップはライブ − 引け(上書き可)、現物は手入力の
   `Bond move`(複利のbp。空欄ならMoveなし)。JGBのリアルタイムが無いため。現物オプションも現物のMoveを使う。
@@ -60,6 +65,42 @@
 | Swaption | Raw_Swaptionの約定ごとの会社の値(百万円)と、満期が近いもののピラーごとの引けのデルタ・ガンマ・満期のデルタ(ITMなら100%・OTMなら0)、ベガの格子から外す分(下の「満期が近いオプション」) |
 | Expiry | 満期が近いオプションの一覧(ストライク・大きさ・ストライクまでの距離・満期のデルタ(ITMなら100%・OTMなら0)・PL)と、ピラーごとの表(Positionが読む。下の「満期が近いオプション」) |
 | Raw_IR / Raw_IRVOL / Raw_Swaption / Raw_BondOption / Raw_JGB | 会社のシートの貼り付け先(全行が雛形で消える受信領域) |
+| Risk / Market / IR | 組み替え中の裏の計算(下の「裏の計算の層」)。今のPositionシートはまだ使っていない |
+
+## 裏の計算の層(組み替え中、2026-12-17、ユーザーと決定)
+
+Positionシートが表示と計算を兼ね、他のシートを細かく参照していたので、裏の計算を層に分け直している。メインのシートは
+ユーザーが後で作り直し、**Risk・Market・Controlだけを読む**。作り直すまでは今のPositionシートと並べて置く(今の値は変えない)。
+
+- **層**: 生シート(貼るだけ)→ 商品ごとの計算シート(IR・JGB・BondOpt・FutOpt・Swaption)→ Risk(ピラーごとの和)。
+  Closeの層(生シートと基準日だけで決まる重い計算。貼り直したらF9)と、Nowの層(Move・ライブ・今日の取引。メインのシートで
+  Shift+F9)を分ける。満期が近いもののITMの判定・今の本源的価値もNowの層で、メインのシートのIFで行う(ユーザー指示)。
+- **グリッドのピラー**: Setup T27:T50(名前`GridPillars`、年数`GridYears`)。1年以下は1M・2M・3M・6M・9M・12M、15M・21Mは無し
+  (34本のカーブのピラーより粗い)。グリッドに無いテナーは長いほうへまとめる(上の方針、`engine/position/pillars.py`。会社の
+  Raw_IRのテナーもIRシートの数式で同じ決まり)。
+- **基準日のカーブ**: Marketの A4:C37(名前`CloseCurve`、フラグ・ピラー・空欄)。過去の日付はフラグだけを使ってDBから引くので、
+  ライブのレートは要らない。BondOpt・Swaptionの基準日のUDFも、Positionのライブの範囲ではなくこれを使う。
+  Marketには引けのレート(`PosCloseRates`)・引けのボラ(`PosCloseVols`)・暦日ベースへの掛け目(基準日)も置く。
+- **計算シートの共通の形(全部同じ列)**:
+  - CA:CG のピラーのグリッド(4行目から`GridPillars`の並び、2行目が合計): Delta・Gamma・Theta(満期が近くない行)、
+    Near delta・Near gamma・Near theta(満期が近い行)。Close = 両方の和。Expiredの行はどちらにも入れない。
+    スワップションの引けのデルタ・ガンマは会社の値(IRのSwap)に全部入っているので、Swaptionシートは満期が近い分
+    (フォワードスワップの形で分けた会社のデルタ・ガンマ)をNearに置き、満期が近くない分の列にその逆の符号を置く
+    (Closeへの寄与は0。IRの値を「満期が近い分」と「残り」に分けるだけ)。
+  - CI5:DW の満期が近い行の表(CI6にスピル): Product・ID・Underlying・Expiry・Type・Side・Strike・Size・Kind(Bond/Swap)・
+    Pillar・ITM sign・Dist. close (bp)・Exercise delta・Close delta・Close gamma・Theta・Intrinsic close と、CZから
+    ピラーごとの行使されたときのデルタ(百万円/bp)。メインのシートでは
+    `今のITM = ITM sign × (Dist. close − Move) > 0`、`今の本源的価値 = −Exercise delta × (Dist. close − Move)`(ITMのとき)、
+    Move = ピラーごとのデルタで重みを付けたMove(現物・先物オプションは1本のピラーなのでそのピラーのBond move、
+    スワップションは原資産のフォワードスワップのピラーのSwap moveの加重)とする。本源的価値は単価で計算し直さない
+    線形の近似(満期が近いので差は凸性の分だけ)。
+  - ベガのあるシート(IR・Swaption)は CA31:CL49 にベガの格子(行 = Setup G27:G43、列 = Setup J27:J37、百万円 / bp vol)。
+- **IRシート**: Raw_IRの全行をA6に正規化して並べ(dataset・テナー・年数・ピラー・百万円の値)、ピラーごとに`SUMIFS`。
+  CB:CC = Swap(OISの`delta_derivative_base`・`gamma_derivative_base`)、CH = ASW held、CI:CK = DO 1M・3M・6M、
+  CL:CM = 会社のbond(照合用)。29行目に生シートの合計との差(グリッドに載らない行があると0にならない)。
+- **Risk**: 4〜27行目がピラーごとの Bond(JGB + BondOpt + FutOpt)・Swap(IR + Swaption)のデルタ・ガンマ・Nearの分・Theta、
+  ASW held・DO・会社のbondとの差、28行目が合計。31行目〜がベガ(IR − 満期が近いスワップション)、53行目〜が全商品の
+  満期が近い行(各シートのCI6を縦に並べたもの)。
 
 ### Positionシートの上段(ピラー34本 × 4〜37行目、38行目が合計、39〜41行目がPL)
 
@@ -351,7 +392,8 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
 | `PosFutOptRisk` | 国債先物オプションの行ごとの [Contract, Type, Strike, Futures, T, Vol (%), Premium, Delta, Gamma, Vega, Theta, CTD, CF, dP, d2P, Message](下の「国債先物オプション」) |
 | `PosSwaptionRates` | スワップションの行ごとの [Fwd rate (%), Rec delta / mn, Message](原資産のフォワードスワップのパーレートと、想定元本1百万円の固定受けのデルタ。引けはBaseDate、今はTradeDate) |
 | `PosSwaptionGrid` | 外すスワップションの会社のデルタ・ガンマを、フォワードスワップのピラー別デルタの形でピラーに分けた [Delta, Gamma] |
-| `PosBondOptPillars` | 現物オプションの行ごとの [Pillar, dP, d2P](Expiryシートの満期のデルタ・距離) |
+| `PosBondOptPillars` | 現物オプションの行ごとの [Pillar, dP, d2P](Expiryシートの満期のデルタ・距離)。省略可の`pillars`を渡すと、Pillarをその並びにまとめた名前にする |
+| `PosSwaptionPillarDeltas` | スワップションの行ごとの、原資産のフォワードスワップの想定元本1百万円・固定受けのピラーごとのデルタ(見出し行 = ピラー、基準日のカーブ)。満期が近いものの行使されたときのデルタをピラーに分けるのに使う |
 | `PosExpiryCutoff` | 満期が近いとして外す境目の日付 = 取引日の N 営業日後(0なら取引日) |
 | `PosBusinessDaysTo` | 取引日から各日付までの営業日数(取引日 = 0) |
 | `PosJgbRisk` / `PosJgbGrid` | Raw_JGBの行ごとの [Code, Coupon, Maturity, Yield, Compound, MD, Convexity, Pillar, Delta, Gamma, Message] / ピラーごとの [Delta, Gamma] |

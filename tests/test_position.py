@@ -31,6 +31,7 @@ from engine.common.historical_store import HistoricalStore  # noqa: E402
 from engine.common.jgb_source import JgbClose, JgbRecord  # noqa: E402
 from engine.common.option.swaption import convert as swaption  # noqa: E402
 from engine.position import bonds, forwards, intraday, trades, udf  # noqa: E402
+from engine.position import pillars as pillars_mod  # noqa: E402
 from tests.test_curve_repricing import SPOT_RATES  # noqa: E402
 from tests.test_market_risk import _rt_range  # noqa: E402
 
@@ -190,8 +191,13 @@ class ForwardSpotTest(unittest.TestCase):
         self.assertEqual([row[0] for row in out][:2], ["", ""])
         self.assertNotEqual(out[2][0], "")
         ref = forwards.forward_risks(self.curves, ["5Y"], [1.0])[0]
-        self.assertAlmostEqual(out[2][1], ref.deltas["5y"], places=6)
-        self.assertAlmostEqual(out[1][1], ref.deltas.get("1y", 0.0), places=6)
+        # 並びに無いテナー(2Y〜4Y・6Y)は長さがそれ以上で一番短いピラー(5Y・10Y)にまとめる
+        y = pillars_mod.tenor_years
+        to5 = sum(v for k, v in ref.deltas.items() if 1.0 < y(k) <= 5.0)
+        to1 = sum(v for k, v in ref.deltas.items() if y(k) <= 1.0)
+        self.assertAlmostEqual(out[2][1], to5, places=6)
+        self.assertAlmostEqual(out[1][1], to1, places=6)
+        self.assertAlmostEqual(sum(row[1] for row in out), sum(ref.deltas.values()), places=6)
 
     def test_row_count_mismatch(self):
         with self.assertRaises(ValueError):

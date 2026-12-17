@@ -18,8 +18,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from engine.common.risk import price  # noqa: E402
-from engine.position import swaptions, trades  # noqa: E402
-from tests.test_position import _curves  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from engine.common import udf_common  # noqa: E402
+from engine.position import swaptions, trades, udf  # noqa: E402
+from engine.position.pillars import rebucket  # noqa: E402
+from tests.test_market_risk import _rt_range  # noqa: E402
+from tests.test_position import FRIDAY, _curves  # noqa: E402
 
 START, END = date(2027, 9, 28), date(2032, 9, 28)  # 1Y5Y
 
@@ -67,6 +72,31 @@ class SwaptionTest(unittest.TestCase):
             self.assertEqual(out[k][1], 0.0)
         with self.assertRaises(ValueError):
             swaptions.pillar_split(self.curves, [START], [None], [1.0], [0.0])
+
+    def test_unit_deltas(self):
+        rows = swaptions.unit_deltas(self.curves, [START, None, START], [END, None, date(2026, 1, 1)])
+        ref = trades.trade_risks(self.curves, [trades.Trade(START, END, 1.0, "REC")])[0].deltas
+        self.assertEqual(set(rows[0]), set(ref))
+        for k, v in ref.items():
+            self.assertAlmostEqual(rows[0][k], v, places=12)
+        self.assertIsNone(rows[1])
+        self.assertIsInstance(rows[2], Exception)
+
+    def test_udf_pillar_deltas(self):
+        """UDFは見出し行 = ピラー、行ごとの1百万円・固定受けのデルタを、並びに無いテナーを長いほうにまとめて返す。"""
+        grid = ["1M", "6M", "12M", "24M", "5Y", "10Y"]
+        with mock.patch.object(udf_common, "_db_fixings", lambda: {}), \
+                mock.patch.object(udf_common, "_today", lambda: FRIDAY):
+            out = udf.PosSwaptionPillarDeltas([START, None], [END, None], grid, _rt_range(), FRIDAY)
+        self.assertEqual(out[0], grid)
+        ref = trades.trade_risks(self.curves, [trades.Trade(START, END, 1.0, "REC")])[0].deltas
+        expected = rebucket(ref, grid)
+        for a, b in zip(out[1], expected):
+            self.assertAlmostEqual(a, b, places=12)
+        self.assertAlmostEqual(sum(out[1]), sum(ref.values()), places=12)
+        self.assertGreater(out[1][grid.index("12M")], 0)  # 開始日のピラーは逆の符号
+        self.assertLess(out[1][grid.index("10Y")], -0.0004)  # 6Y の分(1百万円で約−0.0005)は 10Y にまとまる
+        self.assertEqual(out[2], [""] * len(grid))
 
 
 if __name__ == "__main__":
