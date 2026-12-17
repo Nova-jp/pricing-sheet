@@ -6,6 +6,7 @@ sheet Holidays
 name Holidays = ANCHORARRAY(Holidays!$A$3)
 name JGB_AI = LAMBDA(c,d,m,c*(d-JGB_PREV_COUPON(d,m))/365)
 name JGB_PREV_COUPON = LAMBDA(d,m,LET(pd,EDATE(m,-6*SEQUENCE(INT((m-d)/181)+2,1,0)),MAX(FILTER(pd,pd<=d))))
+name TimeDecay = Control!$B$9
 name TradeDate = Control!$B$4
 name TradeTicks = Control!$B$8
 # Control
@@ -24,7 +25,11 @@ Control!C6 : "Not OK = red. After running the morning batch, re-enter the trade 
 Control!A8 : "Trade ticks"
 Control!B8 : "On"
 Control!C8 : "On = read today's last trade of each traded option from LSEG tick history (FutOpt: right-hand trade columns and the trade rows). Read again only when the volume changes; the first read takes about 2-3 s per traded option. Off = skip."
+Control!A9 : "Time decay"
+Control!B9 : "Continuous"
+Control!C9 : "How to count the time to expiry for every option calculation in this book. Continuous = business days to the expiry day's 15:00, decreasing during the day by the clock. Daily = business days from today to the expiry day inclusive (1 on the expiry day), by the date only. Both annualize by 252."
 Control!B8 validation list: "On,Off"
+Control!B9 validation list: "Continuous,Daily"
 Control!B6 format cellIs notEqual: "OK"
 # FutOpt
 FutOpt!A1 : "JGB futures options (auto calc)"
@@ -134,8 +139,8 @@ FutOpt!FV5:FV7 = IF($A5="","",$V5*FU5)
 FutOpt!FW5:FW7 = IF($A5="","",JGB_AI(FS5,FI5,FT5))
 FutOpt!FX5:FX7 = IF($A5="","",FV5+FW5)
 FutOpt!FY5:FY7 = IF($A5="","",WORKDAY(FH5,1,Holidays))
-FutOpt!FZ5 = FutOptTradeRisk($B$5:$B$7,$C$5:$C$7,$G$5:$G$7,$V$5:$V$7,FS5:FS7,FT5:FT7,FX5:FX7,FI5:FI7,FY5:FY7,FH5:FH7,TradeDate)
-FutOpt!GK5:GK7 = IF(OR($A5="",TradeTicks<>"On"),"",FutOptTrades($B5,$C5,FJ5,FM5,FG5,FH5,TradeDate))
+FutOpt!FZ5 = FutOptTradeRisk($B$5:$B$7,$C$5:$C$7,$G$5:$G$7,$V$5:$V$7,FS5:FS7,FT5:FT7,FX5:FX7,FI5:FI7,FY5:FY7,FH5:FH7,TimeDecay,TradeDate)
+FutOpt!GK5:GK7 = IF(OR($A5="",TradeTicks<>"On"),"",FutOptTrades($B5,$C5,FJ5,FM5,FG5,FH5,TimeDecay,TradeDate))
 FutOpt!GQ5:GQ7 = IF($A5="","",IF($D5="Sell",-1,1)*$E5)
 FutOpt!A8 : "Total"
 FutOpt!J8:O8 = SUM(J5:J7)
@@ -597,31 +602,31 @@ FutOpt!BL27:BL57 = IF(ISNUMBER(EO27),EO27,"")
 FutOpt!BM27:BM57 = IF(ISNUMBER(EL27),EL27,"")
 FutOpt!BO27:BO57 = "JGB"&TEXT(TRUNC($K27*10+0.000001),"0000")&CHAR(64+MONTH($C$10))&RIGHT(YEAR($C$10),1)
 FutOpt!BP27:BP57 = "JGB"&TEXT(TRUNC($K27*10+0.000001),"0000")&CHAR(76+MONTH($C$10))&RIGHT(YEAR($C$10),1)
-FutOpt!BQ27 = FutOptBoard($K$11,$K$27:$K$57,$F$27:$F$57,$I$27:$I$57,$M$27:$M$57,$P$27:$P$57,$G$18,$G$19,$K$17,$C$17,$K$22,$C$16,TradeDate)
+FutOpt!BQ27 = FutOptBoard($K$11,$K$27:$K$57,$F$27:$F$57,$I$27:$I$57,$M$27:$M$57,$P$27:$P$57,$G$18,$G$19,$K$17,$C$17,$K$22,$C$16,TimeDecay,TradeDate)
 FutOpt!BZ27:BZ57 = _xll.RtGet("IDN",$BO27,"ACVOL_1")
 FutOpt!CA27:CA57 = _xll.RtGet("IDN",$BO27,"OPINT_1")
 FutOpt!CB27:CB57 = _xll.RtGet("IDN",$BP27,"ACVOL_1")
 FutOpt!CC27:CC57 = _xll.RtGet("IDN",$BP27,"OPINT_1")
-FutOpt!CD27 = IF(TradeTicks="On",FutOptTrades("Call",$K$27:$K$57,$BO$27:$BO$57,$BZ$27:$BZ$57,$C$15,$C$16,TradeDate),"")
-FutOpt!CJ27 = IF(TradeTicks="On",FutOptTrades("Put",$K$27:$K$57,$BP$27:$BP$57,$CB$27:$CB$57,$C$15,$C$16,TradeDate),"")
+FutOpt!CD27 = IF(TradeTicks="On",FutOptTrades("Call",$K$27:$K$57,$BO$27:$BO$57,$BZ$27:$BZ$57,$C$15,$C$16,TimeDecay,TradeDate),"")
+FutOpt!CJ27 = IF(TradeTicks="On",FutOptTrades("Put",$K$27:$K$57,$BP$27:$BP$57,$CB$27:$CB$57,$C$15,$C$16,TimeDecay,TradeDate),"")
 FutOpt!CP27:CP57 = "JGB"&TEXT(TRUNC($AG27*10+0.000001),"0000")&CHAR(64+MONTH($Y$10))&RIGHT(YEAR($Y$10),1)
 FutOpt!CQ27:CQ57 = "JGB"&TEXT(TRUNC($AG27*10+0.000001),"0000")&CHAR(76+MONTH($Y$10))&RIGHT(YEAR($Y$10),1)
-FutOpt!CR27 = FutOptBoard($AG$11,$AG$27:$AG$57,$AB$27:$AB$57,$AE$27:$AE$57,$AI$27:$AI$57,$AL$27:$AL$57,$AC$18,$AC$19,$AG$17,$Y$17,$AG$22,$Y$16,TradeDate)
+FutOpt!CR27 = FutOptBoard($AG$11,$AG$27:$AG$57,$AB$27:$AB$57,$AE$27:$AE$57,$AI$27:$AI$57,$AL$27:$AL$57,$AC$18,$AC$19,$AG$17,$Y$17,$AG$22,$Y$16,TimeDecay,TradeDate)
 FutOpt!DA27:DA57 = _xll.RtGet("IDN",$CP27,"ACVOL_1")
 FutOpt!DB27:DB57 = _xll.RtGet("IDN",$CP27,"OPINT_1")
 FutOpt!DC27:DC57 = _xll.RtGet("IDN",$CQ27,"ACVOL_1")
 FutOpt!DD27:DD57 = _xll.RtGet("IDN",$CQ27,"OPINT_1")
-FutOpt!DE27 = IF(TradeTicks="On",FutOptTrades("Call",$AG$27:$AG$57,$CP$27:$CP$57,$DA$27:$DA$57,$Y$15,$Y$16,TradeDate),"")
-FutOpt!DK27 = IF(TradeTicks="On",FutOptTrades("Put",$AG$27:$AG$57,$CQ$27:$CQ$57,$DC$27:$DC$57,$Y$15,$Y$16,TradeDate),"")
+FutOpt!DE27 = IF(TradeTicks="On",FutOptTrades("Call",$AG$27:$AG$57,$CP$27:$CP$57,$DA$27:$DA$57,$Y$15,$Y$16,TimeDecay,TradeDate),"")
+FutOpt!DK27 = IF(TradeTicks="On",FutOptTrades("Put",$AG$27:$AG$57,$CQ$27:$CQ$57,$DC$27:$DC$57,$Y$15,$Y$16,TimeDecay,TradeDate),"")
 FutOpt!DQ27:DQ57 = "JGB"&TEXT(TRUNC($BC27*10+0.000001),"0000")&CHAR(64+MONTH($AU$10))&RIGHT(YEAR($AU$10),1)
 FutOpt!DR27:DR57 = "JGB"&TEXT(TRUNC($BC27*10+0.000001),"0000")&CHAR(76+MONTH($AU$10))&RIGHT(YEAR($AU$10),1)
-FutOpt!DS27 = FutOptBoard($BC$11,$BC$27:$BC$57,$AX$27:$AX$57,$BA$27:$BA$57,$BE$27:$BE$57,$BH$27:$BH$57,$AY$18,$AY$19,$BC$17,$AU$17,$BC$22,$AU$16,TradeDate)
+FutOpt!DS27 = FutOptBoard($BC$11,$BC$27:$BC$57,$AX$27:$AX$57,$BA$27:$BA$57,$BE$27:$BE$57,$BH$27:$BH$57,$AY$18,$AY$19,$BC$17,$AU$17,$BC$22,$AU$16,TimeDecay,TradeDate)
 FutOpt!EB27:EB57 = _xll.RtGet("IDN",$DQ27,"ACVOL_1")
 FutOpt!EC27:EC57 = _xll.RtGet("IDN",$DQ27,"OPINT_1")
 FutOpt!ED27:ED57 = _xll.RtGet("IDN",$DR27,"ACVOL_1")
 FutOpt!EE27:EE57 = _xll.RtGet("IDN",$DR27,"OPINT_1")
-FutOpt!EF27 = IF(TradeTicks="On",FutOptTrades("Call",$BC$27:$BC$57,$DQ$27:$DQ$57,$EB$27:$EB$57,$AU$15,$AU$16,TradeDate),"")
-FutOpt!EL27 = IF(TradeTicks="On",FutOptTrades("Put",$BC$27:$BC$57,$DR$27:$DR$57,$ED$27:$ED$57,$AU$15,$AU$16,TradeDate),"")
+FutOpt!EF27 = IF(TradeTicks="On",FutOptTrades("Call",$BC$27:$BC$57,$DQ$27:$DQ$57,$EB$27:$EB$57,$AU$15,$AU$16,TimeDecay,TradeDate),"")
+FutOpt!EL27 = IF(TradeTicks="On",FutOptTrades("Put",$BC$27:$BC$57,$DR$27:$DR$57,$ED$27:$ED$57,$AU$15,$AU$16,TimeDecay,TradeDate),"")
 FutOpt!K28:K57 = K27+0.25
 FutOpt!AG28:AG57 = AG27+0.25
 FutOpt!BC28:BC57 = BC27+0.25

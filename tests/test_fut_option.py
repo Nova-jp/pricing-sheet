@@ -92,7 +92,7 @@ class ContractAndVolTest(unittest.TestCase):
         with mock.patch.object(udf_common, "_today", return_value=now.date()), \
                 mock.patch.object(udf_common, "_now", return_value=now):
             out = udf.FutOptBoard(128.1, strikes, cb, ["", 0.5, ""], [0.3, "", ""], pa, COUPON, MATURITY, DIRTY,
-                                  DELIVERY, RISK_START, EXPIRY, now.date())
+                                  DELIVERY, RISK_START, EXPIRY, "Continuous", now.date())
             self.assertEqual(len(out), 3)
             self.assertTrue(all(len(r) == 9 for r in out))
             self.assertAlmostEqual(out[0][0], 2.8, places=6)
@@ -104,15 +104,51 @@ class ContractAndVolTest(unittest.TestCase):
             self.assertEqual(out[1][4:], [""] * 5)  # 板で1つの値は1行目だけ
             with self.assertRaisesRegex(ValueError, "今日にしてください"):
                 udf.FutOptBoard(128.1, strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START,
-                                EXPIRY, date(2026, 12, 11))
+                                EXPIRY, "Continuous", date(2026, 12, 11))
             with self.assertRaisesRegex(ValueError, "先物の値"):
                 udf.FutOptBoard("", strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START,
-                                EXPIRY, now.date())
+                                EXPIRY, "Continuous", now.date())
         with mock.patch.object(udf_common, "_today", return_value=EXPIRY), \
                 mock.patch.object(udf_common, "_now", return_value=datetime.combine(EXPIRY, datetime.min.time()) +
                                   timedelta(hours=16)), self.assertRaisesRegex(ValueError, "取引最終日"):
             udf.FutOptBoard(128.1, strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START, EXPIRY,
-                            EXPIRY)
+                            "Continuous", EXPIRY)
+
+
+    def test_board_daily_mode(self):
+        """TimeDecay = Daily: 残りは今日から取引最終日までの営業日数(両端を含む)で、時刻で変わらない。空欄はエラー。"""
+        strikes, cb, pa = [128.0], [0.4], [0.3]
+        args = (128.1, strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START, EXPIRY)
+        outs = []
+        for now in (datetime(2026, 12, 16, 9, 0), datetime(2026, 12, 16, 14, 59), datetime(2026, 12, 16, 20, 0)):
+            with mock.patch.object(udf_common, "_today", return_value=now.date()), \
+                    mock.patch.object(udf_common, "_now", return_value=now):
+                outs.append(udf.FutOptBoard(*args, "Daily", now.date()))
+        self.assertEqual(outs[0][0][4], 11)  # 12/16〜12/30(取引最終日)の営業日
+        self.assertEqual(outs[0], outs[1])
+        self.assertEqual(outs[0], outs[2])
+        t = 11 / term.TRADING_DAYS
+        self.assertAlmostEqual(outs[0][0][0], pricer.implied_price_vol("Call", 128.1, 128.0, 0.4, t), places=12)
+        on_expiry = datetime(2026, 12, 30, 14, 0)
+        with mock.patch.object(udf_common, "_today", return_value=on_expiry.date()), \
+                mock.patch.object(udf_common, "_now", return_value=on_expiry):
+            self.assertEqual(udf.FutOptBoard(*args, "Daily", on_expiry.date())[0][4], 1)  # 取引最終日は1
+            for bad in ("", "Session"):
+                with self.subTest(time_decay=bad), self.assertRaisesRegex(ValueError, "TimeDecay"):
+                    udf.FutOptBoard(*args, bad, on_expiry.date())
+
+    def test_trade_risk_daily_mode(self):
+        now = datetime(2026, 12, 16, 10, 0)
+        t = term.daily_business_days(now.date(), EXPIRY) / term.TRADING_DAYS
+        prem = pricer.black_premium("Put", 128.2, 127.5, 4.0, t)
+        with mock.patch.object(udf_common, "_today", return_value=now.date()), \
+                mock.patch.object(udf_common, "_now", return_value=now):
+            out = udf.FutOptTradeRisk(["P"], [127.5], [prem], [128.2], [COUPON], [MATURITY], [DIRTY], [DELIVERY],
+                                      [RISK_START], [EXPIRY], "Daily", now.date())
+        self.assertAlmostEqual(out[0][4], 4.0, places=8)  # 同じ日数で作ったプレミアムを同じボラで再現
+        self.assertEqual(out[0][9], 11)
+        ref = pricer.black_greeks("Put", 128.2, 127.5, out[0][4], t)
+        self.assertEqual(out[0][8], ref.theta)  # セータの1営業日も同じ T から
 
 
 class RepoAndCtdTest(unittest.TestCase):
@@ -207,7 +243,7 @@ class TradeRiskTest(unittest.TestCase):
                 mock.patch.object(udf_common, "_now", return_value=now):
             out = udf.FutOptTradeRisk(["P", "", "C", "C"], [128.0, "", 127.0, 128.0], [prem, "", 1.0, prem],
                                       col(128.10), col(COUPON), col(MATURITY), col(DIRTY), col(DELIVERY),
-                                      col(RISK_START), col(EXPIRY), now.date())
+                                      col(RISK_START), col(EXPIRY), "Continuous", now.date())
         self.assertEqual(len(out), 4)
         self.assertTrue(all(len(r) == futures_options.TRADE_COLUMNS for r in out))
         risk = udf._risk(COUPON, MATURITY, DIRTY, DELIVERY, RISK_START)
@@ -224,7 +260,7 @@ class TradeRiskTest(unittest.TestCase):
         with mock.patch.object(udf_common, "_today", return_value=now.date()), \
                 self.assertRaisesRegex(ValueError, "行数"):
             udf.FutOptTradeRisk(["C"], [128.0, 129.0], [0.3], [128.1], [COUPON], [MATURITY], [DIRTY], [DELIVERY],
-                                [RISK_START], [EXPIRY], now.date())
+                                [RISK_START], [EXPIRY], "Continuous", now.date())
 
 
 class _Frame:
@@ -283,7 +319,7 @@ class TradesTest(unittest.TestCase):
                 mock.patch.object(tick_source, "last_trade", side_effect=last_trade), \
                 mock.patch.object(tick_source, "last_trade_at", return_value=tick_source.Trade(when, 128.275, 1.0)) as fut:
             args = ("Call", [128.75, 129.0, 129.25], ["JGB1288A7", "JGB1290A7", "JGB1292A7"])
-            out = udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, today)
+            out = udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, "Continuous", today)
             self.assertEqual(out[0], ["", "", "", "", "", ""])  # 出来高なし → 読まない
             t = term.remaining_days(when, expiry) / term.TRADING_DAYS
             self.assertEqual(out[1][:4], [when, 0.26, 10.0, 128.275])
@@ -291,13 +327,31 @@ class TradesTest(unittest.TestCase):
             self.assertEqual(out[1][5], "")
             self.assertTrue(out[2][5].startswith("No trade since 2026-12-11 15:30"))  # 前営業日の15:30から
             self.assertEqual(calls[0][1:], (datetime(2026, 12, 11, 15, 30), now))
-            self.assertEqual(udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, today), out)
+            self.assertEqual(udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, "Continuous", today), out)
             self.assertEqual(len(calls), 2)  # 出来高が同じなら読み直さない
-            udf.FutOptTrades(*args, ["", 13, 3], "JGBH7", expiry, today)
+            udf.FutOptTrades(*args, ["", 13, 3], "JGBH7", expiry, "Continuous", today)
             self.assertEqual(len(calls), 3)
             fut.assert_called_with("JGBH7", when, datetime(2026, 12, 11, 15, 30))
             with self.assertRaisesRegex(ValueError, "今日"):
-                udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, date(2026, 12, 11))
+                udf.FutOptTrades(*args, ["", 12, 3], "JGBH7", expiry, "Continuous", date(2026, 12, 11))
+
+    def test_trades_daily_mode(self):
+        """Daily: 約定時刻に関わらず、今日から取引最終日までの営業日数で逆算する。モードごとに別に覚える。"""
+        today, now = date(2026, 12, 14), datetime(2026, 12, 14, 14, 0)
+        expiry = date(2027, 1, 29)
+        when = datetime(2026, 12, 14, 10, 30)
+        udf._trade_cache.clear()
+        with mock.patch.object(udf_common, "_today", return_value=today), \
+                mock.patch.object(udf_common, "_now", return_value=now), \
+                mock.patch.object(tick_source, "last_trade", return_value=tick_source.Trade(when, 0.26, 10.0)) as lt, \
+                mock.patch.object(tick_source, "last_trade_at", return_value=tick_source.Trade(when, 128.275, 1.0)):
+            args = ("Call", [129.0], ["JGB1290A7"], [12], "JGBH7", expiry)
+            daily = udf.FutOptTrades(*args, "Daily", today)
+            t = term.daily_business_days(today, expiry) / term.TRADING_DAYS
+            self.assertAlmostEqual(daily[0][4], pricer.implied_price_vol("Call", 128.275, 129.0, 0.26, t))
+            continuous = udf.FutOptTrades(*args, "Continuous", today)
+            self.assertNotAlmostEqual(daily[0][4], continuous[0][4])
+            self.assertEqual(lt.call_count, 2)  # モードを変えたら計算し直す
 
     def test_trades_error_row(self):
         """LSEGの失敗はその行のMessageに出し、少し後に読み直す。"""
@@ -307,13 +361,13 @@ class TradesTest(unittest.TestCase):
         with mock.patch.object(udf_common, "_today", return_value=today), \
                 mock.patch.object(udf_common, "_now", side_effect=lambda: clock[0]), \
                 mock.patch.object(tick_source, "last_trade", side_effect=RuntimeError("session")) as lt:
-            out = udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), today)
+            out = udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), "Continuous", today)
             self.assertEqual(out[0][:5], ["", "", "", "", ""])
             self.assertIn("LSEG: session", out[0][5])
-            udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), today)
+            udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), "Continuous", today)
             self.assertEqual(lt.call_count, 1)
             clock[0] += timedelta(seconds=61)
-            udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), today)
+            udf.FutOptTrades("Put", [128.0], ["JGB1280M7"], [4], "JGBH7", date(2027, 1, 29), "Continuous", today)
             self.assertEqual(lt.call_count, 2)
 
 
