@@ -20,7 +20,7 @@
   window: サンプル数(営業日)。window_end: 推定の最終日(Window end。DBの引け値だけを使うので、
     DBにその日の値がなければ直近の営業日まで)。推定(PcaModel/PcaEigen/PcaWindow/PcaResidStd/PcaGrid)は復元日によらない。
   recon_date: 復元日(Recon date。PcaActual/PcaActualInfo)。今日ならRealTimeのライブの値、過去の日付ならDBのその日の引け値。
-  dataset: "swap"(既定)/"vol"。
+  dataset: "swap"(既定)/"vol"/"swap_jgb"(スワップ+国債の代表年限。PositionSheetの成分ごとのリスク)。
   sigma_days: 差分のσ(PcaResidStd・PcaGridResidStd)をとるサンプル数(推定終了日からさかのぼる営業日。
     空欄=推定のwindowと同じ。windowより大きくすれば推定より前の日も入る)。
 """
@@ -33,20 +33,9 @@ from engine.common import pca, udf_common
 from engine.common.history import parse_dataset
 # 推定・σ・実績のUDFと推定のキャッシュはPositionSheetと共有(engine/common/pca_udf.py)。ここで再エクスポートする
 from engine.common.pca_udf import (  # noqa: F401
-    PcaActual, PcaActualInfo, PcaModel, PcaResidStd, PcaWindow, _count, _estimate_cached, _live_value,
+    PcaActual, PcaActualInfo, PcaEigen, PcaModel, PcaResidStd, PcaWindow, _count, _estimate_cached, _live_value,
     _model, _model_key, _model_row, _resid_std_cached, _sigma_days, _window, _window_end,
 )
-
-
-@xw.func
-@xw.arg("labels", ndim=1)
-def PcaEigen(labels, pca_mode, standardize, window, window_end, dataset="swap") -> List[list]:
-    """固有値(降順。標準化なしはbp²、ありは単位なし)。見出し行 [PC, Eigenvalue] + 主成分ごとの行。
-    寄与率・累積寄与率はExcelの数式で計算する。引数はPcaModelと同じ。"""
-    model = _model(labels, pca_mode, standardize, window, window_end, dataset)
-    return [["PC", "Eigenvalue"]] + [
-        [f"PC{j + 1}", float(v)] for j, v in enumerate(model.eigenvalues)
-    ]
 
 
 GRID_HEADER = [

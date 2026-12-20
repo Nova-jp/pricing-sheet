@@ -1,8 +1,8 @@
 """
 主成分分析(PCA)のUDFのうち、分析ブック(SwapAnalysis.xlsmのPCAシート)とPositionSheet.xlsm(下段の
-マーケットの枠)が共有するもの: 推定(PcaModel・PcaWindow)・差分のσ(PcaResidStd)・復元日の実績
-(PcaActual・PcaActualInfo)。各ブックの同名の.pyが再エクスポートする。PCAシートだけのUDF(PcaEigen・
-PcaGrid等)は engine/pca/udf.py に置き、推定のキャッシュ(_estimate_cached)はここのものを共有する。
+マーケットの枠・PcaRiskシート)が共有するもの: 推定(PcaModel・PcaEigen・PcaWindow)・差分のσ(PcaResidStd)・
+復元日の実績(PcaActual・PcaActualInfo)。各ブックの同名の.pyが再エクスポートする。PCAシートだけのUDF(PcaGrid等)は
+engine/pca/udf.py に置き、推定のキャッシュ(_estimate_cached)はここのものを共有する。
 
 設計方針・引数の説明は engine/pca/udf.py の先頭と同じ(復元・差分はExcelの数式)。
 """
@@ -85,6 +85,17 @@ def PcaModel(labels, pca_mode, standardize, window, window_end, dataset="swap") 
     header = ["Label", "Mean", "Scale", "Std"] + [f"PC{j + 1}" for j in range(m)]
     return [header] + [
         _model_row(model, i, label) for i, label in enumerate(udf_common._labels(labels))
+    ]
+
+
+@xw.func
+@xw.arg("labels", ndim=1)
+def PcaEigen(labels, pca_mode, standardize, window, window_end, dataset="swap") -> List[list]:
+    """固有値(降順。標準化なしはbp²、ありは単位なし)。見出し行 [PC, Eigenvalue] + 主成分ごとの行。
+    寄与率・累積寄与率はExcelの数式で計算する。引数はPcaModelと同じ。"""
+    model = _model(labels, pca_mode, standardize, window, window_end, dataset)
+    return [["PC", "Eigenvalue"]] + [
+        [f"PC{j + 1}", float(v)] for j, v in enumerate(model.eigenvalues)
     ]
 
 

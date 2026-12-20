@@ -32,6 +32,11 @@ LSEG由来のデータを含むためコミットしない(*.db は .gitignore �
               engine/common/jgb_source.py)から朝バッチが取得し、現物オプション(engine.bond_option)が読む
   - jgb_closes : JGBの引け値の単利(日付×銘柄コード)。同じく朝バッチが取得する(配信元はみずほ、
               無い日は大和・JCLで補う。jgb_source.HISTORY_SOURCES)
+  - jgb_tenor_yields : 国債の種類ごとの代表年限(2Y=1.75年・5Y=4.25年・10Y=9.25年・20Y=19.25年・30Y=29.25年・
+              40Y=37.5年)の複利利回り(%、日付×種類)。新発の枠を外した既発2枠の残存年数での内挿。朝バッチが jgb_bonds・
+              jgb_closes から計算する(engine/common/jgb_tenor.py)。PositionSheetのスワップ+国債のPCAが読む
+  - jgb_tenor_inputs : jgb_tenor_yields を計算した入力(計算方法・はさんだ銘柄の引け値と銘柄情報)のハッシュ。
+              同じなら計算し直さない
   - fut_settles : 長期国債先物の限月ごとの清算値(日付×限月 "2026-12")。朝バッチが
               engine/common/futures_source.py で取得し、ベーシス・つなぎ足(engine/common/jgb_futures.py)が読む
   - fut_invoice : 長期国債先物のインボイススプレッドの材料(日付×限月。清算値・CTDの選択に使ったレポ・CTD・
@@ -159,6 +164,20 @@ CREATE TABLE IF NOT EXISTS jgb_closes (
     code TEXT NOT NULL,
     simple_yield REAL NOT NULL,
     PRIMARY KEY (as_of_date, code)
+);
+CREATE TABLE IF NOT EXISTS jgb_tenor_yields (
+    as_of_date TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    tenor REAL NOT NULL,
+    compound_yield REAL NOT NULL,
+    short_maturity TEXT NOT NULL,
+    long_maturity TEXT NOT NULL,
+    weight_long REAL NOT NULL,
+    PRIMARY KEY (as_of_date, kind)
+);
+CREATE TABLE IF NOT EXISTS jgb_tenor_inputs (
+    as_of_date TEXT PRIMARY KEY,
+    input_hash TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS fut_settles (
     as_of_date TEXT NOT NULL,
@@ -499,6 +518,55 @@ class HistoricalStore:
                 conn.execute("DELETE FROM asw_quotes WHERE as_of_date = ?", (d,))
                 conn.execute("DELETE FROM asw_inputs WHERE as_of_date = ?", (d,))
         return len(stale)
+
+    def save_jgb_tenor_day(self, as_of_date: date, rows: Iterable, input_hash: str) -> None:
+        """その日の jgb_tenor_yields を丸ごと置き換え(rows: jgb_tenor.TenorYield)、計算した入力のハッシュを記録する。"""
+        d = _iso(as_of_date)
+        with self._connect() as conn:
+            conn.execute("DELETE FROM jgb_tenor_yields WHERE as_of_date = ?", (d,))
+            conn.executemany(
+                "INSERT INTO jgb_tenor_yields (as_of_date, kind, tenor, compound_yield, short_maturity, "
+                "long_maturity, weight_long) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [(d, r.kind, r.tenor, r.value, _iso(r.short), _iso(r.long), r.weight_long) for r in rows],
+            )
+            conn.execute(
+                "INSERT INTO jgb_tenor_inputs (as_of_date, input_hash) VALUES (?, ?) "
+                "ON CONFLICT(as_of_date) DO UPDATE SET input_hash=excluded.input_hash",
+                (d, input_hash),
+            )
+
+    def delete_jgb_tenor_except(self, keep: Iterable[date]) -> int:
+        """keep 以外の日付の jgb_tenor_yields・jgb_tenor_inputs を消す。消した日数を返す。"""
+        keep_iso = {_iso(d) for d in keep}
+        with self._connect() as conn:
+            stale = [d for (d,) in conn.execute(
+                "SELECT DISTINCT as_of_date FROM jgb_tenor_yields UNION SELECT as_of_date FROM jgb_tenor_inputs")
+                if d not in keep_iso]
+            for d in stale:
+                conn.execute("DELETE FROM jgb_tenor_yields WHERE as_of_date = ?", (d,))
+                conn.execute("DELETE FROM jgb_tenor_inputs WHERE as_of_date = ?", (d,))
+        return len(stale)
+
+    def jgb_tenor_input_hashes(self) -> Dict[date, str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT as_of_date, input_hash FROM jgb_tenor_inputs").fetchall()
+        return {date.fromisoformat(d): h for d, h in rows}
+
+    def jgb_tenor_yields(self) -> Dict[date, Dict[str, float]]:
+        """{日付: {種類(2Y等): 代表年限の複利(%)}}。"""
+        result: Dict[date, Dict[str, float]] = {}
+        with self._connect() as conn:
+            for d, kind, y in conn.execute("SELECT as_of_date, kind, compound_yield FROM jgb_tenor_yields"):
+                result.setdefault(date.fromisoformat(d), {})[kind] = y
+        return result
+
+    def jgb_closes_all(self) -> Dict[date, Dict[str, float]]:
+        """全期間の引け値の単利 {日付: {銘柄コード: 単利}}。"""
+        result: Dict[date, Dict[str, float]] = {}
+        with self._connect() as conn:
+            for d, code, y in conn.execute("SELECT as_of_date, code, simple_yield FROM jgb_closes"):
+                result.setdefault(date.fromisoformat(d), {})[code] = y
+        return result
 
     def save_fut_invoice_day(self, as_of_date: date, rows: Iterable, input_hash: str) -> None:
         """その日の fut_invoice を丸ごと置き換え(invoice_spread.InvoiceDay の並び)、計算した入力のハッシュを記録する。"""

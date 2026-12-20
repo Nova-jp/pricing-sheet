@@ -20,7 +20,7 @@ pricingとは切り分けた分析用のブック(ユーザー指示)。スワ�
 
 ## PCA(`PCA`・`VolPCA`・`PCAGrid`シート、`engine/pca/`)
 
-推定は`engine/common/pca.py`・`history.py`(PositionSheetと共有)、UDFは`engine/pca/udf.py`: `PcaModel`/`PcaEigen`/`PcaWindow`
+推定は`engine/common/pca.py`・`history.py`(PositionSheetと共有)、UDFは`engine/pca/udf.py`(`PcaModel`・`PcaEigen`等の共有の分は`engine/common/pca_udf.py`): `PcaModel`/`PcaEigen`/`PcaWindow`
 (推定)、`PcaActual`/`PcaActualInfo`(復元日の実績)、`PcaGrid`(複数ケースの推定を1回で)、`PcaResidStd`/`PcaGridResidStd`
 (差分のσ)。最後の引数`dataset`で"swap"/"vol"を選ぶ。推定は引数とDBの版ごとに1回だけ計算して共有する。
 

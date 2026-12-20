@@ -2,6 +2,7 @@
 sheet Control
 sheet Position
 sheet CurveMap
+sheet PcaRisk
 sheet StrikeMap
 sheet Options
 sheet Risk
@@ -24,6 +25,16 @@ name CloseCurve = Market!$A$4:$C$37
 name ExpiryCutoff = Setup!$J$4
 name GridPillars = Setup!$T$27:$T$50
 name GridYears = Setup!$U$27:$U$50
+name PcaR_Delta = PcaRisk!$B$5
+name PcaR_FutYears = PcaRisk!$B$7
+name PcaR_Labels = PcaRisk!$M$4:$M$29
+name PcaR_Lambda = DROP(INDEX(ANCHORARRAY(PcaRisk!$AV$3),,2),1)
+name PcaR_Mapping = PcaRisk!$B$6
+name PcaR_Types = PcaRisk!$N$4:$N$29
+name PcaR_V = DROP(ANCHORARRAY(PcaRisk!$Q$3),1,4)
+name PcaR_Weight = LAMBDA(y,t,ts,method,LET(lo,MIN(ts),hi,MAX(ts),IF(method="Longer",LET(g,IF(y>=hi,hi,MIN(FILTER(ts,ts>=y))),--(t=g)),IF(method<>"Linear",NA(),IF(y<=lo,--(t=lo),IF(y>=hi,--(t=hi),LET(a,MAX(FILTER(ts,ts<=y)),b,MIN(FILTER(ts,ts>=y)),IF(a=b,--(t=a),IF(t=a,(b-y)/(b-a),IF(t=b,(y-a)/(b-a),0))))))))))
+name PcaR_Window = PcaRisk!$B$4
+name PcaR_Years = PcaRisk!$O$4:$O$29
 name TimeDecay = Control!$B$8
 name TradeDate = Control!$B$4
 # Control
@@ -1396,6 +1407,203 @@ CurveMap!AO6:AT6 = IF(DROP(CHOOSECOLS(ANCHORARRAY($Z$5),2),1)=AO$5,ROUND(DROP(CH
 CurveMap!AV6 = LET(t,DROP(ANCHORARRAY($Z$5),1),FILTER(CHOOSECOLS(t,4,6),CHOOSECOLS(t,8)=TRUE))
 CurveMap!B5 format cellIs greaterThan: 0
 CurveMap chart "": CurveMap!$A$6 | CurveMap!$AI$6:$AI$505 | CurveMap!$AO$6:$AO$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AP$6:$AP$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AQ$6:$AQ$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AR$6:$AR$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AS$6:$AS$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AT$6:$AT$505 | CurveMap!$AV$6:$AV$25 | CurveMap!$AW$6:$AW$25 | CurveMap!$AM$6:$AM$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AN$6:$AN$505
+# PcaRisk
+PcaRisk!A1 : "PCA risk (swap + JGB)"
+PcaRisk!A2 : "PL of a +1σ daily move of each PC (mn JPY). Daily changes, not standardized, window ends on TradeDate."
+PcaRisk!M2 : "PCA tenors (sorted by years)"
+PcaRisk!Q2 : "PcaModel"
+PcaRisk!AV2 : "PcaEigen"
+PcaRisk!AY2 : "Position delta (mn JPY / bp)"
+PcaRisk!BE2 : "Bond pillar -> PCA tenor weights"
+PcaRisk!CG2 : "Swap pillar -> PCA tenor weights"
+PcaRisk!DH2 : "Delta by PCA tenor (mn JPY / bp)"
+PcaRisk!DL2 : "By PC (PL of +1σ, mn JPY)"
+PcaRisk!DU2 : "1σ move by tenor (bp): Swap"
+PcaRisk!EA2 : "1σ move by tenor (bp): JGB"
+PcaRisk!M3 : "Label"
+PcaRisk!N3 : "Type"
+PcaRisk!O3 : "Years"
+PcaRisk!Q3 = PcaModel(PcaR_Labels,"Change","No",PcaR_Window,TradeDate,"swap_jgb")
+PcaRisk!AV3 = PcaEigen(PcaR_Labels,"Change","No",PcaR_Window,TradeDate,"swap_jgb")
+PcaRisk!AY3 : "Pillar"
+PcaRisk!AZ3 : "Years"
+PcaRisk!BA3 : "Bond"
+PcaRisk!BB3 : "Swap"
+PcaRisk!BE3 = TRANSPOSE(PcaR_Labels)
+PcaRisk!CG3 = TRANSPOSE(PcaR_Labels)
+PcaRisk!DH3 : "Label"
+PcaRisk!DI3 : "Bond"
+PcaRisk!DJ3 : "Swap"
+PcaRisk!DL3 : "PC"
+PcaRisk!DM3 : "Eigenvalue"
+PcaRisk!DN3 : "1σ (bp)"
+PcaRisk!DO3 : "Max move (bp)"
+PcaRisk!DP3 : "Bond"
+PcaRisk!DQ3 : "Swap"
+PcaRisk!DR3 : "Total"
+PcaRisk!DS3 : "Mkt share"
+PcaRisk!DU3 : "Years"
+PcaRisk!DV3 : "PC1"
+PcaRisk!DW3 : "PC2"
+PcaRisk!DX3 : "PC3"
+PcaRisk!DY3 : "PC4"
+PcaRisk!EA3 : "Years"
+PcaRisk!EB3 : "PC1"
+PcaRisk!EC3 : "PC2"
+PcaRisk!ED3 : "PC3"
+PcaRisk!EE3 : "PC4"
+PcaRisk!A4 : "Window (days)"
+PcaRisk!B4 : 250
+PcaRisk!D4 : "Factor"
+PcaRisk!E4 : "1σ max (bp)"
+PcaRisk!F4 : "Bond"
+PcaRisk!G4 : "Swap"
+PcaRisk!H4 : "Total"
+PcaRisk!I4 : "Share"
+PcaRisk!J4 : "Mkt share"
+PcaRisk!M4 : "6M"
+PcaRisk!N4:N6 : "Swap"
+PcaRisk!O4 : 0.5
+PcaRisk!AY4 = Position!$A$4:$A$28
+PcaRisk!AZ4 = MAP(ANCHORARRAY($AY$4),LAMBDA(p,IF(p="JGB fut",PcaR_FutYears,XLOOKUP(p,GridPillars,GridYears))))
+PcaRisk!BA4 = IF(PcaR_Delta="Close",Position!$BH$4:$BH$28+Position!$BL$4:$BL$28,IF(PcaR_Delta="Current",Position!$M$4:$M$28+Position!$AC$4:$AC$28,NA()))
+PcaRisk!BB4 = IF(PcaR_Delta="Close",Position!$BI$4:$BI$28-Position!$BL$4:$BL$28,IF(PcaR_Delta="Current",Position!$N$4:$N$28+Position!$AD$4:$AD$28,NA()))
+PcaRisk!BD4 = ANCHORARRAY($AY$4)
+PcaRisk!BE4 = MAKEARRAY(ROWS(ANCHORARRAY($AZ$4)),ROWS(PcaR_Labels),LAMBDA(r,c,IF(INDEX(PcaR_Types,c)="JGB",PcaR_Weight(INDEX(ANCHORARRAY($AZ$4),r),INDEX(PcaR_Years,c),FILTER(PcaR_Years,PcaR_Types="JGB"),PcaR_Mapping),0)))
+PcaRisk!CF4 = ANCHORARRAY($AY$4)
+PcaRisk!CG4 = MAKEARRAY(ROWS(ANCHORARRAY($AZ$4)),ROWS(PcaR_Labels),LAMBDA(r,c,IF(INDEX(PcaR_Types,c)="Swap",PcaR_Weight(INDEX(ANCHORARRAY($AZ$4),r),INDEX(PcaR_Years,c),FILTER(PcaR_Years,PcaR_Types="Swap"),PcaR_Mapping),0)))
+PcaRisk!DH4 = PcaR_Labels
+PcaRisk!DI4 = MMULT(TRANSPOSE(ANCHORARRAY($BE$4)),ANCHORARRAY($BA$4))
+PcaRisk!DJ4 = MMULT(TRANSPOSE(ANCHORARRAY($CG$4)),ANCHORARRAY($BB$4))
+PcaRisk!DL4 = DROP(INDEX(ANCHORARRAY($AV$3),,1),1)
+PcaRisk!DM4 = PcaR_Lambda
+PcaRisk!DN4 = SQRT(ANCHORARRAY($DM$4))
+PcaRisk!DO4 = TRANSPOSE(BYCOL(PcaR_V*TRANSPOSE(ANCHORARRAY($DN$4)),LAMBDA(c,MAX(ABS(c)))))
+PcaRisk!DP4 = MMULT(TRANSPOSE(PcaR_V),ANCHORARRAY($DI$4))*ANCHORARRAY($DN$4)
+PcaRisk!DQ4 = MMULT(TRANSPOSE(PcaR_V),ANCHORARRAY($DJ$4))*ANCHORARRAY($DN$4)
+PcaRisk!DR4 = ANCHORARRAY($DP$4)+ANCHORARRAY($DQ$4)
+PcaRisk!DS4 = ANCHORARRAY($DM$4)/SUM(ANCHORARRAY($DM$4))
+PcaRisk!DU4 = FILTER(HSTACK(PcaR_Years,TAKE(PcaR_V,,4)*TAKE(TRANSPOSE(ANCHORARRAY($DN$4)),,4)),PcaR_Types="Swap")
+PcaRisk!EA4 = FILTER(HSTACK(PcaR_Years,TAKE(PcaR_V,,4)*TAKE(TRANSPOSE(ANCHORARRAY($DN$4)),,4)),PcaR_Types="JGB")
+PcaRisk!A5 : "Delta"
+PcaRisk!B5 : "Current"
+PcaRisk!C5 : "Current = Current + Fixed (ASW, Custom, Fly), Close = Close + ASW held legs"
+PcaRisk!D5 : "PC1"
+PcaRisk!E5 = INDEX(ANCHORARRAY($DO$4),1)
+PcaRisk!F5 = INDEX(ANCHORARRAY($DP$4),1)
+PcaRisk!G5 = INDEX(ANCHORARRAY($DQ$4),1)
+PcaRisk!H5 = INDEX(ANCHORARRAY($DR$4),1)
+PcaRisk!I5 = IF(SUMSQ(ANCHORARRAY($DR$4))=0,0,INDEX(ANCHORARRAY($DR$4),1)^2/SUMSQ(ANCHORARRAY($DR$4)))
+PcaRisk!J5 = INDEX(ANCHORARRAY($DS$4),1)
+PcaRisk!M5 : "12M"
+PcaRisk!O5 : 1
+PcaRisk!A6 : "Mapping"
+PcaRisk!B6 : "Linear"
+PcaRisk!C6 : "Linear = split by years, Longer = all to the next longer tenor"
+PcaRisk!D6 : "PC2"
+PcaRisk!E6 = INDEX(ANCHORARRAY($DO$4),2)
+PcaRisk!F6 = INDEX(ANCHORARRAY($DP$4),2)
+PcaRisk!G6 = INDEX(ANCHORARRAY($DQ$4),2)
+PcaRisk!H6 = INDEX(ANCHORARRAY($DR$4),2)
+PcaRisk!I6 = IF(SUMSQ(ANCHORARRAY($DR$4))=0,0,INDEX(ANCHORARRAY($DR$4),2)^2/SUMSQ(ANCHORARRAY($DR$4)))
+PcaRisk!J6 = INDEX(ANCHORARRAY($DS$4),2)
+PcaRisk!M6 : "18M"
+PcaRisk!O6 : 1.5
+PcaRisk!A7 : "Fut years"
+PcaRisk!B7 : 7
+PcaRisk!C7 : "Years of the JGB fut row"
+PcaRisk!D7 : "PC3"
+PcaRisk!E7 = INDEX(ANCHORARRAY($DO$4),3)
+PcaRisk!F7 = INDEX(ANCHORARRAY($DP$4),3)
+PcaRisk!G7 = INDEX(ANCHORARRAY($DQ$4),3)
+PcaRisk!H7 = INDEX(ANCHORARRAY($DR$4),3)
+PcaRisk!I7 = IF(SUMSQ(ANCHORARRAY($DR$4))=0,0,INDEX(ANCHORARRAY($DR$4),3)^2/SUMSQ(ANCHORARRAY($DR$4)))
+PcaRisk!J7 = INDEX(ANCHORARRAY($DS$4),3)
+PcaRisk!M7 : "JGB2Y"
+PcaRisk!N7 : "JGB"
+PcaRisk!O7 : 1.75
+PcaRisk!D8 : "PC4"
+PcaRisk!E8 = INDEX(ANCHORARRAY($DO$4),4)
+PcaRisk!F8 = INDEX(ANCHORARRAY($DP$4),4)
+PcaRisk!G8 = INDEX(ANCHORARRAY($DQ$4),4)
+PcaRisk!H8 = INDEX(ANCHORARRAY($DR$4),4)
+PcaRisk!I8 = IF(SUMSQ(ANCHORARRAY($DR$4))=0,0,INDEX(ANCHORARRAY($DR$4),4)^2/SUMSQ(ANCHORARRAY($DR$4)))
+PcaRisk!J8 = INDEX(ANCHORARRAY($DS$4),4)
+PcaRisk!M8 : "24M"
+PcaRisk!N8:N10 : "Swap"
+PcaRisk!O8 : 2
+PcaRisk!A9 = PcaWindow(PcaR_Labels,"Change","No",PcaR_Window,TradeDate,"swap_jgb")
+PcaRisk!D9 : "PC5+"
+PcaRisk!F9 = SQRT(SUMSQ(DROP(ANCHORARRAY($DP$4),4)))
+PcaRisk!G9 = SQRT(SUMSQ(DROP(ANCHORARRAY($DQ$4),4)))
+PcaRisk!H9 = SQRT(SUMSQ(DROP(ANCHORARRAY($DR$4),4)))
+PcaRisk!I9 = IF(SUMSQ(ANCHORARRAY($DR$4))=0,0,SUMSQ(DROP(ANCHORARRAY($DR$4),4))/SUMSQ(ANCHORARRAY($DR$4)))
+PcaRisk!J9 = SUM(DROP(ANCHORARRAY($DS$4),4))
+PcaRisk!M9 : "36M"
+PcaRisk!O9 : 3
+PcaRisk!D10 : "Total σ"
+PcaRisk!F10 = SQRT(SUMSQ(ANCHORARRAY($DP$4)))
+PcaRisk!G10 = SQRT(SUMSQ(ANCHORARRAY($DQ$4)))
+PcaRisk!H10 = SQRT(SUMSQ(ANCHORARRAY($DR$4)))
+PcaRisk!I10:J10 : 1
+PcaRisk!M10 : "4Y"
+PcaRisk!O10 : 4
+PcaRisk!D11 : "PC rows: signed PL of a +1σ move (PC1 + = rates up, PC2 + = steeper). PC5+ and Total σ: size only."
+PcaRisk!M11 : "JGB5Y"
+PcaRisk!N11 : "JGB"
+PcaRisk!O11 : 4.25
+PcaRisk!M12 : "5Y"
+PcaRisk!N12:N16 : "Swap"
+PcaRisk!O12 : 5
+PcaRisk!M13 : "6Y"
+PcaRisk!O13 : 6
+PcaRisk!M14 : "7Y"
+PcaRisk!O14 : 7
+PcaRisk!M15 : "8Y"
+PcaRisk!O15 : 8
+PcaRisk!M16 : "9Y"
+PcaRisk!O16 : 9
+PcaRisk!M17 : "JGB10Y"
+PcaRisk!N17 : "JGB"
+PcaRisk!O17 : 9.25
+PcaRisk!M18 : "10Y"
+PcaRisk!N18:N21 : "Swap"
+PcaRisk!O18 : 10
+PcaRisk!M19 : "11Y"
+PcaRisk!O19 : 11
+PcaRisk!M20 : "12Y"
+PcaRisk!O20 : 12
+PcaRisk!M21 : "15Y"
+PcaRisk!O21 : 15
+PcaRisk!M22 : "JGB20Y"
+PcaRisk!N22 : "JGB"
+PcaRisk!O22 : 19.25
+PcaRisk!M23 : "20Y"
+PcaRisk!N23:N24 : "Swap"
+PcaRisk!O23 : 20
+PcaRisk!M24 : "25Y"
+PcaRisk!O24 : 25
+PcaRisk!M25 : "JGB30Y"
+PcaRisk!N25 : "JGB"
+PcaRisk!O25 : 29.25
+PcaRisk!M26 : "30Y"
+PcaRisk!N26:N27 : "Swap"
+PcaRisk!O26 : 30
+PcaRisk!M27 : "35Y"
+PcaRisk!O27 : 35
+PcaRisk!M28 : "JGB40Y"
+PcaRisk!N28 : "JGB"
+PcaRisk!O28 : 37.5
+PcaRisk!M29 : "40Y"
+PcaRisk!N29 : "Swap"
+PcaRisk!O29 : 40
+PcaRisk!B4 validation list: "60,100,150,200,250"
+PcaRisk!B5 validation list: "Current,Close"
+PcaRisk!B6 validation list: "Linear,Longer"
+PcaRisk chart "PC1: 1σ daily move (bp)": PcaRisk!$DU$4:$DU$23 | PcaRisk!$DV$4:$DV$23 | PcaRisk!$EA$4:$EA$9 | PcaRisk!$EB$4:$EB$9
+PcaRisk chart "PC2: 1σ daily move (bp)": PcaRisk!$DU$4:$DU$23 | PcaRisk!$DW$4:$DW$23 | PcaRisk!$EA$4:$EA$9 | PcaRisk!$EC$4:$EC$9
+PcaRisk chart "PC3: 1σ daily move (bp)": PcaRisk!$DU$4:$DU$23 | PcaRisk!$DX$4:$DX$23 | PcaRisk!$EA$4:$EA$9 | PcaRisk!$ED$4:$ED$9
+PcaRisk chart "PC4: 1σ daily move (bp)": PcaRisk!$DU$4:$DU$23 | PcaRisk!$DY$4:$DY$23 | PcaRisk!$EA$4:$EA$9 | PcaRisk!$EE$4:$EE$9
 # StrikeMap
 StrikeMap!A1 : "Strike map: where the option gamma is, by expiry x strike. Value = gamma at the close (mn/bp2, incl. the underlying's convexity; buy +, sell -). Grey = an option is there but its gamma is about 0 (B4). Expired options are not included. List by expiry: Options sheet."
 StrikeMap!A2 = "Trade date: "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&"   ATM = close of the base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))

@@ -88,6 +88,7 @@ class CurveBatchTest(unittest.TestCase):
         for target, name in [
             (morning_batch.jgb_source, "fetch_jgbs"),
             (morning_batch.jgb_source, "fetch_close_history"),
+            (morning_batch.jgb_source, "fetch_matured_jgbs"),
             (morning_batch.futures_source, "fetch_settles"),
             (morning_batch.swaption_source, "fetch_premiums"),
             (morning_batch.do_spread_source, "fetch_closes"),
@@ -396,7 +397,7 @@ class CurveBatchTest(unittest.TestCase):
 
     def test_records_successful_run(self):
         """全部をやり遂げた実行だけを成功として、終わった時刻(秒まで)を記録する。"""
-        with mock.patch.object(morning_batch, "sync_jgbs", return_value=None),                 mock.patch.object(morning_batch, "sync_futures", return_value=None),                 mock.patch.object(morning_batch, "sync_swaption_premiums", return_value=None),                 mock.patch.object(morning_batch, "sync_do_spreads", return_value=None):
+        with mock.patch.object(morning_batch, "sync_jgbs", return_value=None),                 mock.patch.object(morning_batch, "sync_matured_jgbs", return_value=None),                 mock.patch.object(morning_batch, "sync_futures", return_value=None),                 mock.patch.object(morning_batch, "sync_swaption_premiums", return_value=None),                 mock.patch.object(morning_batch, "sync_do_spreads", return_value=None):
             self._run(skip_jgb=False, skip_vol=False, skip_do=False,
                       clock=lambda: datetime(2026, 11, 19, 7, 30, 5, 123456))
         run = self._last_run()
