@@ -27,12 +27,11 @@ import re
 from datetime import date
 from typing import List, NamedTuple, Optional, Sequence
 
-from engine.common import futures_ctd, jgb_futures
+from engine.common import jgb_futures
 from engine.common.option import term
 from engine.common.option.bond import pricer
-from engine.position.bonds import BondPosition, bond_risk
+from engine.position.futures import LOT_FACE, Ctd, ctd_for  # noqa: F401(LOT_FACE・Ctdはテスト・呼び出し側も使う)
 
-LOT_FACE = 100.0  # 1枚 = 先物の額面1億円 = 100百万円
 _NAME = re.compile(r"^債先\s*(\d{2})(\d{2})\s*([CP])\s*(\d+(?:\.\d+)?)$")
 
 HEADER = ["Contract", "Type", "Strike", "Futures", "T", "Vol (%)", "Premium", "Delta", "Gamma", "Vega", "Theta",
@@ -58,20 +57,6 @@ def parse_name(name) -> FutOption:
     if contract.month not in jgb_futures.MONTH_CODES:
         raise ValueError(f"限月は3・6・9・12月です: {name!r}")
     return FutOption(contract, pricer.CALL if m.group(3) == "C" else pricer.PUT, float(m.group(4)))
-
-
-class Ctd(NamedTuple):
-    code: str
-    conversion_factor: float
-    dp: float  # 額面100円あたりの複利1bpの単価の変化(円/bp)
-    d2p: float
-
-
-def ctd_for(store, contract: jgb_futures.Contract, futures_price: float, base_date: date, repo: float) -> Ctd:
-    """基準日の受渡適格銘柄(DBの引け値)からCTDを決め(engine/common/futures_ctd.py)、その dP・d2P を返す。"""
-    row = futures_ctd.ctd_row(store, contract, futures_price, base_date, repo)
-    r = bond_risk(store, BondPosition(row.code, 100.0), base_date)
-    return Ctd(row.code, row.conversion_factor, r.dp, r.d2p)
 
 
 def risk_rows(store, names: Sequence, expiries: Sequence, marks: Sequence, base_date: date,
