@@ -5,8 +5,10 @@
 いないので、基準日の引けの値で計算し、PositionシートのCloseのBondに足す(ユーザー決定、2026-11-23)。
 
 ■ 行の読み方
-  Name `債先2612C127.50` = 2026年12月限の先物が原資産のコール、ストライク127.50(Pはプット)。Yesterday = 前日の残の
-  枚数(符号つき、1枚 = 先物の額面1億円)。Maturity = 取引最終日。Closing Mark Pr = 引けの評価値(額面100円あたりの円)。
+  Name `債先2612C127.50` = 2026年12月限のオプションのコール、ストライク127.50(Pはプット)。オプションの限月は毎月で、
+  原資産はその月以降で一番近い3・6・9・12月限の先物(`債先2701…`・`債先2702…` → 2027年3月限。jgb_futures.option_underlying)。
+  Yesterday = 前日の残の枚数(符号つき、1枚 = 先物の額面1億円)。Maturity = 取引最終日(限月の前月の最終営業日)。
+  Closing Mark Pr = 引けの評価値(額面100円あたりの円)。
 
 ■ 計算(すべて基準日の引け)
   1. 先物の価格 F = DBの基準日の清算値(fut_settles、朝バッチが期近から3限月を取る)。
@@ -39,9 +41,10 @@ HEADER = ["Contract", "Type", "Strike", "Futures", "T", "Vol (%)", "Premium", "D
 
 
 class FutOption(NamedTuple):
-    contract: jgb_futures.Contract
+    contract: jgb_futures.Contract  # 原資産の先物の限月(3・6・9・12月)。清算値・CTD・シートのContract列はこれ
     option_type: str  # pricer.CALL / pricer.PUT
     strike: float
+    option_month: str  # オプションの限月(毎月、"2027-01")
 
 
 def is_futures_option(name) -> bool:
@@ -49,14 +52,16 @@ def is_futures_option(name) -> bool:
 
 
 def parse_name(name) -> FutOption:
-    """`債先2612C127.50` → 2026年12月限・コール・127.50。"""
+    """`債先2612C127.50` → 2026年12月限のオプション(原資産は2026年12月限の先物)・コール・127.50。
+    `債先2701C…` → 2027年1月限のオプション(原資産は2027年3月限の先物)。"""
     m = _NAME.match(str(name or "").strip())
     if m is None:
         raise ValueError(f"先物オプションの銘柄名を読めません(例 債先2612C127.50): {name!r}")
-    contract = jgb_futures.Contract(2000 + int(m.group(1)), int(m.group(2)))
-    if contract.month not in jgb_futures.MONTH_CODES:
-        raise ValueError(f"限月は3・6・9・12月です: {name!r}")
-    return FutOption(contract, pricer.CALL if m.group(3) == "C" else pricer.PUT, float(m.group(4)))
+    year, month = 2000 + int(m.group(1)), int(m.group(2))
+    if not 1 <= month <= 12:
+        raise ValueError(f"限月の月は01〜12です: {name!r}")
+    return FutOption(jgb_futures.option_underlying(year, month), pricer.CALL if m.group(3) == "C" else pricer.PUT,
+                     float(m.group(4)), f"{year}-{month:02d}")
 
 
 def risk_rows(store, names: Sequence, expiries: Sequence, marks: Sequence, base_date: date,

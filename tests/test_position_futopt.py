@@ -44,12 +44,18 @@ class FutOptTest(unittest.TestCase):
 
     def test_parse_name(self):
         opt = fo.parse_name("債先2612C127.50")
-        self.assertEqual(opt, fo.FutOption(jgb_futures.Contract(2026, 12), pricer.CALL, 127.5))
+        self.assertEqual(opt, fo.FutOption(jgb_futures.Contract(2026, 12), pricer.CALL, 127.5, "2026-12"))
         self.assertEqual(fo.parse_name("債先2703P126").option_type, pricer.PUT)
+        # オプションの限月は毎月。原資産はその月以降で一番近い3・6・9・12月限の先物
+        self.assertEqual(fo.parse_name("債先2701C127.50"),
+                         fo.FutOption(jgb_futures.Contract(2027, 3), pricer.CALL, 127.5, "2027-01"))
+        self.assertEqual(fo.parse_name("債先2702P126").contract, jgb_futures.Contract(2027, 3))
+        self.assertEqual(fo.parse_name("債先2611C127.50").contract, jgb_futures.Contract(2026, 12))
         self.assertTrue(fo.is_futures_option("債先2612C128.25"))
         self.assertFalse(fo.is_futures_option(None))
-        with self.assertRaises(ValueError):
-            fo.parse_name("債先2611C127.50")  # 限月は3・6・9・12月
+        for bad in ("債先2613C127.50", "債先2600C127.50"):
+            with self.assertRaises(ValueError):
+                fo.parse_name(bad)
 
     def test_implied_vol_reprices_the_mark(self):
         vol = pricer.implied_price_vol(pricer.CALL, FUT, 127.5, 0.723519, 14 / 252)
@@ -83,6 +89,17 @@ class FutOptTest(unittest.TestCase):
         # シートの換算: コールのロングは金利が上がると損(デルタがマイナス)
         e = 20 * fo.LOT_FACE * r[COL["Delta"]] / r[COL["CF"]]
         self.assertLess(e * r[COL["dP"]] / 100, 0)
+
+    def test_monthly_option_uses_the_quarterly_futures(self):
+        # 2027年1月限のオプション(取引最終日 2026-12-30)は2027年3月限の先物の清算値・CTDで計算する
+        self.store.save_fut_settles([(BASE, "2027-03", 127.80)])
+        expiry = jgb_futures.option_last_trade_date(2027, 1)
+        self.assertEqual(expiry, date(2026, 12, 30))
+        with self.store:
+            r = fo.risk_rows(self.store, ["債先2701C127.50"], [expiry], [0.9], BASE, REPO)[0]
+        self.assertEqual(r[COL["Message"]], "")
+        self.assertEqual(r[COL["Contract"]], "2027-03")
+        self.assertEqual(r[COL["Futures"]], 127.80)
 
     def test_daily_mode_term(self):
         # Daily: 基準日の翌営業日から取引最終日までの営業日数/252。営業日の基準日なら Continuous(引け)と同じ
