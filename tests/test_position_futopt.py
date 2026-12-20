@@ -85,12 +85,12 @@ class FutOptTest(unittest.TestCase):
         self.assertLess(e * r[COL["dP"]] / 100, 0)
 
     def test_daily_mode_term(self):
-        # Daily: 基準日から取引最終日までの営業日数(両端を含む)/252。Continuous(引け)より1日多い
+        # Daily: 基準日の翌営業日から取引最終日までの営業日数/252。営業日の基準日なら Continuous(引け)と同じ
         with self.store:
             cont = fo.risk_rows(self.store, ["債先2612C127.50"], [EXPIRY], [0.723519], BASE, REPO)[0]
             daily = fo.risk_rows(self.store, ["債先2612C127.50"], [EXPIRY], [0.723519], BASE, REPO, "Daily")[0]
-        self.assertAlmostEqual(daily[COL["T"]] - cont[COL["T"]], 1 / 252, places=12)
-        self.assertLess(daily[COL["Vol (%)"]], cont[COL["Vol (%)"]])  # 同じプレミアムを長い T で割る
+        self.assertEqual(daily[COL["T"]], cont[COL["T"]])
+        self.assertEqual(daily[COL["Vol (%)"]], cont[COL["Vol (%)"]])
 
     def test_missing_settle_and_repo(self):
         with self.store:

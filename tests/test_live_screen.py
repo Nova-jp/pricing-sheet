@@ -184,9 +184,9 @@ class UdfTest(unittest.TestCase):
         days = udf.SwaptionExpiryDays(["1Y", ""], [[450.0]], "Continuous", T0)
         self.assertEqual(days[0], [date(2027, 10, 25), expect.days, (date(2027, 10, 25) - T0).days])
         self.assertEqual(days[1], ["", "", ""])
-        # Daily: 今日から満期日までの営業日数(両端を含む)と、満期日 − 今日 + 1。σ√T は同じものを割る
+        # Daily: 今日の翌営業日から満期日までの営業日数と、満期日 − 今日。営業日の今日なら引け時点(15時)と同じ
         daily = udf.SwaptionExpiryDays(["1Y"], [[450.0]], "Daily", T0)
-        self.assertEqual(daily[0], [date(2027, 10, 25), expect.days + 1, (date(2027, 10, 25) - T0).days + 1])
+        self.assertEqual(daily[0], [date(2027, 10, 25), expect.days, (date(2027, 10, 25) - T0).days])
         with self.assertRaisesRegex(ValueError, "TimeDecay"):
             udf.SwaptionExpiryDays(["1Y"], [[450.0]], "", T0)
 

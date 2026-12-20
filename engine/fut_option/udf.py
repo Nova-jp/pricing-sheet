@@ -95,8 +95,8 @@ def _risk(coupon, maturity, forward_dirty, delivery, risk_start) -> pricer.Forwa
 
 
 def _bus_days(expiry, mode: str) -> float:
-    """取引最終日までの残りの営業日数(mode: Continuous = 15時まで、今の時刻で日中の残りも減る / Daily = 今日から
-    取引最終日までの営業日数、両端を含む)。T = この値 / 252。"""
+    """取引最終日までの残りの営業日数(mode: Continuous = 15時まで、今の時刻で日中の残りも減る / Daily = 今日の翌営業日から
+    取引最終日までの営業日数。取引最終日の当日は0 = 時間価値なし)。T = この値 / 252。"""
     return term.remaining_days(udf_common._now(), _date(expiry, "取引最終日(Expiry)"), mode=mode)
 
 
@@ -124,7 +124,7 @@ def FutOptBoard(futures, strikes, call_bids, call_asks, put_bids, put_asks, coup
     """
     _live_date(trade_date)
     days = _bus_days(expiry, term.parse_mode(time_decay))
-    if days <= 0:
+    if days < 0:
         raise ValueError("取引最終日を過ぎています")
     rows = board.board_rows(
         _price(futures, "先物の値"), strikes or [], call_bids or [], call_asks or [], put_bids or [], put_asks or [],
@@ -233,8 +233,13 @@ def _trade_row(option_type, strike: float, ric: str, futures_ric: str, expiry: d
     fut = fut_trade.price
     days = term.remaining_days(trade.time, expiry, mode=mode)
     vol = board.trade_vol(option_type, fut, strike, trade.price, days / term.TRADING_DAYS)
-    return [trade.time, trade.price, _blank_if_none(trade.size), fut, _blank_if_none(vol),
-            "" if vol is not None else "No vol (premium at or below intrinsic)"]
+    if vol is not None:
+        message = ""
+    elif days <= 0:
+        message = "No vol (expiry day, no time value)"
+    else:
+        message = "No vol (premium at or below intrinsic)"
+    return [trade.time, trade.price, _blank_if_none(trade.size), fut, _blank_if_none(vol), message]
 
 
 def _blank_if_none(value):

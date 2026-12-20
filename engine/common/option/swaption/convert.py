@@ -128,7 +128,7 @@ CALENDAR_DAYS = 365  # 暦日ベースの年率の日数(Traditionの値と同�
 def calendar_factor(when: When, expiry: str, mode: str = CONTINUOUS_MODE) -> float:
     """営業日ベースのvol → 暦日ベースのvol(bp/年)の掛け目 = √(営業日数/252) × √(365/暦日数)。
     満期までの標準偏差 σ√T は同じで、年率に直す日数だけを替える(Continuous: 日付なら暦日数 = 満期日 − 取引日、
-    時刻なら満期日の15時までの残り。Daily: 満期日 − 取引日 + 1。営業日数・暦日数とも mode の数え方。
+    時刻なら満期日の15時までの残り。Daily: 満期日 − 取引日。営業日数・暦日数とも mode の数え方。
     engine/common/option/term.py)。"""
     trade_date = as_date(when)
     end = expiry_date(trade_date, expiry)

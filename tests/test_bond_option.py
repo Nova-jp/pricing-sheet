@@ -181,6 +181,50 @@ class ItmBuyWriteTest(unittest.TestCase):
         self.assertEqual(pricer.itm_buy_write_strike(self.F, 100.0, 0.0, self.T), 100.0)
 
 
+class ExpiryDayTest(unittest.TestCase):
+    """T = 0(満期日の当日): 時間価値なし。エラーにせず、本源的価値とそのグリークスにする。"""
+    F, V = 100.0, 5.0
+
+    def test_premium_is_intrinsic(self):
+        self.assertEqual(pricer.black_premium("Call", self.F, 99.0, self.V, 0.0), 1.0)
+        self.assertEqual(pricer.black_premium("Call", self.F, 101.0, self.V, 0.0), 0.0)
+        self.assertEqual(pricer.black_premium("Put", self.F, 101.0, self.V, 0.0), 1.0)
+        self.assertEqual(pricer.black_premium("Put", self.F, 99.0, self.V, 0.0), 0.0)
+        with self.assertRaises(ValueError):
+            pricer.black_premium("Call", self.F, 99.0, self.V, -1 / 252)
+
+    def test_greeks(self):
+        # (種類, ストライク) → デルタ。ITMは±1、OTMとATMは0(QuantLibの標準偏差0はOTMのプットのデルタを1にする)
+        for kind, k, delta in (("Call", 99.0, 1.0), ("Call", 100.0, 0.0), ("Call", 101.0, 0.0),
+                               ("Put", 101.0, -1.0), ("Put", 100.0, 0.0), ("Put", 99.0, 0.0)):
+            with self.subTest(kind=kind, strike=k):
+                g = pricer.black_greeks(kind, self.F, k, self.V, 0.0)
+                self.assertEqual(g.delta, delta)
+                self.assertEqual((g.gamma, g.vega, g.theta), (0.0, 0.0, 0.0))
+                self.assertEqual(g.premium, pricer.black_premium(kind, self.F, k, self.V, 0.0))
+
+    def test_one_day_theta_ends_at_intrinsic(self):
+        # 前営業日のセータ = 満期日(T = 0)の本源的価値 − 前営業日のプレミアム
+        g = pricer.black_greeks("Call", self.F, 99.5, self.V, 1 / 252)
+        self.assertAlmostEqual(g.premium + g.theta, pricer.black_premium("Call", self.F, 99.5, self.V, 0.0), places=12)
+
+    def test_no_implied_vol(self):
+        with self.assertRaisesRegex(ValueError, "時間価値"):
+            pricer.implied_price_vol("Call", self.F, 99.0, 1.2, 0.0)
+
+    def test_itm_buy_write_and_range_forward(self):
+        self.assertEqual(pricer.itm_buy_write_strike(100.7, 100.81, self.V, 0.0), 100.81)  # K + 0 = 購入単価
+        self.assertEqual(pricer.range_forward_strike("Call", 101.0, self.F, self.V, self.V, 0.0), 99.0)  # C = P = 1
+        self.assertEqual(pricer.range_forward_strike("Put", 99.0, self.F, self.V, self.V, 0.0), 101.0)
+
+    def test_vol_grid_on_the_expiry_day(self):
+        grid = {20.0: [(10.0, 60.0)], 60.0: [(10.0, 50.0)]}
+        d = date(2026, 12, 22)
+        self.assertEqual(vol.grid_vol(grid, d, d, date(2036, 9, 20), "Daily"), 60.0)  # 一番短い満期の値
+        with self.assertRaisesRegex(ValueError, "過ぎています"):
+            vol.grid_vol(grid, date(2026, 12, 23), d, date(2036, 9, 20), "Daily")
+
+
 class RangeForwardTest(unittest.TestCase):
     """プットを買いコールを売る組。ネットの受け取り C(Kc) − P(Kp) = 目標 になるストライクを解く。"""
     F, T = 100.2, 63 / 252
@@ -338,13 +382,15 @@ class TableUdfTest(unittest.TestCase):
 
     def test_term_table(self):
         rows = bo_udf.OptionTermTable(
-            ["JS999", None, "JS999", "JS999"],
-            [datetime.datetime(2026, 11, 16), None, datetime.datetime(2026, 10, 16), "M31"], "Continuous", self.T0,
+            ["JS999", None, "JS999", "JS999", "JS999"],
+            [datetime.datetime(2026, 11, 16), None, datetime.datetime(2026, 10, 16), "M31",
+             datetime.datetime(2026, 10, 15)], "Continuous", self.T0,
         )
         self.assertEqual(rows[0], [option_term(self.T0, date(2026, 11, 16))])
         self.assertEqual(rows[1], [""])  # 銘柄が空欄の行
-        self.assertIn("取引日", rows[2][0])  # 満期が取引日以前の行は理由の文字列
+        self.assertEqual(rows[2], [0.0])  # 満期日の当日は T = 0(本源的価値で評価する)
         self.assertIn("満期は日付です", rows[3][0])
+        self.assertIn("過ぎています", rows[4][0])  # 満期を過ぎた行は理由の文字列
 
     def test_term_table_today_counts_the_remaining_time_of_the_day(self):
         # 取引日が今日なら今の時刻で数える(8:45はイブニングが済んで、引けより2/3日多い)。格子の補間も同じ時点
@@ -362,18 +408,18 @@ class TableUdfTest(unittest.TestCase):
         # 置き換える前のシートの式 NETWORKDAYS(TradeDate, 満期 − 1, Holidays)/252(両端を含む平日−祝日)と同じ値
         holidays = {d for d in (self.T0 + datetime.timedelta(n) for n in range(800)) if not CALENDAR.isBusinessDay(
             ql.Date.from_date(d)) and d.weekday() < 5}
-        # 過去の評価日(今日でない日付)は引け時点で数える。営業日が1日も無い組(旧式で0)はエラーの文字列
+        # 過去の評価日(今日でない日付)は引け時点で数える。休日の評価日は直前の営業日の引け(旧式とは違う)
         with mock.patch.object(udf_common, "_today", lambda: date(2100, 1, 1)):
-            for t0 in (self.T0 + datetime.timedelta(n) for n in range(0, 370, 7)):
-                expiries = [t0 + datetime.timedelta(n) for n in range(1, 400, 3)]
-                rows = bo_udf.OptionTermTable(["JS999"] * len(expiries), expiries, "Continuous", t0)
+            for start in (self.T0 + datetime.timedelta(n) for n in range(0, 370, 1)):
+                expiries = [start + datetime.timedelta(n) for n in range(1, 400, 3)]
+                rows = bo_udf.OptionTermTable(["JS999"] * len(expiries), expiries, "Continuous", start)
+                t0 = start  # 休日なら直前の営業日
+                while t0.weekday() >= 5 or t0 in holidays:
+                    t0 -= datetime.timedelta(1)
                 for te, (t,) in zip(expiries, rows):
                     old = sum(1 for n in range((te - t0).days) if (d := t0 + datetime.timedelta(n)).weekday() < 5
                               and d not in holidays)
-                    if old == 0:
-                        self.assertIn("以前です", t, (t0, te))
-                    else:
-                        self.assertEqual(t, old / 252, (t0, te))
+                    self.assertEqual(t, old / 252, (start, te))
 
     def test_market_table(self):
         se = datetime.datetime(2026, 11, 18)
@@ -400,7 +446,7 @@ class TableUdfTest(unittest.TestCase):
         self.assertIn("Vol", rows[0][5])
 
     def test_daily_mode_term_and_vols_use_the_same_days(self):
-        """TimeDecay = Daily: T は今日から満期日までの営業日数(両端を含む)/252 で時刻を見ない。フィードの σ√T を同じ日数で
+        """TimeDecay = Daily: T は今日の翌営業日から満期日までの営業日数/252 で時刻を見ない。フィードの σ√T を同じ日数で
         割ったvol(SwaptionVolRows)で補間し、格子の満期の点も同じ数え方。"""
         from engine.common import swaption_vol_udf
         from engine.common.option.swaption import convert
@@ -418,10 +464,10 @@ class TableUdfTest(unittest.TestCase):
                 outs.append((t, vols, normal))
         self.assertEqual(outs[0], outs[1])  # 時刻で変わらない
         t, vols, normal = outs[0]
-        days = business_days(self.T0, date(2026, 11, 16)) + 1
+        days = business_days(self.T0, date(2026, 11, 16))  # 営業日の取引日・満期日なら引け時点と同じ日数
         self.assertEqual(t, days / 252)
         one_month = convert.underlying(self.T0, "1Mx1Y").expiry
-        n1m = business_days(self.T0, one_month) + 1
+        n1m = business_days(self.T0, one_month)
         self.assertAlmostEqual(vols[0][2], 8.0 / n1m ** 0.5 * 252 ** 0.5, places=12)
         self.assertEqual(vols[0][3], 30.0)  # プレミアムはそのまま
         self.assertEqual(vols[2], ["", "", "", ""])

@@ -124,10 +124,11 @@ def grid_vol(
     grid: Dict[float, List[Tuple[float, float]]], trade_date: When, expiry: date, maturity: date,
     mode: str = CONTINUOUS_MODE,
 ) -> float:
-    """作り済みの格子から補間する(表UDFは格子を表全体で1回だけ作る)。trade_date・mode は格子を作ったときと同じもの。"""
+    """作り済みの格子から補間する(表UDFは格子を表全体で1回だけ作る)。trade_date・mode は格子を作ったときと同じもの。
+    満期日の当日(残り0)は一番短い満期の値(T = 0 のプレミアムはボラに依らないので、値は使われない)。"""
     days = remaining_days(trade_date, expiry, mode=mode)
-    if days <= 0:
-        raise ValueError(f"満期 {expiry} が取引日 {as_date(trade_date)} 以前です")
+    if days < 0:
+        raise ValueError(f"満期 {expiry} を過ぎています(取引日 {as_date(trade_date)})")
     if maturity <= expiry:
         raise ValueError(f"償還日 {maturity} がオプション満期 {expiry} 以前です")
     return interpolate(grid, days, _years(expiry, maturity))

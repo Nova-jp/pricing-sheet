@@ -17,6 +17,8 @@ forward_price(F6、実体は engine/common/bond.py。国債先物のベーシス
 ■ 期間と年率
   T = 満期までの営業日数/252(term.option_term)、価格ボラ = bp vol(bp/日) × √252 × MD。
   標準偏差 = 価格ボラ × √T = bp vol × MD × √営業日数 なので、252はプレミアムには効かない。
+  T = 0(満期日の当日。term.py)は時間価値なし: プレミアム = 本源的価値、デルタ = ITMなら±1・OTM(ATMを含む)なら0、
+  ガンマ・ベガ・セータ = 0。プレミアムからのボラの逆算はできない(エラー)。
 """
 
 from datetime import date
@@ -71,11 +73,24 @@ def parse_option_type(value) -> int:
     raise ValueError(f"Call/Putのいずれかを指定してください: {value!r}")
 
 
+def _check(price_vol: float, term: float) -> None:
+    if price_vol < 0 or term < 0:
+        raise ValueError(f"価格ボラ・期間は0以上の値です: vol={price_vol}, T={term}")
+
+
+def intrinsic(option_type, forward: float, strike: float) -> float:
+    """本源的価値(T = 0 のプレミアム)。"""
+    if parse_option_type(option_type) == ql.Option.Call:
+        return float(max(forward - strike, 0.0))
+    return float(max(strike - forward, 0.0))
+
+
 def black_premium(option_type, forward: float, strike: float, price_vol: float, term: float) -> float:
     """F10: Black式(割引なし)。forward=先渡clean、strike=ストライク単価、price_vol=価格ボラ(%/年)、
-    term=T。額面100円あたりの円を返す(銭はその×100)。"""
-    if price_vol < 0 or term <= 0:
-        raise ValueError(f"価格ボラは0以上、期間は正の値です: vol={price_vol}, T={term}")
+    term=T。額面100円あたりの円を返す(銭はその×100)。T = 0 は本源的価値。"""
+    _check(price_vol, term)
+    if term == 0:
+        return intrinsic(option_type, forward, strike)
     std_dev = price_vol / 100 * term ** 0.5
     return ql.blackFormula(parse_option_type(option_type), strike, forward, std_dev)
 
@@ -84,11 +99,11 @@ def implied_price_vol(option_type, forward: float, strike: float, premium: float
     """F10の逆: Black式(割引なし)で premium を再現する価格ボラ(%/年。QuantLibの blackFormulaImpliedStdDev)。
     国債先物オプション(PositionSheetのFutOpt・LiveScreenのFutOpt)で使う。premium が本源的価値以下ならエラー。"""
     if term <= 0:
-        raise ValueError(f"期間は正の値です: T={term}")
+        raise ValueError(f"満期日の当日(T = {term})は時間価値が無いので、ボラを逆算できません")
     kind = parse_option_type(option_type)
-    intrinsic = max(forward - strike, 0.0) if kind == ql.Option.Call else max(strike - forward, 0.0)
-    if premium <= intrinsic:
-        raise ValueError(f"プレミアム {premium} が本源的価値 {intrinsic:.6f} 以下なので、ボラを逆算できません")
+    value = intrinsic(option_type, forward, strike)
+    if premium <= value:
+        raise ValueError(f"プレミアム {premium} が本源的価値 {value:.6f} 以下なので、ボラを逆算できません")
     std_dev = ql.blackFormulaImpliedStdDev(kind, strike, forward, premium, 1.0, 0.0, 0.01, 1e-12, 1000)
     return std_dev / term ** 0.5 * 100
 
@@ -103,15 +118,20 @@ class BlackGreeks(NamedTuple):
 
 def black_greeks(option_type, forward: float, strike: float, price_vol: float, term: float) -> BlackGreeks:
     """F10のBlack式(割引なし)のグリークス(ql.BlackCalculator)。引数は black_premium と同じ。
-    セータは期間だけを1営業日縮めた値との差(満期まで1営業日以内なら本源的価値との差)。"""
-    if price_vol < 0 or term <= 0:
-        raise ValueError(f"価格ボラは0以上、期間は正の値です: vol={price_vol}, T={term}")
+    セータは期間だけを1営業日縮めた値との差(満期まで1営業日以内なら本源的価値との差)。
+    T = 0 は本源的価値で、デルタはITMなら±1・OTM(ATMを含む)なら0、ガンマ・ベガ・セータは0
+    (ql.BlackCalculator は標準偏差0のOTMのプットのデルタを1にするので使わない)。"""
+    _check(price_vol, term)
     kind = parse_option_type(option_type)
+    if term == 0:
+        value = intrinsic(option_type, forward, strike)
+        delta = 0.0 if value == 0 else (1.0 if kind == ql.Option.Call else -1.0)
+        return BlackGreeks(value, delta, 0.0, 0.0, 0.0)
     calc = ql.BlackCalculator(ql.PlainVanillaPayoff(kind, strike), forward, price_vol / 100 * term ** 0.5, 1.0)
     premium = calc.value()
     later = max(term - ONE_DAY, 0.0)
     after = ql.blackFormula(kind, strike, forward, price_vol / 100 * later ** 0.5) if later > 0 else (
-        max(forward - strike, 0.0) if kind == ql.Option.Call else max(strike - forward, 0.0))
+        intrinsic(option_type, forward, strike))
     return BlackGreeks(premium, calc.deltaForward(), calc.gammaForward(), calc.vega(term) / 100, after - premium)
 
 
@@ -119,13 +139,16 @@ def itm_buy_write_strike(forward: float, target: float, price_vol: float, term: 
     """F11: ITMバイライト(債券を target=購入単価で買い、同時にコールを売る)のストライク。
     ストライク + コールのプレミアム = target になるKを解き、小数3桁で切り捨てる。
     f(K) = K + C(K) はKについて単調増加(傾き 1 − N(d2) > 0)で、K→0 で先渡価格F、K = target で
-    target + C ≥ target なので、解があるのは target > F(キャリーが正)のときだけ。解は通常 K < F(ITM)。"""
+    target + C ≥ target なので、解があるのは target > F(キャリーが正)のときだけ。解は通常 K < F(ITM)。
+    T = 0(満期日の当日)は f(K) = max(F, K) なので K = target(プレミアム0のOTMのコール)。"""
     if target <= forward:
         raise ValueError(
             f"購入単価 {target} が先渡価格 {forward} 以下のため、ストライク+プレミアム=購入単価になる"
             "ストライクがありません(キャリーが負)"
         )
     black_premium(CALL, forward, target, price_vol, term)  # 入力の確認(ボラ・期間)
+    if term == 0:
+        return truncate3(target)
 
     def excess(k: float) -> float:
         return k + black_premium(CALL, forward, k, price_vol, term) - target
