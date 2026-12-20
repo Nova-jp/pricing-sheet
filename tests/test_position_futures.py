@@ -39,9 +39,9 @@ class FuturesTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_parse_name(self):
-        self.assertEqual(fu.parse_name("長期先物(10)27-03"), jgb_futures.Contract(2027, 3))
-        self.assertEqual(fu.parse_name(" 長期先物（10）26-12 "), jgb_futures.Contract(2026, 12))  # 全角の括弧
-        for bad in ("長期先物(10)27-04", "債先2612C127.50", "利付国債  20#161 OTC Opt", None):
+        self.assertEqual(fu.parse_name("長国先物(10)27-03"), jgb_futures.Contract(2027, 3))
+        self.assertEqual(fu.parse_name(" 長国先物（10）26-12 "), jgb_futures.Contract(2026, 12))  # 全角の括弧
+        for bad in ("長国先物(10)27-04", "債先2612C127.50", "利付国債  20#161 OTC Opt", None):
             with self.assertRaises(ValueError):
                 fu.parse_name(bad)
 
@@ -52,7 +52,7 @@ class FuturesTest(unittest.TestCase):
         self.assertEqual([c.label for c in fu.next_contracts(date(2026, 12, 14))], ["2027-03", "2027-06"])
 
     def test_rows(self):
-        names = ["", "長期先物(10)26-12", "長期先物(10)27-03", "長期先物(10)27-03", "長期先物(10)26-09", "債先2612C127.50"]
+        names = ["", "長国先物(10)26-12", "長国先物(10)27-03", "長国先物(10)27-03", "長国先物(10)26-09", "債先2612C127.50"]
         maturities = [None, date(2026, 12, 21), date(2027, 3, 23), date(2027, 3, 22), None, None]
         with self.store:
             rows = fu.risk_rows(self.store, names, maturities, BASE, REPO)
@@ -79,7 +79,7 @@ class FuturesTest(unittest.TestCase):
 
     def test_missing_settle_and_repo(self):
         with self.store:
-            rows = fu.risk_rows(self.store, ["長期先物(10)27-06", "長期先物(10)26-12"], [None, None], BASE, None)
+            rows = fu.risk_rows(self.store, ["長国先物(10)27-06", "長国先物(10)26-12"], [None, None], BASE, None)
         self.assertIn("清算値", rows[0][-1])
         self.assertIn("レポ", rows[1][-1])
         self.assertEqual(rows[1][COL["Futures"]], FUT_DEC)  # 清算値までは出す
@@ -87,7 +87,7 @@ class FuturesTest(unittest.TestCase):
     def test_contract_rows(self):
         with self.store:
             rows = fu.contract_rows(self.store, BASE, REPO)
-            other = fu.risk_rows(self.store, ["長期先物(10)26-12"], [None], BASE, REPO)[0]
+            other = fu.risk_rows(self.store, ["長国先物(10)26-12"], [None], BASE, REPO)[0]
         self.assertEqual([r[0] for r in rows], ["2026-12", "2027-03"])
         self.assertEqual(rows[0][CCOL["Message"]], "")
         self.assertEqual(rows[0][CCOL["CTD"]], other[COL["CTD"]])  # 行ごとの計算と同じCTD
@@ -100,7 +100,7 @@ class FuturesTest(unittest.TestCase):
     def test_udfs(self):
         with mock.patch.object(udf_common, "_historical_store", lambda: self.store), \
                 mock.patch.object(udf, "_db_key", lambda: None):
-            risk = udf.PosFutRisk(["", "長期先物(10)26-12"], ["", date(2026, 12, 21)], BASE, REPO)
+            risk = udf.PosFutRisk(["", "長国先物(10)26-12"], ["", date(2026, 12, 21)], BASE, REPO)
             contracts = udf.PosFutContracts(BASE, REPO)
         self.assertEqual(risk[0], fu.HEADER)
         self.assertEqual(len(risk), 3)

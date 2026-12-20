@@ -374,8 +374,9 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
 ## 国債先物オプション(FutOptシート、`engine/position/futures_options.py`、2026-11-23、ユーザーと決定)
 
 会社のファイルの`Raw_JGB`に、現物と同じ表で長期国債先物オプションの残が入る(InsType `債券先物オプション`、Holding Type `OPT+`/`OPT-`、Name
-`債先2612C127.50` = 2026年12月限の先物のコール、ストライク127.50)。デルタ・ガンマは入っていないので、基準日の引けの値で
-計算し、FutOptのCA4:CG4(1行)からRiskの29行目(先物の行)に入る。
+`債先2612C127.50` = 2026年12月限のオプションのコール、ストライク127.50)。オプションの限月は毎月で、原資産はその月以降で一番近い
+3・6・9・12月限の先物(`債先2701…`・`債先2702…` → 2027年3月限。`jgb_futures.option_underlying`)。清算値・CTD・FutOptのContract列は
+原資産の先物の限月。デルタ・ガンマは入っていないので、基準日の引けの値で計算し、FutOptのCA4:CG4(1行)からRiskの29行目(先物の行)に入る。
 
 - **入力**: Raw_JGBの列を見出しの名前で引く(SetupのL10:N19)。InsTypeがSetupのT13(`債券先物オプション`)の行だけをFutOptのA6にFILTERで並べる
   (Name・Holding Type・枚数 = `Yesterday`・取引最終日 = `Maturity`・引けの評価値 = `Closing Mark Pr`)。枚数は符号つきで、
@@ -402,7 +403,7 @@ CloseのBondのデルタ・ガンマ(引け地点のポジション)とセータ
 
 ## 国債先物(Futシート、`engine/position/futures.py`、2026-12-20、ユーザーと決定)
 
-会社のファイルの`Raw_JGB`に、現物と同じ表で長期国債先物の残が入る(InsType `債券先物`、Holding Type `FUT+`、Name `長期先物(10)27-03`
+会社のファイルの`Raw_JGB`に、現物と同じ表で長期国債先物の残が入る(InsType `債券先物`、Holding Type `FUT+`、Name `長国先物(10)27-03`
 = 2027年3月限、`Yesterday` = 枚数(ユーザー確認)、`Maturity` = 受渡決済期日、`Closing Mark Pr` = 引けの評価値)。
 
 - **入力**: InsTypeがSetupのT12(`債券先物`)の行だけをFutのA6にFILTERで並べる(Name・Holding Type・枚数・受渡日・評価値)。
@@ -605,7 +606,7 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
   (実DBの100億の22Yで20y −6.87、25y −6.69百万円/bp²。パラレルのガンマではない。2026-11-07の検証)。
 - 会社のファイルの日中の取引の列は使わない(ユーザー確認)。
 - Raw_JGBの`Term To Maturity`が (取引最終日 − ファイルの日付)/ 365 であること(FutOptの評価値の日付の確認)。見本1行からの推定。
-- Raw_JGBのInstrument IDの決まり・`Holding Type`の意味は見本1行からの推定。`InsType`の値(4種類)と先物のNameの形(`長期先物(10)27-03`)は
+- Raw_JGBのInstrument IDの決まり・`Holding Type`の意味は見本1行からの推定。`InsType`の値(4種類)と先物のNameの形(`長国先物(10)27-03`)は
   ユーザーが入れた見本の行から。
   会社のbondのデルタ(Raw_IRの`delta_bond_base`)がデュレーション基準か、単価を掛けているか、どのテナーに載せているかも未照合。
 - 会社のベガの単位(円 / 暦日の年率のvol 1bpを想定)と、満期・原資産の表記(見本は`3M`・`1Y`の形。1W・2Wは`1W`・`2W`を想定)。

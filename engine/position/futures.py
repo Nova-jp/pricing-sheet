@@ -3,7 +3,7 @@
 CTDの dP・d2P(ctd_for)は先物オプション(futures_options.py)も使う。
 
 ■ 行の読み方(Futシート)
-  Name `長期先物(10)27-03` = 2027年3月限。Yesterday = 前日の残の枚数(符号つき、1枚 = 額面1億円)。Maturity = 受渡決済期日
+  Name `長国先物(10)27-03` = 2027年3月限。Yesterday = 前日の残の枚数(符号つき、1枚 = 額面1億円)。Maturity = 受渡決済期日
   (限月の受渡日と照合し、違えばMessage)。Closing Mark Pr = 引けの評価値(DBの清算値と並べて見るだけ)。
 
 ■ 計算(すべて基準日の引け。日中は動かさず、CTDも選び直さない。2026-12-20、ユーザー指示)
@@ -28,7 +28,7 @@ from engine.position.bonds import BondPosition, bond_risk
 
 LOT_FACE = 100.0  # 1枚 = 先物の額面1億円 = 100百万円
 CONTRACTS = 2  # 限月の表に並べる数(基準日の翌営業日の期近と、その次。フィードのJGBc1・JGBc2に当たる)
-_NAME = re.compile(r"^長期先物\s*[(（]\s*10\s*[)）]\s*(\d{2})\s*-\s*(\d{2})$")
+_NAME = re.compile(r"^長国先物\s*[(（]\s*10\s*[)）]\s*(\d{2})\s*-\s*(\d{2})$")
 
 CONTRACT_HEADER = ["Contract", "Delivery", "Futures", "CTD", "CF", "dP", "d2P", "Message"]
 HEADER = ["Contract", "Delivery", "Last trade", "Futures", "CTD", "CF", "dP", "d2P", "Message"]
@@ -49,10 +49,10 @@ def ctd_for(store, contract: jgb_futures.Contract, futures_price: float, base_da
 
 
 def parse_name(name) -> jgb_futures.Contract:
-    """`長期先物(10)27-03` → 2027年3月限。"""
+    """`長国先物(10)27-03` → 2027年3月限。"""
     m = _NAME.match(str(name or "").strip())
     if m is None:
-        raise ValueError(f"先物の銘柄名を読めません(例 長期先物(10)27-03): {name!r}")
+        raise ValueError(f"先物の銘柄名を読めません(例 長国先物(10)27-03): {name!r}")
     contract = jgb_futures.Contract(2000 + int(m.group(1)), int(m.group(2)))
     if contract.month not in jgb_futures.MONTH_CODES:
         raise ValueError(f"限月は3・6・9・12月です: {name!r}")
