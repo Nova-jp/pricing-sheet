@@ -6,8 +6,9 @@ AswPricingTableはライブのレート(volatileのLiveQuotes)に依存するの
 引けの値は銘柄・規約・評価日が変わったときだけ計算すればよいため。
 
 ■ 1行の流れ(現物もスワップも引けの日にそろえる。Neonの ASW_data と同じく各日の受渡で計算する)
-  銘柄 → DBの銘柄情報と、評価日以前で直近の引け値(単利。AswPricingTableの close・close date と同じ行)
-  → 引け日のスポット受渡(T+1)での単価・複利(スライド・yield overrideは使わない)
+  銘柄 → DBの銘柄情報と、評価日以前で直近の引け値(単利。AswPricingTableの close・close date と同じ行。
+    新発債は data/new_issues.toml、engine/common/new_issues.py)
+  → 引け日のスポット受渡(T+1。発行日が後なら発行日)での単価・複利(スライド・yield overrideは使わない)
   → 引け日のスポット(T+2)〜償還日のMMS(規約は行の fix freq 等)を、朝バッチがDBに保存した引け日のカーブで評価
   ASW(bp) = (close compound yield − close swap rate)×100 と、今のASWとの差はシートの式で計算する。
 ■ カーブ
@@ -18,7 +19,7 @@ AswPricingTableはライブのレート(volatileのLiveQuotes)に依存するの
 from datetime import date
 from typing import Dict, List, Sequence
 
-from engine.common import asw, bond, udf_common
+from engine.common import asw, bond, new_issues, udf_common
 from engine.common.market import db_fixings
 from engine.common.market_data import Market
 from engine.common.terms import SwapConvention
@@ -28,21 +29,21 @@ INPUT_COLUMNS = ("bond", "fix freq", "fix dcf", "float freq", "roll conv")
 OUTPUT_HEADER = ("close compound yield", "close swap rate", "close message")
 
 
-def price_row(row: Sequence, col, valuation_date: date, store, markets: Dict[date, Market]) -> list:
+def price_row(row: Sequence, col, valuation_date: date, store, markets: Dict[date, Market], issues=None) -> list:
     get = lambda name: row[col[name]]  # noqa: E731
     if udf_common._is_blank(get("bond")):
         return [""] * len(OUTPUT_HEADER)
     result = ["", "", ""]
     try:
         code = str(get("bond")).strip().upper()
-        info = store.jgb_bond(code)
+        info = new_issues.lookup(store, code, issues)
         if info is None:
-            raise ValueError(f"銘柄 {code} がDBにありません")
-        close = store.jgb_close(code, valuation_date)
+            raise ValueError(f"銘柄 {code} がDBにもnew_issues.tomlにもありません")
+        close = new_issues.close(store, code, valuation_date, issues)
         if close is None:
-            raise ValueError(f"{code} の引け値がDBにありません")
+            raise ValueError(f"{code} の引け値がDBにもnew_issues.tomlにもありません")
         jgb = bond.Jgb(info.coupon, info.maturity)
-        result[0] = asw.spot_bond(jgb, close.simple_yield, close.as_of_date).compound_yield
+        result[0] = asw.spot_bond(jgb, close.simple_yield, close.as_of_date, info.issue_date).compound_yield
 
         close_date = close.as_of_date
         convention = SwapConvention(*(get(c) for c in ("fix freq", "fix dcf", "float freq", "roll conv")))
@@ -64,6 +65,7 @@ def price_table(table: Sequence[Sequence], valuation_date: date, store) -> List[
     col = columns(rows[0], INPUT_COLUMNS)
     width = len(rows[0])
     markets: Dict[date, Market] = {}
+    issues = new_issues.load()
     return [list(OUTPUT_HEADER)] + [
-        price_row(r + [None] * (width - len(r)), col, valuation_date, store, markets) for r in rows[1:]
+        price_row(r + [None] * (width - len(r)), col, valuation_date, store, markets, issues) for r in rows[1:]
     ]

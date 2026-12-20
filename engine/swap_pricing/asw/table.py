@@ -5,8 +5,9 @@ pricing表(pricing/table.py)と同じ作り: 列は見出し名で探し、銘�
 message列に閉じ込める。計算の定義は engine/common/asw.py・asw/pricer.py。
 
 ■ 1行の流れ
-  銘柄(JB380)→ DBの銘柄情報(利率・償還日)と評価日以前で直近の引け値(単利)
-  → 単利 = 引け値+スライド(bp)/100(yield overrideがあればその値)→ 単価・複利(スポット T+1)
+  銘柄(JB380)→ DBの銘柄情報(利率・償還日。DBに無い新発債は data/new_issues.toml、engine/common/new_issues.py)と
+    評価日以前で直近の引け値(単利。DBとファイルの新しいほう。どちらにも無ければ yield override に入れる)
+  → 単利 = 引け値+スライド(bp)/100(yield overrideがあればその値)→ 単価・複利(スポット T+1、発行日が後なら発行日)
   → MMS(起算日=start、空欄ならスポット T+2。満期日=償還日。規約は行の fix freq 等)
   → par-par ASW、目標delta(百万円)があればMMSのnotional(アニュイティデルタ基準、pricing表と同じ)
   → 現物の額面1億円のBPV(bond bpv)、デルタニュートラルにするMMSの想定元本/現物の額面(hedge ratio)
@@ -17,7 +18,7 @@ message列に閉じ込める。計算の定義は engine/common/asw.py・asw/pri
 
 from typing import List, Sequence
 
-from engine.common import asw, bond, reference_rate, udf_common
+from engine.common import asw, bond, new_issues, reference_rate, udf_common
 from engine.common.swap_pricer import swap_dates
 from engine.common.terms import PAY, SwapConvention, SwapTerms
 from engine.swap_pricing.asw import pricer
@@ -47,12 +48,12 @@ def _simple_yield(get, close) -> float:
     if not udf_common._is_blank(get("yield override")):
         return _number(get("yield override"), "yield override")
     if close is None:
-        raise ValueError("引け値がDBにありません(yield overrideに単利を入れるか、朝のバッチを実行してください)")
+        raise ValueError("引け値がDBにもnew_issues.tomlにもありません(yield overrideに単利を入れるか、朝のバッチを実行してください)")
     slide = 0.0 if udf_common._is_blank(get("slide")) else _number(get("slide"), "slide")
     return close.simple_yield + slide / 100
 
 
-def price_row(row: Sequence, col, curves, store) -> list:
+def price_row(row: Sequence, col, curves, store, issues=None) -> list:
     get = lambda name: row[col[name]]  # noqa: E731
     result = [""] * len(OUTPUT_HEADER)
     put = lambda name, value: result.__setitem__(_OUT[name], value)  # noqa: E731
@@ -60,17 +61,17 @@ def price_row(row: Sequence, col, curves, store) -> list:
         return result
     try:
         code = str(get("bond")).strip().upper()
-        info = store.jgb_bond(code)
+        info = new_issues.lookup(store, code, issues)
         if info is None:
-            raise ValueError(f"銘柄 {code} がDBにありません")
+            raise ValueError(f"銘柄 {code} がDBにもnew_issues.tomlにもありません")
         jgb = bond.Jgb(info.coupon, info.maturity)
         put("coupon", info.coupon)
         put("maturity", info.maturity)
-        close = store.jgb_close(code, curves.valuation_date)
+        close = new_issues.close(store, code, curves.valuation_date, issues)
         if close is not None:
             put("close", close.simple_yield)
             put("close date", close.as_of_date)
-        spot = asw.spot_bond(jgb, _simple_yield(get, close), curves.valuation_date)
+        spot = asw.spot_bond(jgb, _simple_yield(get, close), curves.valuation_date, info.issue_date)
         for name, value in (
             ("simple yield", spot.simple_yield), ("settle", spot.settle), ("price", spot.price),
             ("compound yield", spot.compound_yield),
@@ -91,7 +92,7 @@ def price_row(row: Sequence, col, curves, store) -> list:
         put("message", str(e))
         return result
 
-    errors = []
+    errors = [info.note] if info.note else []
     try:
         put("par-par asw", pricer.par_par_spread_bp(curves.base, jgb, spot, terms))
     except Exception as e:
@@ -123,4 +124,7 @@ def price_table(table: Sequence[Sequence], curves, store) -> List[list]:
         raise ValueError("ASWPricer表が空です")
     col = columns(rows[0], INPUT_COLUMNS)
     width = len(rows[0])
-    return [list(OUTPUT_HEADER)] + [price_row(r + [None] * (width - len(r)), col, curves, store) for r in rows[1:]]
+    issues = new_issues.load()
+    return [list(OUTPUT_HEADER)] + [
+        price_row(r + [None] * (width - len(r)), col, curves, store, issues) for r in rows[1:]
+    ]

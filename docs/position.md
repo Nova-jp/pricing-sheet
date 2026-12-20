@@ -384,6 +384,10 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
   単価を掛けるのは、MDが価格の変化率で円にするには価格が要るため(額面だけだと単価の低い銘柄でずれる。JX68で約2倍)。
 - **ピラー**: 按分しない。満期が入る区間の長いほうのピラーに全部載せる(残存2.6年 → 3Y)。ピラーの日付 = スワップの
   スポット日 + テナー(休日調整前)、ピラーの日付ちょうどならそのピラー。最も長いピラーより先は最も長いピラー。O/Nは使わない。
+- **新発債**: DBにまだ無い銘柄は`data/new_issues.toml`の銘柄情報を使い、受渡日は max(T+1, 発行日)
+  (`engine/common/new_issues.py`、[decisions.md](decisions.md)の「ヒストリカルDBと朝バッチ」)。会社の単利が空欄なら、
+  引け値はDBとファイル(WIの引け等)の新しいほう。
+  現物オプション(BondOpt)・先物のCTDは今までどおりDBの銘柄と引け値だけ。
 - **Move**: PositionのB列の`Bond move`(カレントのスライドをピラーへ按分した値か上書き。上の「Positionシート」)を掛ける。
 - **ブック(JGBシート)**: A:Dに`Raw_JGB`の列(SetupのL10:N14の列名で引く。500行まで)、F5に`PosJgbRisk`の銘柄ごとの表、CB3に`PosJgbGrid`のピラーごとの合計(`GridPillars`)。会社のbond(Raw_IRの`delta_bond_base`・`gamma_bond_base`)はIRシートのCL:CMに置き、RiskのPで差を見る。SetupのE13・E15は会社のbondの「生シートの合計」と「グリッドの合計」(IRのCL2・CM2)の比較。
 - **Raw_JGB(`PosJgbRisk`・`PosJgbGrid`)**: ノーショナルは`Yesterday`(百万円)。銘柄は`Instrument ID`

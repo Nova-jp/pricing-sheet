@@ -27,3 +27,6 @@ __pycache__/
 
 # 分析の手元のキャッシュ・計算結果(DB・Neon・LSEGの値が入る)
 /research/data/
+
+# 新発債の銘柄情報(手元の入力。入札のたびに書き換える。engine/common/new_issues.py)
+/data/new_issues.toml

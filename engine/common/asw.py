@@ -54,9 +54,11 @@ class SpotBond(NamedTuple):
     compound_yield: float  # 半年複利(%、小数3桁)
 
 
-def spot_bond(jgb: bond.Jgb, simple_yield: float, valuation_date: date) -> SpotBond:
-    """評価日のスポット受渡(T+1)での単価・複利。"""
+def spot_bond(jgb: bond.Jgb, simple_yield: float, valuation_date: date, issue_date: Optional[date] = None) -> SpotBond:
+    """評価日のスポット受渡(T+1。発行日が後なら発行日)での単価・複利。"""
     settle = bond.settlement_date(valuation_date, SPOT_SETTLEMENT_DAYS)
+    if issue_date is not None and issue_date > settle:
+        settle = issue_date  # 発行前の約定は発行日に受け渡す(engine/common/new_issues.py)
     if settle >= jgb.maturity:
         raise ValueError(f"受渡日 {settle} が償還日 {jgb.maturity} 以降です")
     price = bond.price_from_simple_yield(jgb, simple_yield, settle)
