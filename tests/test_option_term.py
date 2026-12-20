@@ -28,10 +28,17 @@ class TermTest(unittest.TestCase):
     def test_option_term_is_business_days_over_252(self):
         self.assertEqual(term.option_term(T0, date(2026, 11, 24)), 20 / 252)
 
-    def test_expiry_on_or_before_trade_date_is_rejected(self):
-        for expiry in (T0, date(2026, 10, 22)):
-            with self.assertRaises(ValueError):
-                term.option_term(T0, expiry)
+    def test_expiry_day_is_zero_and_past_expiry_is_rejected(self):
+        self.assertEqual(term.option_term(T0, T0), 0)  # 満期日の当日(引け)は T = 0
+        with self.assertRaisesRegex(ValueError, "過ぎています"):
+            term.option_term(T0, date(2026, 10, 22))
+
+    def test_holiday_date_counts_from_the_previous_close(self):
+        # 日付で数えるとき、休日は直前の営業日の引け(10/24(土)・10/25(日) = 10/23(金))。月曜満期でも0日にしない
+        fri, mon = date(2026, 10, 23), date(2026, 10, 26)
+        for d in (date(2026, 10, 24), date(2026, 10, 25)):
+            self.assertEqual(term.remaining_days(d, mon), term.remaining_days(fri, mon))
+        self.assertEqual(term.remaining_days(date(2026, 10, 24), mon), 1)
 
     def test_one_day_is_one_business_day_in_years(self):
         self.assertEqual(term.ONE_DAY, 1 / term.TRADING_DAYS)
@@ -110,8 +117,13 @@ class IntradayTest(unittest.TestCase):
         self.assertAlmostEqual(term.remaining_days(at(EXPIRY, 8, 45), EXPIRY), 2 / 3, places=12)
         self.assertAlmostEqual(term.option_term(at(EXPIRY, 8, 45), EXPIRY), 2 / 3 / 252, places=15)
         self.assertEqual(term.remaining_days(at(EXPIRY, 15), EXPIRY), 0)
-        for when in (at(EXPIRY, 15), at(EXPIRY, 16), EXPIRY):
-            with self.assertRaises(ValueError):
+        # 満期日の15時(日付なら引け)は T = 0(本源的価値で評価する。エラーにしない)
+        for when in (at(EXPIRY, 15), at(EXPIRY, 15, 30), EXPIRY):
+            self.assertEqual(term.option_term(when, EXPIRY), 0)
+        # 夜間取引に入った後・翌日は満期を過ぎている
+        next_day = date.fromordinal(EXPIRY.toordinal() + 1)
+        for when in (at(EXPIRY, 16), next_day):
+            with self.assertRaisesRegex(ValueError, "過ぎています"):
                 term.option_term(when, EXPIRY)
 
     def test_daily_method_ignores_the_time(self):
@@ -131,7 +143,7 @@ class IntradayTest(unittest.TestCase):
 
 
 class DailyModeTest(unittest.TestCase):
-    """Daily: 今日から満期日までの営業日数(両端を含む)。時刻は見ず、満期日当日は1。"""
+    """Daily: 今日の翌営業日から満期日までの営業日数(今日は含めず満期日は含める)。時刻は見ず、満期日の当日は0。"""
 
     EXPIRY = date(2026, 12, 30)  # JBF7(2027年1月限)の取引最終日。12/31〜1/3は休日
 
@@ -143,32 +155,41 @@ class DailyModeTest(unittest.TestCase):
     def days(self, when):
         return term.remaining_days(when, self.EXPIRY, mode=term.DAILY_MODE)
 
-    def test_counts_today_and_the_expiry_day(self):
-        self.assertEqual(self.days(date(2026, 12, 16)), 11)  # 12/16〜12/30の営業日
-        self.assertEqual(self.days(date(2026, 12, 29)), 2)
-        self.assertEqual(self.days(self.EXPIRY), 1)  # 満期日当日は1(0にしない)
-        self.assertLessEqual(self.days(date(2026, 12, 31)), 0)  # 過ぎたら0以下
+    def test_counts_from_the_next_business_day_to_the_expiry_day(self):
+        self.assertEqual(self.days(date(2026, 12, 16)), 10)  # 12/17〜12/30の営業日
+        self.assertEqual(self.days(date(2026, 12, 29)), 1)  # 満期日の前営業日は1
+        self.assertEqual(self.days(self.EXPIRY), 0)  # 満期日の当日は0
+        self.assertLess(self.days(date(2027, 1, 4)), 0)  # 過ぎたら負
 
-    def test_is_the_close_count_plus_the_expiry_day(self):
-        for d in (date(2026, 12, 16), date(2026, 12, 25), date(2026, 12, 29)):
-            self.assertEqual(self.days(d), term.business_days(d, self.EXPIRY) + 1)
+    def test_one_day_option(self):
+        # 12/21(月)に取引した12/22(火)満期は1日(12/22の15時に満期)
+        self.assertEqual(term.remaining_days(date(2026, 12, 21), date(2026, 12, 22), mode=term.DAILY_MODE), 1)
+
+    def test_is_the_close_count_on_business_days(self):
+        for d in (date(2026, 12, 16), date(2026, 12, 25), date(2026, 12, 29), self.EXPIRY):
+            self.assertEqual(self.days(d), term.business_days(d, self.EXPIRY))
 
     def test_ignores_the_time_and_steps_at_midnight(self):
         for t in (datetime(2026, 12, 16, 0, 1), datetime(2026, 12, 16, 9), datetime(2026, 12, 16, 15),
                   datetime(2026, 12, 16, 23, 59)):
-            self.assertEqual(self.days(t), 11)
-        self.assertEqual(self.days(datetime(2026, 12, 17, 0, 1)), 10)
+            self.assertEqual(self.days(t), 10)
+        self.assertEqual(self.days(datetime(2026, 12, 17, 0, 1)), 9)
 
-    def test_holiday_counts_from_the_next_business_day(self):
-        self.assertEqual(self.days(date(2026, 12, 19)), self.days(date(2026, 12, 21)))  # 土曜 = 月曜
+    def test_holidays_do_not_count_down(self):
+        # 営業日ベース(252日)なので、休日の間は減らない: 土曜・日曜 = 金曜、月曜の0時に1日減る
+        self.assertEqual(self.days(date(2026, 12, 19)), self.days(date(2026, 12, 18)))
+        self.assertEqual(self.days(date(2026, 12, 20)), self.days(date(2026, 12, 18)))
+        self.assertEqual(self.days(date(2026, 12, 21)), self.days(date(2026, 12, 18)) - 1)
 
     def test_option_term_and_calendar_days(self):
-        self.assertEqual(term.option_term(date(2026, 12, 16), self.EXPIRY, mode=term.DAILY_MODE), 11 / 252)
-        self.assertEqual(term.option_term(self.EXPIRY, self.EXPIRY, mode=term.DAILY_MODE), 1 / 252)
-        with self.assertRaises(ValueError):
+        self.assertEqual(term.option_term(date(2026, 12, 16), self.EXPIRY, mode=term.DAILY_MODE), 10 / 252)
+        self.assertEqual(term.option_term(self.EXPIRY, self.EXPIRY, mode=term.DAILY_MODE), 0)  # 当日は T = 0
+        with self.assertRaisesRegex(ValueError, "過ぎています"):
             term.option_term(date(2026, 12, 31), self.EXPIRY, mode=term.DAILY_MODE)
-        self.assertEqual(term.calendar_days(date(2026, 12, 16), self.EXPIRY, mode=term.DAILY_MODE), 15)
-        self.assertEqual(term.calendar_days(datetime(2026, 12, 30, 14), self.EXPIRY, mode=term.DAILY_MODE), 1)
+        self.assertEqual(term.calendar_days(date(2026, 12, 16), self.EXPIRY, mode=term.DAILY_MODE), 14)
+        self.assertEqual(term.calendar_days(datetime(2026, 12, 29, 14), self.EXPIRY, mode=term.DAILY_MODE), 1)
+        # 暦日数は休日も減る
+        self.assertEqual(term.calendar_days(date(2026, 12, 19), self.EXPIRY, mode=term.DAILY_MODE), 11)
 
     def test_continuous_is_the_default_and_unchanged(self):
         d = date(2026, 12, 16)

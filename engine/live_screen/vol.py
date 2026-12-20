@@ -10,7 +10,7 @@ Excelの数式にする(四則演算):
   - 営業日数・暦日数は Controlシートの TimeDecay で数える(engine/common/option/term.py)。
     Continuous: 営業日数は満期日の15時までの残り(日中の残りも減らす。営業日ベースの値はフィードの
     LiveQuotes("vol")のvolと同じ)、暦日数 = 満期日 − 取引日(Traditionのvolと同じ T = 暦日/365)。
-    Daily: 営業日数 = 今日から満期日までの営業日数(両端を含む)、暦日数 = 満期日 − 取引日 + 1。
+    Daily: 営業日数 = 今日の翌営業日から満期日までの営業日数(休日は減らない)、暦日数 = 満期日 − 取引日。
 """
 
 from datetime import date, datetime
@@ -25,7 +25,7 @@ from engine.common.option.swaption.convert import PremiumConverter, expiry_date
 class ExpiryDays(NamedTuple):
     expiry: date  # 満期日
     business_days: float  # 満期までの残りの営業日数(now 時点。mode で数える)
-    calendar_days: float  # 暦日数(Continuous: 満期日 − 取引日、Daily: 満期日 − 取引日 + 1)
+    calendar_days: float  # 暦日数(Continuous: 満期日 − 取引日、Daily も 満期日 − 取引日)
 
 
 def expiry_days(trade_date: date, now: term.When, expiry: str, mode: str = term.CONTINUOUS_MODE) -> ExpiryDays:

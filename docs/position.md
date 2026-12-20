@@ -27,7 +27,8 @@
 - **B8 Time decay(名前`TimeDecay`、`Continuous`(既定)/`Daily`、ユーザー決定 2026-12-17)**: このブックのオプションの満期までの
   日数の数え方(`engine/common/option/term.py`)。現物オプション・先物オプションの T、ボラの格子の満期の軸、スワップションのvol
   (ライブ・引け)と暦日ベースへの掛け目を、全部この数え方にそろえる。Continuous = 満期日の15時まで(今日は時刻で減る、過去の日は引け時点)、
-  Daily = その日から満期日までの営業日数(両端を含む、満期日は1)。
+  Daily = その日の翌営業日から満期日までの営業日数(満期日の当日は0)。リスクは基準日(営業日の引け)で計算するので、
+  このブックではどちらも同じ日数になる(Continuousとの違いは今日のスワップションのvolの日中の減り方だけ)。
 - **会社のファイルの形が変わっても直すのはSetupだけ**: 列は見出しの名前で探す(Setupの列名 → 列番号)。
 - **CloseのリスクはBond・Swap・ASW held・TIBORのDO spread**(XVAは含まない。ユーザー確認)。Swap = 会社の`delta_derivative_base`、Bond = Raw_JGB・
   Raw_BondOption・国債先物オプションからこちらで計算(会社の`delta_bond_base`はJGBシートで照合するだけ)、ASW held = 会社のASWのポジション(下の「ASW held」)、DO spread = 会社のTIBORのポジション(下の「TIBORのDO spread」)。

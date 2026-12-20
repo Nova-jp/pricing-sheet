@@ -161,8 +161,8 @@ def SwaptionStdevGrid(rates, expiries, tenors, premiums, trade_date) -> List[lis
 def SwaptionExpiryDays(expiries, premiums, time_decay, trade_date) -> List[list]:
     """
     満期ごとの [Expiry(満期日), Bus days(満期までの残りの営業日数), Cal days(暦日数)]。数え方は time_decay(TimeDecay):
-    Continuous = 満期の15時までの営業日数(日中の残りも減らす)・満期日−今日、Daily = 今日から満期日までの営業日数
-    (両端を含む)・満期日−今日+1(engine/common/option/term.py)。
+    Continuous = 満期の15時までの営業日数(日中の残りも減らす)・満期日−今日、Daily = 今日の翌営業日から満期日までの
+    営業日数・満期日−今日(engine/common/option/term.py)。
     premiums: プレミアムの範囲。値は使わず、プレミアムが届くたびに残りの営業日数を数え直すために渡す。
     trade_date: TradeDate(今日だけ。_live_date。Continuous の日中の残りは今の時刻で数える)。
     """

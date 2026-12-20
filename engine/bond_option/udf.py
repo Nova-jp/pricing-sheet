@@ -111,8 +111,8 @@ def ItmBuyWriteStrike(forward, target, price_vol, term) -> float:
 @xw.arg("expiries", ndim=1)
 def OptionTermTable(bonds, expiries, time_decay, trade_date) -> List[list]:
     """全行の期間T(年、満期までの残りの営業日数/252)の縦1列。引数は同じ行数の列の範囲(銘柄・満期)と、
-    残存期間の数え方(TimeDecay。Continuous = 満期日の15時まで、取引日が今日なら今の時刻で数える / Daily = 今日から
-    満期日までの営業日数、両端を含む)と取引日。日中の残りが減っていくので volatile(F9のたびに数え直す)。
+    残存期間の数え方(TimeDecay。Continuous = 満期日の15時まで、取引日が今日なら今の時刻で数える / Daily = 今日の翌営業日から
+    満期日までの営業日数。満期日の当日は0 = 本源的価値)と取引日。日中の残りが減っていくので volatile(F9のたびに数え直す)。
     銘柄が空欄の行は空欄。計算できない行は理由の文字列。"""
     return table.term_table(bonds, expiries, udf_common._valuation_moment(trade_date), parse_mode(time_decay))
 

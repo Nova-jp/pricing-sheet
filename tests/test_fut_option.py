@@ -59,7 +59,9 @@ class ContractAndVolTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "行数"):
             futures_options.vol_rows("Call", 128.0, [128.0], [0.4], [], t)
         with self.assertRaisesRegex(ValueError, "取引最終日"):
-            futures_options.vol_rows("Call", 128.0, [128.0], [0.4], [0.5], 0)
+            futures_options.vol_rows("Call", 128.0, [128.0], [0.4], [0.5], -1 / 252)
+        # 取引最終日の当日(t = 0)はエラーにせず、ボラは逆算できないので空欄
+        self.assertEqual(futures_options.vol_rows("Call", 128.0, [128.0], [0.4], [0.5], 0), [[None, None]])
 
     def test_risk_from_expiry(self):
         """CTDのDD等: 利回りは先物の受渡日起点の先渡複利、DD・MD・CXはその利回りのまま取引最終日の翌営業日起点。"""
@@ -116,7 +118,8 @@ class ContractAndVolTest(unittest.TestCase):
 
 
     def test_board_daily_mode(self):
-        """TimeDecay = Daily: 残りは今日から取引最終日までの営業日数(両端を含む)で、時刻で変わらない。空欄はエラー。"""
+        """TimeDecay = Daily: 残りは今日の翌営業日から取引最終日までの営業日数で、時刻で変わらない。空欄はエラー。
+        取引最終日の当日は0(時間価値なし): ボラは空欄、DD等はそのまま出す。"""
         strikes, cb, pa = [128.0], [0.4], [0.3]
         args = (128.1, strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START, EXPIRY)
         outs = []
@@ -124,15 +127,18 @@ class ContractAndVolTest(unittest.TestCase):
             with mock.patch.object(udf_common, "_today", return_value=now.date()), \
                     mock.patch.object(udf_common, "_now", return_value=now):
                 outs.append(udf.FutOptBoard(*args, "Daily", now.date()))
-        self.assertEqual(outs[0][0][4], 11)  # 12/16〜12/30(取引最終日)の営業日
+        self.assertEqual(outs[0][0][4], 10)  # 12/17〜12/30(取引最終日)の営業日
         self.assertEqual(outs[0], outs[1])
         self.assertEqual(outs[0], outs[2])
-        t = 11 / term.TRADING_DAYS
+        t = 10 / term.TRADING_DAYS
         self.assertAlmostEqual(outs[0][0][0], pricer.implied_price_vol("Call", 128.1, 128.0, 0.4, t), places=12)
         on_expiry = datetime(2026, 12, 30, 14, 0)
         with mock.patch.object(udf_common, "_today", return_value=on_expiry.date()), \
                 mock.patch.object(udf_common, "_now", return_value=on_expiry):
-            self.assertEqual(udf.FutOptBoard(*args, "Daily", on_expiry.date())[0][4], 1)  # 取引最終日は1
+            row = udf.FutOptBoard(*args, "Daily", on_expiry.date())[0]
+            self.assertEqual(row[4], 0)  # 取引最終日は0
+            self.assertEqual(row[:4], ["", "", "", ""])  # ボラは逆算できないので空欄(エラーにしない)
+            self.assertEqual(row[5:], outs[0][0][5:])  # 先渡複利・DD・MD・CXはそのまま
             for bad in ("", "Session"):
                 with self.subTest(time_decay=bad), self.assertRaisesRegex(ValueError, "TimeDecay"):
                     udf.FutOptBoard(*args, bad, on_expiry.date())
@@ -146,9 +152,23 @@ class ContractAndVolTest(unittest.TestCase):
             out = udf.FutOptTradeRisk(["P"], [127.5], [prem], [128.2], [COUPON], [MATURITY], [DIRTY], [DELIVERY],
                                       [RISK_START], [EXPIRY], "Daily", now.date())
         self.assertAlmostEqual(out[0][4], 4.0, places=8)  # 同じ日数で作ったプレミアムを同じボラで再現
-        self.assertEqual(out[0][9], 11)
+        self.assertEqual(out[0][9], 10)
         ref = pricer.black_greeks("Put", 128.2, 127.5, out[0][4], t)
         self.assertEqual(out[0][8], ref.theta)  # セータの1営業日も同じ T から
+
+    def test_trade_risk_on_the_expiry_day(self):
+        """取引最終日の当日(Daily は0日)はエラーにせず、ボラは空欄・グリークスは本源的価値のもの。"""
+        on_expiry = datetime(2026, 12, 30, 10, 0)
+        with mock.patch.object(udf_common, "_today", return_value=on_expiry.date()), \
+                mock.patch.object(udf_common, "_now", return_value=on_expiry):
+            out = udf.FutOptTradeRisk(["P", "C"], [128.5, 128.5], [0.32, 0.01], [128.2, 128.2], [COUPON] * 2,
+                                      [MATURITY] * 2, [DIRTY] * 2, [DELIVERY] * 2, [RISK_START] * 2, [EXPIRY] * 2,
+                                      "Daily", on_expiry.date())
+        itm_put, otm_call = out
+        self.assertEqual(itm_put[4], "")  # Price vol
+        self.assertEqual(itm_put[5:10], [-1.0, 0.0, 0.0, 0.0, 0])  # デルタ・ガンマ・ベガ・セータ・Bus days
+        self.assertEqual(otm_call[5:9], [0.0, 0.0, 0.0, 0.0])
+        self.assertEqual(itm_put[10], futures_options.EXPIRY_DAY_MESSAGE)
 
 
 class RepoAndCtdTest(unittest.TestCase):

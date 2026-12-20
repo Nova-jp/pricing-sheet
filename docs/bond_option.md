@@ -36,7 +36,7 @@ UDFは銘柄コードではなく利率・償還日のセルの値を受け取�
 | 満期日(行使日) te | 入力 |
 | 行使後の受渡日 se | teのT+lag(lag = 1または2、行ごとの入力) |
 | 利払日 | 償還日から半年ごとに遡る。休日調整なし。初回が変則の銘柄も名目の利払日から経過利子を数える |
-| 期間T | 満期までの残りの営業日数 / 252(`engine/common/option/term.py`)。数え方はControlのB8 **Time decay**(名前`TimeDecay`、ユーザー決定 2026-12-17): `Continuous`(既定)= 満期日の15時まで。過去の評価日はその日の引け時点 = t0→teの営業日数(当日を含み満期日を含まない)、今日は今の時刻で日中の残りも数える / `Daily` = t0から満期日までの営業日数(両端を含む。満期日は1、時刻は見ない)([decisions.md](decisions.md)の「スワップションのボラ」) |
+| 期間T | 満期までの残りの営業日数 / 252(`engine/common/option/term.py`)。数え方はControlのB8 **Time decay**(名前`TimeDecay`、ユーザー決定 2026-12-17): `Continuous`(既定)= 満期日の15時まで。過去の評価日はその日の引け時点 = t0→teの営業日数(当日を含み満期日を含まない)、今日は今の時刻で日中の残りも数える / `Daily` = t0の翌営業日から満期日までの営業日数(満期日の前営業日は1、満期日の当日は0、時刻は見ない)。満期日の当日は T = 0(下の「満期日の当日」)([decisions.md](decisions.md)の「スワップションのボラ」) |
 
 シートでは、受渡日は`WORKDAY`にHolidaysシートの祝日(`JapanHolidays`、`ql.Japan()`の祝日から土日を除いたもの)を
 渡して数える。s0 = `WORKDAY(t0, 1, Holidays)`、se = `WORKDAY(te, lag, Holidays)`。QuantLibの`advance`と2万通りの日付で
@@ -90,6 +90,14 @@ LAMBDAとF6のシートの式は、Pythonの関数と2,759通り(負の利回り
 
 切り捨ての前の`ROUND(…, 9)`は、浮動小数点の誤差(91.30099999…)で1つ下がらないため(Pythonの`truncate3`と同じ)。
 Pythonの`bond.py`・`pricer.forward_price`は、サンプルとの照合(テスト)とシートの式の確認に残している。
+
+### 満期日の当日(T = 0)
+
+時間価値なしとして、エラーにせず計算する([decisions.md](decisions.md)の「満期までの残り」)。
+- F10 プレミアム = 本源的価値。グリークスはデルタ = ITMなら±1・OTM(ATMを含む)なら0、ガンマ・ベガ・セータ = 0。
+- ボラの補間は一番短い満期の値を出す(T = 0 では使われない)。
+- F11 ITMバイライトは f(K) = max(F, K) なので K = スポット単価(プレミアム0)。F14 レンジフォワードは本源的価値で解く
+  (固定する脚がOTMで目標0のときは、解く脚のストライクが1つに決まらないので、今までどおりメッセージ)。
 
 ## スキームとストライク
 
@@ -245,7 +253,7 @@ F10のBlack式(割引なし)を、先渡clean F・価格ボラ σP・期間 T �
 | `ValuationDate(評価日)`・`DbStamp(評価日)`・`DataStatus(評価日, DbStamp)` | Controlシートの評価日・DBの朝バッチの実行時刻・状態(全ブック共通。[udf.md](udf.md)の「評価日」) |
 | `JgbMaster(評価日)` | 全銘柄(償還日の順)の [銘柄コード, 利率, 償還日, 引け値の単利, 引けの日付, RIC, ISIN]。引けが無い銘柄は空欄 |
 | `JapanHolidays(開始日, 終了日)` | 日本の祝日(土日を除く)を縦に(`engine/common/calendar_udf.py`。FutOption.xlsmと共通) |
-| `OptionTermTable(銘柄, 満期, TimeDecay, 取引日)` | 全行の T(年)の縦1列。銘柄が空欄の行は空欄、計算できない行(満期が取引日以前等)は理由の文字列(下流の表UDFのmessageに出る) |
+| `OptionTermTable(銘柄, 満期, TimeDecay, 取引日)` | 全行の T(年)の縦1列。銘柄が空欄の行は空欄、満期日の当日は0、計算できない行(満期を過ぎた等)は理由の文字列(下流の表UDFのmessageに出る) |
 | `OptionMarketTable(銘柄, 利率, 償還日, 先渡dirty, 行使後の受渡日, 満期, ボラの範囲, TimeDecay, 取引日)` | 全行の [先渡複利, DD, MD, CX(F12), ノーマルvol(補間), message] |
 | `SwaptionVolRows(vol_stdevの行, TimeDecay, 取引日)` | フィードの σ√T の行を、Time decay の日数で割った [銘柄, RIC, ノーマルvol(bp/年), プレミアム] に(フィードの`"vol"`と同じ形。volatile。`engine/common/swaption_vol_udf.py`、PositionSheetと共通) |
 | `ItmBuyWriteTable(Strike basis, 先渡clean, スポット単価, 価格ボラ, T)` | 全行の [F11のK, message](Strike basisが"ITMBW"の行だけ) |

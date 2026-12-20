@@ -5,6 +5,8 @@
 定義はPositionSheetの国債先物オプションと同じ(pricer.implied_price_vol。アメリカン型をヨーロピアンで近似):
   - 先物の価格 F = シートで決めた先物の値(既定は先物のMid)。
   - 期間 T = 取引最終日の15時までの残りの営業日数 / 252(engine/common/option/term.py。日中も減る)。
+    T = 0(Daily の取引最終日の当日、Continuous の15時)は時間価値なし: ボラは逆算できないので空欄、グリークスは
+    本源的価値のもの(デルタはITMなら±1・OTMなら0、ガンマ・ベガ・セータは0。pricer.black_greeks)。
 限月の規則(原資産・取引最終日・受渡日)は engine/common/jgb_futures.py。RICの組み立てはシートの数式。
 
 ■ 利回りのボラ(bp vol)への換算(式はシート。docs/fut_option.md)
@@ -86,7 +88,11 @@ def ctd(store, underlying, trade_date: date, repo: float, override=None) -> Ctd:
 def greeks(option_type, futures: float, strike: float, premium: float, t: float) -> List[float]:
     """プレミアム(額面100円あたり)→ [価格ボラ(%/年), デルタ, ガンマ, ベガ(価格ボラ1%), セータ(1営業日)]。
     デルタ・ガンマは先物の価格について(先物1枚 = 先物の額面1億円あたり。先物の枚数への換算はそのまま、
-    金利1bpへの換算はシートで DD / CF を掛ける)。本源的価値以下のプレミアムはエラー。"""
+    金利1bpへの換算はシートで DD / CF を掛ける)。本源的価値以下のプレミアムはエラー。
+    t = 0 はボラを None(逆算できない)にし、本源的価値のグリークス(ボラに依らない)を返す。"""
+    if t == 0:
+        g = pricer.black_greeks(option_type, futures, strike, 0.0, 0.0)
+        return [None, g.delta, g.gamma, g.vega, g.theta]
     vol = pricer.implied_price_vol(option_type, futures, strike, premium, t)
     g = pricer.black_greeks(option_type, futures, strike, vol, t)
     return [vol, g.delta, g.gamma, g.vega, g.theta]
@@ -100,7 +106,7 @@ def quote(value) -> Optional[float]:
 
 
 def trade_vol(option_type, forward: float, strike: float, premium: Optional[float], t: float) -> Optional[float]:
-    """気配が無い・本源的価値以下(ボラが無い)ときは None。"""
+    """気配が無い・本源的価値以下・t = 0(満期日の当日。ボラが無い)ときは None。"""
     if premium is None:
         return None
     try:
@@ -123,14 +129,18 @@ def board_rows(forward: float, strikes: Sequence, call_bids: Sequence, call_asks
 
 
 TRADE_COLUMNS = 11  # trade_row の列数(下の docstring)
+EXPIRY_DAY_MESSAGE = "Expiry day: no time value (no vol, intrinsic greeks)"
 
 
 def trade_row(option_type, strike: float, premium: float, forward: float, risk: pricer.ForwardDuration,
               bus_days: float) -> list:
-    """約定1行の [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta, Bus days, Message](Messageは空文字)。"""
-    if bus_days <= 0:
+    """約定1行の [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta, Bus days, Message]。
+    Messageはふつう空文字。残りが0(満期日の当日)は Price vol を空欄にし、Messageにその旨を出す。"""
+    if bus_days < 0:
         raise ValueError("取引最終日を過ぎています")
-    return [*risk, *greeks(option_type, forward, strike, premium, bus_days / TRADING_DAYS), bus_days, ""]
+    g = greeks(option_type, forward, strike, premium, bus_days / TRADING_DAYS)
+    message = "" if g[0] is not None else EXPIRY_DAY_MESSAGE
+    return [*risk, "" if g[0] is None else g[0], *g[1:], bus_days, message]
 
 
 def vol_rows(option_type, forward: float, strikes: Sequence, bids: Sequence, asks: Sequence,
@@ -139,7 +149,7 @@ def vol_rows(option_type, forward: float, strikes: Sequence, bids: Sequence, ask
     pricer.parse_option_type(option_type)
     if not (len(strikes) == len(bids) == len(asks)):
         raise ValueError(f"ストライク・Bid・Askの行数をそろえてください: {len(strikes)}, {len(bids)}, {len(asks)}")
-    if t <= 0:
+    if t < 0:
         raise ValueError("取引最終日を過ぎています")
     out = []
     for k, bid, ask in zip(strikes, bids, asks):
