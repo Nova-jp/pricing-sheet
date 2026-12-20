@@ -36,6 +36,8 @@
      CLOSE_LOOKBACK_DAYS 日分を取り直す(配信元の訂正を拾う。DBの最終日がそれより古ければその日から)。
      設定の開始日(jgb)までの過去分が足りなければ、全銘柄について一緒に取る(sync_jgbs)。LSEG Workspaceが
      起動していない等で失敗しても、ここだけスキップする。--skip-jgb で行わない。
+     続けて、設定の開始日以降に償還した銘柄(毎朝の現存銘柄の一覧に無い)の銘柄情報と引け値の過去分を1回だけ取る
+     (sync_matured_jgbs。国債の代表年限の利回りの過去分用。取れたら fetch_coverage に記録し、開始日を早めたら取り直す)。
   ⑤ LSEG(engine/common/futures_source.py)から長期国債先物の限月ごとの清算値を取得し、fut_settles に
      保存する(設定の開始日(futures)の期近から。取り終えた限月は取らず、取引中の限月は保存済みの最終日から取り直す)。
      失敗してもここだけスキップする。--skip-jgb で④と一緒に行わない。
@@ -58,6 +60,9 @@
      続けて、②のカーブ・⑤の清算値・④の引け値・TONA実績(レポの階段)から、長期国債先物の限月ごとのCTDの
      インボイススプレッドの材料(先物インプライド複利・フォワードMMS、engine/common/invoice_spread.py)を計算し、
      fut_invoice に保存する(FutBasisシート・ASWPricerの引けの欄が読む)。入力が前回と同じ日は計算し直さない。
+     続けて、④の引け値から国債の種類ごとの代表年限(2Y=1.75年〜40Y=37.5年)の複利利回り(新発の枠を外した既発2枠の
+     内挿、engine/common/jgb_tenor.py)を計算し、jgb_tenor_yields に保存する(PositionSheetのスワップ+国債のPCAが読む)。
+     入力(はさんだ銘柄の引け値・銘柄情報・計算方法)が前回と同じ日は計算し直さない。
 
   ⑩ LSEG(engine/common/do_spread_source.py)から TraditionのDTIBOR vs TONAのスプレッド(DO spread、1M/3M/6M DTIBOR)の
      各日の15:00 JST以前の最後のミッドを取得し、do_spreads に保存する(PositionシートのDO moveの基準)。
@@ -80,7 +85,7 @@ import openpyxl
 import QuantLib as ql
 
 from engine.common import (
-    asw, do_spread_source, futures_source, invoice_spread, jgb_futures, jgb_source, swaption_source,
+    asw, do_spread_source, futures_source, invoice_spread, jgb_futures, jgb_source, jgb_tenor, swaption_source,
 )
 from engine.common.conventions import CALENDAR
 from engine.common.curve import get_curve_builder
@@ -97,6 +102,7 @@ _DATE_HEADER = "日付"
 # fetch_coverage(取得済みの範囲の記録)のデータ名。引け値は配信元の優先順位も名前に含め、順位を変えたら
 # 開始日からの過去分を新しい順位で1回取り直す(古い順位で取った値を残さない)
 JGB_COVERAGE = "jgb_closes/" + ",".join(source for source, _ in jgb_source.HISTORY_SOURCES)
+MATURED_JGB_COVERAGE = "jgb_matured/" + ",".join(source for source, _ in jgb_source.HISTORY_SOURCES)
 SWAPTION_COVERAGE = "swaption_premiums"
 # プレミアムの差分取得で、前回の最終日より何日前から取り直すか(LSEG側の修正を拾うため)
 PREMIUM_OVERLAP_DAYS = 10
@@ -277,6 +283,27 @@ def sync_jgbs(store: HistoricalStore, start: date, log=print, until: Optional[da
     store.set_fetch_coverage(JGB_COVERAGE, start)
     missing = len({b.code for b in bonds} - {c.code for c in history})
     log(f"引け値の過去分: {len(bonds)}銘柄 / {len(history)}件({start}〜{end}、期間内に値の無い銘柄 {missing})")
+    return None
+
+
+def sync_matured_jgbs(store: HistoricalStore, start: date, log=print, until: Optional[date] = None) -> Optional[str]:
+    """start(設定の開始日)〜until(省略時は昨日)に償還した銘柄の銘柄情報と、start〜until の引け値を1回だけ取得して
+    保存する(毎朝の取得は現存銘柄だけなので、DBを作る前に償還した銘柄が無い。国債の代表年限の過去分用)。
+    fetch_coverage の記録が start 以前なら何もしない。失敗してもバッチ全体は止めず、失敗の内容を返す。"""
+    until = until or last_close_date()
+    covered = store.fetch_coverage(MATURED_JGB_COVERAGE)
+    if covered is not None and covered <= start:
+        return None
+    try:
+        bonds, closes = jgb_source.fetch_matured_jgbs(start, until, until)
+    except Exception as e:
+        log(f"償還済みのJGBの過去分: 失敗のためスキップ、次の朝バッチで取り直す ({e})")
+        return f"償還済みのJGBの過去分: {e}"
+    store.save_jgb_bonds(bonds)
+    store.save_jgb_closes(closes)
+    store.set_fetch_coverage(MATURED_JGB_COVERAGE, start)
+    missing = len({b.code for b in bonds} - {c.code for c in closes})
+    log(f"償還済みのJGBの過去分: {len(bonds)}銘柄 / {len(closes)}件({start}〜{until}、値の無い銘柄 {missing})")
     return None
 
 
@@ -478,6 +505,7 @@ def _run(
     fetches = []
     if not skip_jgb:
         fetches.append(sync_jgbs(store, history.start_of("jgb"), log, until))
+        fetches.append(sync_matured_jgbs(store, history.start_of("jgb"), log, until))
         fetches.append(sync_futures(store, history.start_of("futures"), log, today))
     if not skip_vol:
         fetches.append(sync_swaption_premiums(store, history.start_of("swaption"), log, today))
@@ -535,6 +563,7 @@ def _run(
     swaption_forward.build(store, swaption_source.labels(), rebuild, log)
     asw.build(store, rebuild, log)
     invoice_spread.build(store, rebuild, log)
+    jgb_tenor.build(store, rebuild, log)
     return summary
 
 

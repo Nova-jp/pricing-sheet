@@ -15,6 +15,11 @@ LSEG(Python API、lseg.data)から JGB の銘柄情報と引け値を取得す�
     他の年限も2〜3%(2年債は8%)欠けるので大和で補う。大和・みずほの両方に無い日は約1.3%。
     日本相互証券(=BBCL、BB引け値)・日本証券業協会(=JSDA)は契約外で取れない。
   - 毎朝の取得(fetch_jgbs)も過去分(fetch_close_history、先物のベーシスの過去分用)も同じ取り方で、期間だけが違う。
+  - 償還済みの銘柄(fetch_matured_jgbs): 毎朝の銘柄一覧は現存銘柄だけなので、DBを作る前に償還した銘柄は入らない。
+    国債の代表年限の利回り(engine/common/jgb_tenor.py。2年債の1.75年等は残存の短い既発が要る)の過去分のため、
+    設定の開始日以降に償還した銘柄を検索APIで償還日の範囲で引き、引け値の履歴を同じ配信元の順で取る。
+    償還した銘柄は検索の結果にRICが無いので、ISIN(JP1 + 種類2桁 + 回号3桁 + …、例 JP1024081L11 = 2年債408回)から
+    RIC(JP04080042=)を作る。償還した銘柄のRICでも、みずほ・大和・JCLの引け値の履歴は取れる(2026-12-20に確認)。
     スナップショットの CF_CLOSE は使わない(2026-10-27の朝、CF_CLOSE は前の営業日の引け 10/23 の値なのに
     VALUE_DT1 は10/26で、値と日付が食い違っていた)。履歴なら値と日付が必ず対応する。
 
@@ -90,26 +95,48 @@ def _as_float(value) -> Optional[float]:
     return v if v == v else None  # NaN
 
 
-def _search_bonds(ld, today: date) -> List[JgbRecord]:
+# ISINの種類2桁 → RICの種別
+_ISIN_KINDS: Dict[str, str] = {"02": "42", "05": "45", "10": "67", "20": "69", "30": "68", "40": "54"}
+_ISIN = re.compile(r"^JP1(\d{2})(\d{3})")
+
+
+def ric_from_isin(isin: str) -> Optional[str]:
+    """JGB(固定利付)のISIN → RIC(JP1024081L11 → JP04080042=)。形が違えば None。"""
+    m = _ISIN.match(str(isin or "").strip())
+    if not m or m.group(1) not in _ISIN_KINDS:
+        return None
+    return f"JP0{m.group(2)}00{_ISIN_KINDS[m.group(1)]}="
+
+
+def _search_bonds(ld, today: date, matured_since: Optional[date] = None) -> List[JgbRecord]:
+    """現存銘柄(matured_since が None)か、matured_since〜today に償還した銘柄。"""
     from lseg.data import discovery
 
+    if matured_since is None:
+        query_filter = "IsActive eq true"
+    else:
+        query_filter = f"MaturityDate ge {matured_since.isoformat()} and MaturityDate le {today.isoformat()}"
     records: Dict[str, JgbRecord] = {}
     for kind, (tenor, _) in KINDS.items():
         df = discovery.search(
             view=discovery.Views.GOV_CORP_INSTRUMENTS,
             query=f"Japan Government Fixed Coupon JGB{tenor}",
-            filter="IsActive eq true",
+            filter=query_filter,
             select="RIC,ISIN,DocumentTitle,MaturityDate,CouponRate",
             top=1000,
         )
         for row in df.to_dict("records"):
-            ric = str(row.get("RIC") or "")
+            ric = str(row.get("RIC") or "").strip()
+            if not ric or ric.lower() == "nan":  # 償還した銘柄は検索の結果にRICが無い
+                ric = ric_from_isin(row.get("ISIN")) or ""
             code = code_from_ric(ric)
             maturity = _as_date(row.get("MaturityDate"))
             coupon = _as_float(row.get("CouponRate"))
             if code is None or not ric.endswith(f"{kind}=") or maturity is None or coupon is None:
                 continue
-            if maturity <= today:
+            if matured_since is None and maturity <= today:
+                continue
+            if matured_since is not None and not matured_since <= maturity <= today:
                 continue
             records[code] = JgbRecord(code, ric, str(row.get("ISIN") or ""), coupon, maturity)
     return sorted(records.values(), key=lambda r: (r.maturity, r.code))
@@ -172,6 +199,19 @@ def fetch_jgbs(start: date, end: date, today: Optional[date] = None) -> Tuple[Li
     try:
         bonds = _search_bonds(ld, today or date.today())
         closes = _fetch_close_history(ld, bonds, start, end)
+    finally:
+        ld.close_session()
+    return bonds, closes
+
+
+def fetch_matured_jgbs(start: date, end: date, today: Optional[date] = None) -> Tuple[List[JgbRecord], List[JgbClose]]:
+    """start〜today に償還した銘柄の銘柄情報と、start〜end の引け値の単利(fetch_close_history と同じ取り方)。"""
+    import lseg.data as ld
+
+    ld.open_session()
+    try:
+        bonds = _search_bonds(ld, today or date.today(), matured_since=start)
+        closes = _fetch_close_history(ld, bonds, start, end) if bonds else []
     finally:
         ld.close_session()
     return bonds, closes

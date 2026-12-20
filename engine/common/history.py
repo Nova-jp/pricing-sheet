@@ -5,6 +5,9 @@
   - swap: quotes(Midシートの全テナーの生ミッド%。M1〜M8を含む)。O/N はその日のTONA実績
           (fixings、フィキシング対象日=その日)。カーブは使わない(PCAの対象は市場の気配そのもの)。
   - vol : vol_quotes(スワップションATMノーマルvol、bp/年)。銘柄は「満期x原資産」(例 1Yx10Y)。
+  - swap_jgb: swap に、国債の種類ごとの代表年限の複利(jgb_tenor_yields、%。銘柄名 JGB2Y〜JGB40Y、
+          engine/common/jgb_tenor.py)を加えたもの。PositionSheetのスワップ+国債のPCA(成分ごとのリスク)用。
+          スワップ(年1回複利のパー)と国債(半年複利)は複利の数え方が違うが、日次変化(bp)で比べるので換算しない。
   - どちらも日本の非営業日(ql.Japan)の行は使わない(カーブDBと同じ。祝日にもLSEGの値が
     一部入っているため)。
   - 銘柄名は突き合わせ用に大文字に揃える(12M、1YX10Y等)。表示はExcelから渡された表記を使う。
@@ -25,10 +28,11 @@ from engine.common.historical_store import HistoricalStore
 ON_TENOR = "O/N"
 SWAP = "SWAP"
 VOL = "VOL"
-_DATASETS = {"SWAP": SWAP, "スワップ": SWAP, "VOL": VOL, "ボラ": VOL}
+SWAP_JGB = "SWAP_JGB"
+_DATASETS = {"SWAP": SWAP, "スワップ": SWAP, "VOL": VOL, "ボラ": VOL, "SWAP_JGB": SWAP_JGB}
 
 # 値の単位 → bp の倍率(固有値・得点・差分をbpで表すため)
-UNIT_BP = {SWAP: 100.0, VOL: 1.0}
+UNIT_BP = {SWAP: 100.0, VOL: 1.0, SWAP_JGB: 100.0}
 
 History = Dict[date, Dict[str, float]]
 
@@ -42,7 +46,7 @@ def normalize_label(label) -> str:
 def parse_dataset(value) -> str:
     dataset = _DATASETS.get(normalize_label(value or SWAP))
     if dataset is None:
-        raise ValueError(f"データセットは swap / vol です: {value!r}")
+        raise ValueError(f"データセットは swap / vol / swap_jgb です: {value!r}")
     return dataset
 
 
@@ -57,6 +61,13 @@ def _raw(dataset: str, store: HistoricalStore) -> History:
         if d in fixings:
             row[ON_TENOR] = fixings[d]
         raw[d] = row
+    if dataset == SWAP_JGB:
+        from engine.common import jgb_tenor
+
+        for d, kinds in store.jgb_tenor_yields().items():
+            row = raw.setdefault(d, {})
+            for kind, value in kinds.items():
+                row[jgb_tenor.label(kind)] = value
     return raw
 
 

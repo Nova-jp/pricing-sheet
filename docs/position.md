@@ -69,6 +69,7 @@
 | CurveMap | 基準日の引けの現物のカーブに、銘柄ごとのデルタを矢印で載せたグラフ(下の「現物のカーブとデルタの矢印」) |
 | StrikeMap | オプションのガンマの溜まり場を、満期 × ATMからの距離の表で見る(下の「ストライクマップ」) |
 | Options | オプションを商品ごとに満期の近い順に並べ、グリークスとストライクの位置を見る(下の「オプションの一覧」) |
+| PcaRisk | スワップ+国債のPCAで、主成分ごと(PC1〜PC4・残り)のリスクを1σあたりの百万円で見る(下の「主成分ごとのリスク」) |
 | Raw_IR / Raw_IRVOL / Raw_Swaption / Raw_BondOption / Raw_JGB | 会社のシートの貼り付け先(全行が雛形で消える受信領域) |
 | Risk / Market / IR | 裏の計算(下の「裏の計算の層」)。Positionが読む |
 
@@ -458,6 +459,43 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
   現物オプションのDelta = デルタ換算の額面 × dP / 100(ピラーへの分解と同じ)。
 - **色**: Distはデータバー(0が軸)、GammaはStrikeMapと同じ0が白の対称の赤・白・青、Nearの行の満期は太字のオレンジ、ITMは太字。
 
+## 主成分ごとのリスク(PcaRiskシート、2026-12-20、ユーザーと決定)
+
+現物とスワップのデルタを、スワップ+国債のPCAの主成分ごとに分けて、**PC1〜PC4のそれぞれが小さいか**(だいたいニュートラルか)を見る。
+単位はバイサイドの実務(Litterman–Scheinkman系の「各成分が1σ動いたときの金額」)に合わせ、**その主成分が日次で+1σ動いたときのPL(百万円)**。
+
+- **PCA**: スワップ20本(6M・12M・18M・24M・36M・4Y〜12Y・15Y・20Y・25Y・30Y・35Y・40Y、下段のPCAの枠と同じ)と、国債の種類ごとの
+  代表年限6本(JGB2Y=1.75年・JGB5Y=4.25年・JGB10Y=9.25年・JGB20Y=19.25年・JGB30Y=29.25年・JGB40Y=37.5年、
+  `engine/common/jgb_tenor.py`)を合わせた26本を、年数の順に並べて1回で回す(`PcaModel`・`PcaEigen`、dataset `"swap_jgb"`)。
+  モードはChange(日次変化、bp)・標準化なしに固定(固有値が日次変化の分散 bp² になるのはこの組み合わせだけ。Levelや標準化ありでは
+  円に直せない)。推定の最終日はTradeDate、Window(B4、営業日数)だけを選ぶ(60・100・150・200・250。一覧にない日数も入れられる)。
+  銘柄の並び・年数はM4:O29(名前`PcaR_Labels`・`PcaR_Types`・`PcaR_Years`)。
+- **デルタ(B5)**: `Current` = PositionのCurrent + Fixed(M:N + AC:AD。ASWの脚・Custom・Flyを含む今の持ち高)、`Close` = Closeのデルタ +
+  ASW heldの脚(BH + BL、BI − BL。CloseのBond・SwapにはASW heldが入っていないため)。4〜28行目(ピラー24本と
+  17行目の先物の行)を読む(AY:BB)。ガンマは入れない(デルタだけ)。
+- **ピラーからPCAの銘柄への按分(B6、変えやすいように1か所に閉じ込めた)**: 現物(Bond)のデルタは国債の6本へ、スワップ(Swap)の
+  デルタはスワップの20本へ、ピラーの年数(`GridYears`)で載せる。重みの表はBE4(Bond)・CG4(Swap)の25行 × 26列で、決まりは
+  名前`PcaR_Weight`(LAMBDA)だけにある。
+  - `Linear`(既定): はさむ2本へ年数で直線に按分(例 7Y → JGB5Y 0.45・JGB10Y 0.55、9M → 6M・12M に半分ずつ)。いちばん短い本数より
+    短いピラーは全部いちばん短い本へ(現物の1M〜18M → JGB2Y、スワップの1M〜3M → 6M)、いちばん長い本より長いピラーは全部いちばん長い
+    本へ(現物の40Y → JGB40Y)。
+  - `Longer`: 長さがそれ以上でいちばん短い本へ全部載せる(グリッドのピラーのまとめ方と同じ向き。例 7Y → JGB10Y)。
+  - 別の載せ方にするときは`PcaR_Weight`を書き換えるか、B6の選択肢を足して`PcaR_Weight`に分岐を足す(重みの表・リスクの計算は
+    そのまま)。行の和は1(デルタの合計は変わらない)。
+  - 先物の行(17行目)は年数B7(既定7年。CTDの残存の目安)のピラーとして扱う。
+- **計算(Excelの数式だけ)**: PCAの銘柄ごとのデルタ d(DH:DJ、百万円/bp)= 重みᵀ × ピラーのデルタ。主成分 j のリスク =
+  (dᵀ v_j) × √λ_j(DL:DS。v_j は主成分ベクトル、λ_j は固有値 bp²)。主成分は直交しているので、全体のσ²(= dᵀΣd)は
+  Σ_j (dᵀv_j)² λ_j にそのまま分かれる。
+- **表(D4:J10)**: 行は PC1〜PC4・PC5+・Total σ、列は 1σ max(その主成分の1σの動きの、いちばん動く銘柄の bp)・Bond・Swap・Total
+  (百万円)・Share(Totalの分散のうちその行の割合)・Mkt share(市場の分散のうちその主成分の割合 = 寄与率)。PCの行は符号つき
+  (PC1は+が金利上昇、PC2は+がスティープ。主成分の符号の決め方は`engine/common/pca.py`)。PC5+とTotal σは大きさだけ
+  (2乗和の平方根)。BondとSwapのPCの行は足すとTotalになるが、PC5+・Total σは足し算にならない。
+- **グラフ(D14〜、4枚)**: PC1〜PC4の「1σの日次の動き(bp)= v_j × √λ_j」を、横軸を年数にしてスワップ(DU:DY)と国債(EA:EE)の
+  2本の線で重ねる。形(ベクトル)と大きさが一緒に見える。2本の線の差が、その主成分に含まれる現物とスワップの差(ASW)の動き。
+- **国債の代表年限が欠ける日**: 引け値がどの配信元にも無い日(40年債の2023年など)は作らない(補わない)。その日とその前後の
+  日次変化はPCAのサンプルから外れ、窓は過去へ延びる(`PcaWindow`のExcluded days)。2年債の1.75年は、償還済みの銘柄の過去分
+  (朝バッチ、設定の開始日以降)があって初めて作れる。
+
 ## 日中の取引(`engine/position/intraday.py`)
 
 - OIS: 標準のOIS(`trades.py`の規約)。Start空欄=スポット、Tenor/Endは`10Y`か満期日、SideはPay/Rec、Rate空欄=パー。
@@ -499,7 +537,7 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
 | `PosJgbCurve` | 基準日の引けの全銘柄の [Code, Kind, Maturity, Years, Simple, Compound, Close date, Current](CurveMapのカーブの点、PositionのBond slideのカレントの引け。Currentは年限ごとに回号が一番大きい銘柄 = カレントの補助線。`engine/position/jgb_curve.py`。DBの基準日以前の最新の引けの日の銘柄だけ、複利・残存年数はスポット受渡(T+1)起点で現物のリスクと同じ) |
 | `PosAswRates` / `PosCloseAsw` | カレント等の行ごとの [Compound (%), MMS (%), ASW (bp), Message](今) / 基準日のDBのASW(bp)(上の「マーケットの枠」、`engine/position/market_view.py`) |
 | `PosForwardRates` | Fwd(NyMy)ごとの、取引日の取引を指定した日のカーブで評価したFwdスワップレート(%) |
-| `PcaModel` / `PcaWindow` / `PcaResidStd` / `PcaActual` / `PcaActualInfo` | 分析ブックのPCAシートと共通(`engine/common/pca_udf.py`) |
+| `PcaModel` / `PcaEigen` / `PcaWindow` / `PcaResidStd` / `PcaActual` / `PcaActualInfo` | 分析ブックのPCAシートと共通(`engine/common/pca_udf.py`)。PcaRiskは dataset `"swap_jgb"` |
 
 ## 前提・未確認
 
