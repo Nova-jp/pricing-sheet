@@ -23,7 +23,7 @@
 | `historical/udf.py` | HistChartシートのUDF: `HistoricalRate`/`HistoricalRates`/`HedgeHistoricalRates` |
 | `historical/hedge.py` | ヘッジの重ね表示用に、スポットのテナーごとのパーレートを指定した日付の並びで返す(`historical/pricer.py`と同じ経路、標準の規約) |
 | `asw/udf.py` | ASWシートの`AswHistoricalRate`/`AswHistoricalRates`(DBの`asw_quotes`を読むだけ)、ASWPricerシートの`AswPricingTable`・`AswUnwindTable`・`AswCloseTable`・`AswInvoiceTable` |
-| `asw/pricer.py` | ASWPricerの計算: 現物の単価・複利(スポット受渡T+1、`bond.compound_yield`)、複利1bpのBPV(`bond.dollar_duration`)、par-par ASW(`ql.AssetSwap`)。MMSは`pricing/measures.py`の`par` |
+| `asw/pricer.py` | ASWPricerの計算: 現物の単価・複利(スポット受渡T+1。発行日前の新発債は発行日。新発債の銘柄情報・引け値は`data/new_issues.toml`。`bond.compound_yield`)、複利1bpのBPV(`bond.dollar_duration`)、par-par ASW(`ql.AssetSwap`)。MMSは`pricing/measures.py`の`par` |
 | `asw/table.py` | `AswPricingTable`の本体(pricing表と同じく見出し名で列を探し、bondが入っている行だけ、行ごとのエラーはmessageへ) |
 | `asw/unwind.py` | `AswUnwindTable`の本体: 約定済みのMMSのアンワインドPV(pricing表のPVと同じ`measures.pv`) |
 | `asw/close.py` | `AswCloseTable`の本体: 引け時点の複利とMMS(DBに保存した引け日のカーブ、ライブのレートに依存しない) |

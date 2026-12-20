@@ -6,7 +6,8 @@ Excelの式では書きにくいものだけをUDFにし、それ以外(受渡�
 手で入れれば残りが計算されるように、UDFは銘柄コードではなく利率・償還日のセルの値を受け取る。
 
   (ValuationDate・DbStamp・DataStatus は全ブック共通の engine/common/status_udf.py。BondOption.py が再エクスポートする)
-  JgbMaster        : 全銘柄の [銘柄コード, 利率, 償還日, 引け値の単利, 引けの日付, RIC, ISIN](Bondsシート)
+  JgbMaster        : 全銘柄の [銘柄コード, 利率, 償還日, 引け値の単利, 引けの日付, RIC, ISIN, 発行日](Bondsシート。
+                     DBに無い新発債は data/new_issues.toml から足す。engine/common/new_issues.py)
   JapanHolidays    : 日本の祝日(土日を除く)の一覧(Holidaysシート。engine/common/calendar_udf.py、BondOption.py が再エクスポート)
   JgbForwardRisk   : [先渡複利, 先渡DD, 先渡MD, 先渡のd²P/dy²](F7・F8・F12。利回りの解の探索とQuantLibの
                      デュレーション・コンベクシティ)
@@ -36,7 +37,7 @@ import xlwings as xw
 
 from engine.bond_option import table
 from engine.bond_option.table import as_date as _date, as_number as _number
-from engine.common import bond, udf_common
+from engine.common import bond, new_issues, udf_common
 from engine.common.option.bond import hv, pricer, vol
 from engine.common.option.term import parse_mode
 
@@ -49,19 +50,44 @@ def _blank_if_none(value):
     return "" if value is None else value
 
 
+def jgb_master_rows(rows, issues: new_issues.NewIssues, as_of) -> List[list]:
+    """JgbMaster の本体。rows: store.jgb_master(as_of)、issues: new_issues.load()。DBに無い新発債を足し、
+    引け値はDBとファイルの新しいほう(同じ日ならDB。new_issues.close と同じ)、発行日(ファイルに書いたもの)を
+    8列目に付けて償還日・銘柄コードの順に並べる。評価日までに償還した新発債は出さない。"""
+    def close_cols(code, db_yield, db_date):
+        manual = new_issues.file_close(issues, code, as_of)
+        if manual is not None and (db_date is None or manual.as_of_date > db_date):
+            return [manual.simple_yield, manual.as_of_date]
+        return [_blank_if_none(db_yield), _blank_if_none(db_date)]
+
+    def issue_col(code):
+        m = issues.bonds.get(code)
+        return "" if m is None or m.issue_date is None else m.issue_date
+
+    out = []
+    for r in rows:
+        code = r.code.upper()
+        out.append([r.code, r.coupon, r.maturity, *close_cols(code, r.close_yield, r.close_date), r.ric, r.isin,
+                    issue_col(code)])
+    in_db = {r.code.upper() for r in rows}
+    for code, m in issues.bonds.items():
+        if code not in in_db and m.maturity > as_of:
+            out.append([code, m.coupon, m.maturity, *close_cols(code, None, None), "", "", issue_col(code)])
+    return sorted(out, key=lambda row: (row[2], row[0]))
+
+
 @xw.func
 def JgbMaster(valuation_date=None) -> List[list]:
-    """全銘柄(償還日の順)の [銘柄コード, 利率(%), 償還日, 引け値の単利(%), 引けの日付, RIC, ISIN]。
-    引け値は評価日以前で直近のもの。無ければ空欄。評価日の空欄・未来日はエラー。"""
+    """全銘柄(償還日の順)の [銘柄コード, 利率(%), 償還日, 引け値の単利(%), 引けの日付, RIC, ISIN, 発行日]。
+    引け値は評価日以前で直近のもの。無ければ空欄。DBに無い新発債と、その引け値(WIの引け等)は data/new_issues.toml
+    から足す(RIC・ISINは空欄)。発行日はファイルに書いた銘柄だけ(engine/common/new_issues.py)。
+    評価日の空欄・未来日はエラー。"""
     as_of = udf_common._required_date(valuation_date)
     with udf_common._historical_store() as store:
         rows = store.jgb_master(as_of)
     if not rows:
         raise ValueError("JGBの銘柄がDBにありません(python -m engine.common.morning_batch でLSEGから取得してください)")
-    return [
-        [r.code, r.coupon, r.maturity, _blank_if_none(r.close_yield), _blank_if_none(r.close_date), r.ric, r.isin]
-        for r in rows
-    ]
+    return jgb_master_rows(rows, new_issues.load(), as_of)
 
 
 @xw.func

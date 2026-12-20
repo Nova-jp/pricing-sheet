@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from engine.bond_option import udf as bo_udf  # noqa: E402
-from engine.common import calendar_udf, udf_common  # noqa: E402
+from engine.common import calendar_udf, new_issues, udf_common  # noqa: E402
 from engine.common.bond import (  # noqa: E402
     Jgb, accrued_interest, coupon_dates, dollar_duration, price_from_simple_yield, settlement_date,
     simple_yield_from_price, truncate3, years_to_maturity,
@@ -342,11 +342,13 @@ class UdfTest(unittest.TestCase):
 
     def test_master(self):
         self.store.save_jgb_bonds([JgbRecord("JN998", "JP09980042=", "YY", 0.5, date(2028, 3, 1))])
+        with mock.patch.object(new_issues, "NEW_ISSUES_PATH", Path(self._tmp.name) / "none.toml"):  # 新発債なし
+            master = bo_udf.JgbMaster(date(2026, 10, 19))
         self.assertEqual(
-            bo_udf.JgbMaster(date(2026, 10, 19)),
+            master,
             [
-                ["JN998", 0.5, date(2028, 3, 1), "", "", "JP09980042=", "YY"],  # 引け値なし → 空欄
-                ["JS999", 2.0, date(2031, 3, 20), 2.12, date(2026, 10, 16), "JP09990045=", "XX"],
+                ["JN998", 0.5, date(2028, 3, 1), "", "", "JP09980042=", "YY", ""],  # 引け値なし → 空欄
+                ["JS999", 2.0, date(2031, 3, 20), 2.12, date(2026, 10, 16), "JP09990045=", "XX", ""],
             ],
         )
         self.assertEqual(bo_udf.JgbMaster(date(2026, 10, 15))[1][3:5], [2.10, date(2026, 10, 15)])

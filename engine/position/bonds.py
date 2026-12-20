@@ -3,6 +3,8 @@
 
 ■ 方法(ユーザーと決定、2026-11-10)
   1. 銘柄の単利(会社の引け値・約定の単利、空欄ならDBの引け値)から、スポット受渡(T+1)の利含み単価 P を出す。
+     DBに無い新発債は data/new_issues.toml の銘柄情報を使い、発行日が T+1 より後なら発行日に受け渡す
+     (engine/common/new_issues.py)。引け値はDBとファイル(WIの引け等)の新しいほう。
   2. P に合う半年複利 y(切り捨てない。ASW・現物オプションと同じ複利の規約)での修正デュレーション MD と
      コンベクシティ C(QuantLibの BondFunctions)を出す。
   3. 額面100円あたりの複利1bpの単価の変化 dP = −MD × P × 1bp、2階 d2P = C × P × 1bp²。
@@ -24,7 +26,7 @@ from typing import Dict, List, NamedTuple, Optional, Sequence
 
 import QuantLib as ql
 
-from engine.common import bond
+from engine.common import bond, new_issues
 from engine.common.jgb_source import KINDS
 
 SPOT_SETTLEMENT_DAYS = 1
@@ -80,21 +82,23 @@ def _yield_risk(jgb: bond.Jgb, dirty: float, settle: date):
     return y, md, cx
 
 
-def bond_risk(store, position: BondPosition, valuation_date: date) -> BondRisk:
-    """1銘柄のデルタ・ガンマ。store: 銘柄情報・引け値を読むヒストリカルDB(開いたもの)。"""
+def bond_risk(store, position: BondPosition, valuation_date: date, issues=None) -> BondRisk:
+    """1銘柄のデルタ・ガンマ。store: 銘柄情報・引け値を読むヒストリカルDB(開いたもの)。
+    issues: new_issues.load() の結果(DBに無い新発債。省略時は読む)。"""
     code = position.code.strip().upper()
-    info = store.jgb_bond(code)
+    issues = new_issues.load() if issues is None else issues
+    info = new_issues.lookup(store, code, issues)
     if info is None:
-        raise ValueError(f"銘柄 {code} がDBにありません")
+        raise ValueError(f"銘柄 {code} がDBにもnew_issues.tomlにもありません")
     jgb = bond.Jgb(info.coupon, info.maturity)
     if position.yield_override is not None:
         simple_yield, close_date = position.yield_override, None
     else:
-        close = store.jgb_close(code, valuation_date)
+        close = new_issues.close(store, code, valuation_date, issues)
         if close is None:
-            raise ValueError(f"{code}の引け値がDBにありません(利回りを入れてください)")
+            raise ValueError(f"{code}の引け値がDBにもnew_issues.tomlにもありません(利回りを入れてください)")
         simple_yield, close_date = close.simple_yield, close.as_of_date
-    settle = bond.settlement_date(valuation_date, SPOT_SETTLEMENT_DAYS)
+    settle = new_issues.spot_settlement(valuation_date, info.issue_date)
     if settle >= jgb.maturity:
         raise ValueError(f"{code}は受渡日{settle}までに償還します")
     clean = bond.price_from_simple_yield(jgb, simple_yield, settle)
@@ -135,12 +139,16 @@ def bucket(maturity: date, pillars: Sequence[tuple]) -> str:
 def bond_risks(store, positions: Sequence[Optional[BondPosition]], valuation_date: date) -> List[object]:
     """行ごとの BondRisk(エラーの行は例外オブジェクト、空行はNone)。"""
     results: List[object] = []
+    try:
+        issues = new_issues.load()
+    except Exception as e:  # new_issues.tomlの書き間違いは全行に出す
+        return [None if p is None else e for p in positions]
     for p in positions:
         if p is None:
             results.append(None)
             continue
         try:
-            results.append(bond_risk(store, p, valuation_date))
+            results.append(bond_risk(store, p, valuation_date, issues))
         except Exception as e:  # 行ごとにメッセージを出して他の行は続ける
             results.append(e)
     return results

@@ -17,7 +17,7 @@
 ■ par-par ASW(参考値)
   額面で現物を買い(利含み単価を払う)、現物のクーポン・償還を払ってTONA+スプレッドを受けるスワップの
   スプレッド(bp)。QuantLibの ql.AssetSwap(parAssetSwap=True)の fairSpread。変動側の日程はMMSと同じ
-  起算日・満期日・頻度・roll conv。
+  起算日・満期日・頻度・roll conv。発行日前の新発債は受渡日(発行日)までの営業日数を債券の受渡の日数にする。
 """
 
 import QuantLib as ql
@@ -37,7 +37,16 @@ def bond_bpv(jgb: bond.Jgb, spot: SpotBond) -> float:
     return per_100_per_pct / 100 * OKU / 100
 
 
-def _asset_swap_bond(jgb: bond.Jgb) -> ql.FixedRateBond:
+def _settlement_days(valuation_date, settle) -> int:
+    """評価日から受渡日までの営業日数(T+1。発行日前の新発債は発行日までの日数)。"""
+    start = ql.Date.from_date(valuation_date)
+    n = SPOT_SETTLEMENT_DAYS
+    while CALENDAR.advance(start, n, ql.Days).to_date() < settle:
+        n += 1
+    return n
+
+
+def _asset_swap_bond(jgb: bond.Jgb, settlement_days: int = SPOT_SETTLEMENT_DAYS) -> ql.FixedRateBond:
     """ql.AssetSwap用の債券。利払日は bond.schedule と同じ名目の日付(休日調整なし)だが、受渡日を
     日本の営業日で数えるためカレンダーは ql.Japan() にする(bond.schedule は NullCalendar で、T+1 が
     土曜になる)。支払日は翌営業日(Following)。"""
@@ -46,7 +55,7 @@ def _asset_swap_bond(jgb: bond.Jgb) -> ql.FixedRateBond:
         maturity - ql.Period(12 * bond._SCHEDULE_YEARS, ql.Months), maturity, ql.Period(ql.Semiannual),
         CALENDAR, ql.Unadjusted, ql.Unadjusted, ql.DateGeneration.Backward, False,
     )
-    return ql.FixedRateBond(SPOT_SETTLEMENT_DAYS, 100.0, schedule, [jgb.coupon / 100], bond.ACCRUAL)
+    return ql.FixedRateBond(settlement_days, 100.0, schedule, [jgb.coupon / 100], bond.ACCRUAL)
 
 
 def par_par_spread_bp(market: Market, jgb: bond.Jgb, spot: SpotBond, terms: SwapTerms) -> float:
@@ -60,7 +69,7 @@ def par_par_spread_bp(market: Market, jgb: bond.Jgb, spot: SpotBond, terms: Swap
         ql.Date.from_date(terms.start), ql.Date.from_date(terms.end), ql.Period(FREQ_TO_QL_FREQUENCY[conv.float_freq]),
         CALENDAR, ql.ModifiedFollowing, ql.ModifiedFollowing, rule, end_of_month,
     )
-    qb = _asset_swap_bond(jgb)
+    qb = _asset_swap_bond(jgb, _settlement_days(market.valuation_date, spot.settle))
     if qb.settlementDate().to_date() != spot.settle:
         raise ValueError(f"QuantLibの受渡日 {qb.settlementDate().to_date()} が {spot.settle} と違います")
     swap = ql.AssetSwap(
