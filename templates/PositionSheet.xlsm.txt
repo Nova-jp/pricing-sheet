@@ -1264,7 +1264,6 @@ CurveMap!B4 = IFERROR(MAX(ABS(ANCHORARRAY($AL$6))),0)
 CurveMap!C4 : "The bond with this delta gets the longest arrow."
 CurveMap!Z4 : "Calc: PosJgbCurve (all bonds with a close on the close date; Current = latest issue of each kind)"
 CurveMap!AI4 : "Chart data. Arrow (%) = total delta / largest |delta| x max arrow / 100 (on the yield axis). Bond delta = JGB sheet, bond opt delta = BondOpt delta face x dP / 100 (mn/bp)"
-CurveMap!AY4 : "Hover table: one chart series per held bond (first 40). Series name = label. Bond = Raw_JGB nominal, Opt = bond option delta face (not expired), 100mn"
 CurveMap!A5 : "Held, not on curve"
 CurveMap!B5 = LET(h,IFERROR(VSTACK(JGB!$F$6:$F$505,BondOpt!$B$6:$B$205),""),c,DROP(TAKE(ANCHORARRAY($Z$5),,1),1),SUM((h<>"")*ISNA(XMATCH(h,c))))
 CurveMap!C5 : "Bonds in JGB / BondOpt that are not on the curve (no close on the close date). They get no arrow."
@@ -1283,11 +1282,6 @@ CurveMap!AS5 : "30Y"
 CurveMap!AT5 : "40Y"
 CurveMap!AV5 : "Current years"
 CurveMap!AW5 : "Current y"
-CurveMap!AY5 : "Code"
-CurveMap!AZ5 : "Label"
-CurveMap!BA5 : "Years"
-CurveMap!BB5 : "Compound"
-CurveMap!BC5 : "Arrow (%)"
 CurveMap!A6 = "Largest arrow = "&TEXT($B$4,"0.0")&" mn/bp   (down = long, up = short; dashed line = current issues)"
 CurveMap!AI6 = ROUND(DROP(CHOOSECOLS(ANCHORARRAY($Z$5),4),1),2)
 CurveMap!AJ6 = SUMIFS(JGB!$N$6:$N$505,JGB!$F$6:$F$505,DROP(TAKE(ANCHORARRAY($Z$5),,1),1))
@@ -1297,13 +1291,8 @@ CurveMap!AM6 = IF($B$4=0,0,ANCHORARRAY(AL6)/$B$4*$B$3/100)
 CurveMap!AN6 = IF(ANCHORARRAY(AL6)<>0,ROUND(DROP(CHOOSECOLS(ANCHORARRAY($Z$5),6),1),3),NA())
 CurveMap!AO6:AT6 = IF(DROP(CHOOSECOLS(ANCHORARRAY($Z$5),2),1)=AO$5,ROUND(DROP(CHOOSECOLS(ANCHORARRAY($Z$5),6),1),3),NA())
 CurveMap!AV6 = LET(t,DROP(ANCHORARRAY($Z$5),1),FILTER(CHOOSECOLS(t,4,6),CHOOSECOLS(t,8)=TRUE))
-CurveMap!AY6 = LET(t,DROP(ANCHORARRAY($Z$5),1),c,CHOOSECOLS(t,1),d,ANCHORARRAY($AL$6),f,SUMIFS(JGB!$C$6:$C$505,JGB!$F$6:$F$505,c)/100,o,MAP(c,LAMBDA(x,SUM(IFERROR((BondOpt!$B$6:$B$205=x)*(BondOpt!$AG$6:$AG$205<>"Expired")*BondOpt!$AB$6:$AB$205,0))))/100,lab,c&" ("&CHOOSECOLS(t,2)&")   Bond "&TEXT(f,"#,##0.0")&" / Opt "&TEXT(o,"#,##0.0")&" (100mn)   Delta "&TEXT(d,"#,##0.00")&" mn/bp",r,HSTACK(c,lab,ROUND(CHOOSECOLS(t,4),2),ROUND(CHOOSECOLS(t,6),3),ANCHORARRAY($AM$6)),FILTER(r,d<>0,""))
-CurveMap!A7 : "Held, no hover"
-CurveMap!B7 = MAX(0,SUM(--(ANCHORARRAY(AL6)<>0))-40)
-CurveMap!C7 : "Held bonds beyond the first 40 (by maturity). They keep the dot but get no arrow or label."
 CurveMap!B5 format cellIs greaterThan: 0
-CurveMap!B7 format cellIs greaterThan: 0
-CurveMap chart "": CurveMap!$A$6 | CurveMap!$AI$6:$AI$505 | CurveMap!$AO$6:$AO$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AP$6:$AP$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AQ$6:$AQ$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AR$6:$AR$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AS$6:$AS$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AT$6:$AT$505 | CurveMap!$AV$6:$AV$25 | CurveMap!$AW$6:$AW$25 | CurveMap!$AI$6:$AI$505 | CurveMap!$AN$6:$AN$505 | CurveMap!$AZ$6 | CurveMap!$BC$6 | CurveMap!$BA$6 | CurveMap!$BB$6 | CurveMap!$AZ$7 | CurveMap!$BC$7 | CurveMap!$BA$7 | CurveMap!$BB$7 | CurveMap!$AZ$8 | CurveMap!$BC$8 | CurveMap!$BA$8 | CurveMap!$BB$8 | CurveMap!$AZ$9 | CurveMap!$BC$9 | CurveMap!$BA$9 | CurveMap!$BB$9 | CurveMap!$AZ$10 | CurveMap!$BC$10 | CurveMap!$BA$10 | CurveMap!$BB$10 | CurveMap!$AZ$11 | CurveMap!$BC$11 | CurveMap!$BA$11 | CurveMap!$BB$11 | CurveMap!$AZ$12 | CurveMap!$BC$12 | CurveMap!$BA$12 | CurveMap!$BB$12 | CurveMap!$AZ$13 | CurveMap!$BC$13 | CurveMap!$BA$13 | CurveMap!$BB$13 | CurveMap!$AZ$14 | CurveMap!$BC$14 | CurveMap!$BA$14 | CurveMap!$BB$14 | CurveMap!$AZ$15 | CurveMap!$BC$15 | CurveMap!$BA$15 | CurveMap!$BB$15 | CurveMap!$AZ$16 | CurveMap!$BC$16 | CurveMap!$BA$16 | CurveMap!$BB$16 | CurveMap!$AZ$17 | CurveMap!$BC$17 | CurveMap!$BA$17 | CurveMap!$BB$17 | CurveMap!$AZ$18 | CurveMap!$BC$18 | CurveMap!$BA$18 | CurveMap!$BB$18 | CurveMap!$AZ$19 | CurveMap!$BC$19 | CurveMap!$BA$19 | CurveMap!$BB$19 | CurveMap!$AZ$20 | CurveMap!$BC$20 | CurveMap!$BA$20 | CurveMap!$BB$20 | CurveMap!$AZ$21 | CurveMap!$BC$21 | CurveMap!$BA$21 | CurveMap!$BB$21 | CurveMap!$AZ$22 | CurveMap!$BC$22 | CurveMap!$BA$22 | CurveMap!$BB$22 | CurveMap!$AZ$23 | CurveMap!$BC$23 | CurveMap!$BA$23 | CurveMap!$BB$23 | CurveMap!$AZ$24 | CurveMap!$BC$24 | CurveMap!$BA$24 | CurveMap!$BB$24 | CurveMap!$AZ$25 | CurveMap!$BC$25 | CurveMap!$BA$25 | CurveMap!$BB$25 | CurveMap!$AZ$26 | CurveMap!$BC$26 | CurveMap!$BA$26 | CurveMap!$BB$26 | CurveMap!$AZ$27 | CurveMap!$BC$27 | CurveMap!$BA$27 | CurveMap!$BB$27 | CurveMap!$AZ$28 | CurveMap!$BC$28 | CurveMap!$BA$28 | CurveMap!$BB$28 | CurveMap!$AZ$29 | CurveMap!$BC$29 | CurveMap!$BA$29 | CurveMap!$BB$29 | CurveMap!$AZ$30 | CurveMap!$BC$30 | CurveMap!$BA$30 | CurveMap!$BB$30 | CurveMap!$AZ$31 | CurveMap!$BC$31 | CurveMap!$BA$31 | CurveMap!$BB$31 | CurveMap!$AZ$32 | CurveMap!$BC$32 | CurveMap!$BA$32 | CurveMap!$BB$32 | CurveMap!$AZ$33 | CurveMap!$BC$33 | CurveMap!$BA$33 | CurveMap!$BB$33 | CurveMap!$AZ$34 | CurveMap!$BC$34 | CurveMap!$BA$34 | CurveMap!$BB$34 | CurveMap!$AZ$35 | CurveMap!$BC$35 | CurveMap!$BA$35 | CurveMap!$BB$35 | CurveMap!$AZ$36 | CurveMap!$BC$36 | CurveMap!$BA$36 | CurveMap!$BB$36 | CurveMap!$AZ$37 | CurveMap!$BC$37 | CurveMap!$BA$37 | CurveMap!$BB$37 | CurveMap!$AZ$38 | CurveMap!$BC$38 | CurveMap!$BA$38 | CurveMap!$BB$38 | CurveMap!$AZ$39 | CurveMap!$BC$39 | CurveMap!$BA$39 | CurveMap!$BB$39 | CurveMap!$AZ$40 | CurveMap!$BC$40 | CurveMap!$BA$40 | CurveMap!$BB$40 | CurveMap!$AZ$41 | CurveMap!$BC$41 | CurveMap!$BA$41 | CurveMap!$BB$41 | CurveMap!$AZ$42 | CurveMap!$BC$42 | CurveMap!$BA$42 | CurveMap!$BB$42 | CurveMap!$AZ$43 | CurveMap!$BC$43 | CurveMap!$BA$43 | CurveMap!$BB$43 | CurveMap!$AZ$44 | CurveMap!$BC$44 | CurveMap!$BA$44 | CurveMap!$BB$44 | CurveMap!$AZ$45 | CurveMap!$BC$45 | CurveMap!$BA$45 | CurveMap!$BB$45
+CurveMap chart "": CurveMap!$A$6 | CurveMap!$AI$6:$AI$505 | CurveMap!$AO$6:$AO$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AP$6:$AP$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AQ$6:$AQ$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AR$6:$AR$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AS$6:$AS$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AT$6:$AT$505 | CurveMap!$AV$6:$AV$25 | CurveMap!$AW$6:$AW$25 | CurveMap!$AM$6:$AM$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AN$6:$AN$505
 # StrikeMap
 StrikeMap!A1 : "Strike map: where the option gamma is, by expiry x strike. Value = gamma at the close (mn/bp2, incl. the underlying's convexity; buy +, sell -). Grey = an option is there but its gamma is about 0 (B4). Expired options are not included. List by expiry: Options sheet."
 StrikeMap!A2 = "Trade date: "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&"   ATM = close of the base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))
