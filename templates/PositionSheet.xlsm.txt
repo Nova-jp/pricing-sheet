@@ -3,6 +3,7 @@ sheet Control
 sheet Position
 sheet CurveMap
 sheet StrikeMap
+sheet Options
 sheet Risk
 sheet Market
 sheet Setup
@@ -1304,27 +1305,32 @@ CurveMap!B5 format cellIs greaterThan: 0
 CurveMap!B7 format cellIs greaterThan: 0
 CurveMap chart "": CurveMap!$A$6 | CurveMap!$AI$6:$AI$505 | CurveMap!$AO$6:$AO$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AP$6:$AP$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AQ$6:$AQ$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AR$6:$AR$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AS$6:$AS$505 | CurveMap!$AI$6:$AI$505 | CurveMap!$AT$6:$AT$505 | CurveMap!$AV$6:$AV$25 | CurveMap!$AW$6:$AW$25 | CurveMap!$AI$6:$AI$505 | CurveMap!$AN$6:$AN$505 | CurveMap!$AZ$6 | CurveMap!$BC$6 | CurveMap!$BA$6 | CurveMap!$BB$6 | CurveMap!$AZ$7 | CurveMap!$BC$7 | CurveMap!$BA$7 | CurveMap!$BB$7 | CurveMap!$AZ$8 | CurveMap!$BC$8 | CurveMap!$BA$8 | CurveMap!$BB$8 | CurveMap!$AZ$9 | CurveMap!$BC$9 | CurveMap!$BA$9 | CurveMap!$BB$9 | CurveMap!$AZ$10 | CurveMap!$BC$10 | CurveMap!$BA$10 | CurveMap!$BB$10 | CurveMap!$AZ$11 | CurveMap!$BC$11 | CurveMap!$BA$11 | CurveMap!$BB$11 | CurveMap!$AZ$12 | CurveMap!$BC$12 | CurveMap!$BA$12 | CurveMap!$BB$12 | CurveMap!$AZ$13 | CurveMap!$BC$13 | CurveMap!$BA$13 | CurveMap!$BB$13 | CurveMap!$AZ$14 | CurveMap!$BC$14 | CurveMap!$BA$14 | CurveMap!$BB$14 | CurveMap!$AZ$15 | CurveMap!$BC$15 | CurveMap!$BA$15 | CurveMap!$BB$15 | CurveMap!$AZ$16 | CurveMap!$BC$16 | CurveMap!$BA$16 | CurveMap!$BB$16 | CurveMap!$AZ$17 | CurveMap!$BC$17 | CurveMap!$BA$17 | CurveMap!$BB$17 | CurveMap!$AZ$18 | CurveMap!$BC$18 | CurveMap!$BA$18 | CurveMap!$BB$18 | CurveMap!$AZ$19 | CurveMap!$BC$19 | CurveMap!$BA$19 | CurveMap!$BB$19 | CurveMap!$AZ$20 | CurveMap!$BC$20 | CurveMap!$BA$20 | CurveMap!$BB$20 | CurveMap!$AZ$21 | CurveMap!$BC$21 | CurveMap!$BA$21 | CurveMap!$BB$21 | CurveMap!$AZ$22 | CurveMap!$BC$22 | CurveMap!$BA$22 | CurveMap!$BB$22 | CurveMap!$AZ$23 | CurveMap!$BC$23 | CurveMap!$BA$23 | CurveMap!$BB$23 | CurveMap!$AZ$24 | CurveMap!$BC$24 | CurveMap!$BA$24 | CurveMap!$BB$24 | CurveMap!$AZ$25 | CurveMap!$BC$25 | CurveMap!$BA$25 | CurveMap!$BB$25 | CurveMap!$AZ$26 | CurveMap!$BC$26 | CurveMap!$BA$26 | CurveMap!$BB$26 | CurveMap!$AZ$27 | CurveMap!$BC$27 | CurveMap!$BA$27 | CurveMap!$BB$27 | CurveMap!$AZ$28 | CurveMap!$BC$28 | CurveMap!$BA$28 | CurveMap!$BB$28 | CurveMap!$AZ$29 | CurveMap!$BC$29 | CurveMap!$BA$29 | CurveMap!$BB$29 | CurveMap!$AZ$30 | CurveMap!$BC$30 | CurveMap!$BA$30 | CurveMap!$BB$30 | CurveMap!$AZ$31 | CurveMap!$BC$31 | CurveMap!$BA$31 | CurveMap!$BB$31 | CurveMap!$AZ$32 | CurveMap!$BC$32 | CurveMap!$BA$32 | CurveMap!$BB$32 | CurveMap!$AZ$33 | CurveMap!$BC$33 | CurveMap!$BA$33 | CurveMap!$BB$33 | CurveMap!$AZ$34 | CurveMap!$BC$34 | CurveMap!$BA$34 | CurveMap!$BB$34 | CurveMap!$AZ$35 | CurveMap!$BC$35 | CurveMap!$BA$35 | CurveMap!$BB$35 | CurveMap!$AZ$36 | CurveMap!$BC$36 | CurveMap!$BA$36 | CurveMap!$BB$36 | CurveMap!$AZ$37 | CurveMap!$BC$37 | CurveMap!$BA$37 | CurveMap!$BB$37 | CurveMap!$AZ$38 | CurveMap!$BC$38 | CurveMap!$BA$38 | CurveMap!$BB$38 | CurveMap!$AZ$39 | CurveMap!$BC$39 | CurveMap!$BA$39 | CurveMap!$BB$39 | CurveMap!$AZ$40 | CurveMap!$BC$40 | CurveMap!$BA$40 | CurveMap!$BB$40 | CurveMap!$AZ$41 | CurveMap!$BC$41 | CurveMap!$BA$41 | CurveMap!$BB$41 | CurveMap!$AZ$42 | CurveMap!$BC$42 | CurveMap!$BA$42 | CurveMap!$BB$42 | CurveMap!$AZ$43 | CurveMap!$BC$43 | CurveMap!$BA$43 | CurveMap!$BB$43 | CurveMap!$AZ$44 | CurveMap!$BC$44 | CurveMap!$BA$44 | CurveMap!$BB$44 | CurveMap!$AZ$45 | CurveMap!$BC$45 | CurveMap!$BA$45 | CurveMap!$BB$45
 # StrikeMap
-StrikeMap!A1 : "Strike map: where the option strikes are, by expiry. Value = exercise delta = notional x DV01 (mn/bp), buy +, sell -. Expired options are not included."
+StrikeMap!A1 : "Strike map: where the option gamma is, by expiry x strike. Value = gamma at the close (mn/bp2, incl. the underlying's convexity; buy +, sell -). Grey = an option is there but its gamma is about 0 (B4). Expired options are not included. List by expiry: Options sheet."
 StrikeMap!A2 = "Trade date: "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&"   ATM = close of the base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))
 StrikeMap!A3 : "Columns (swaption, bond option) = strike - ATM at the close, in rate / yield bp, 1bp buckets (bond option: (strike - fwd clean) / dP; swaption: strike - fwd swap rate). Rows = expiry by business day from the trade date, Later = 40 bd or more. ATM column = ATM of each underlying in the row."
+StrikeMap!A4 : "Grey if |gamma| <"
+StrikeMap!B4 : 0.05
+StrikeMap!C4 : "x the largest |gamma| in the table, where an option is there (strikes far from the ATM, long expiries, or buys and sells that cancel)"
 StrikeMap!BP4 : "Calc: swaption fwd (close) for all rows not expired"
 StrikeMap!BT4 : "Swaption rows (same rows as the Swaption sheet)"
 StrikeMap!CA4 : "Bond option rows (same rows as BondOpt)"
 StrikeMap!CH4 : "Futures option rows (same rows as FutOpt)"
 StrikeMap!A5 : "Swaption"
 StrikeMap!C5 : "underlyings mixed; ATM = fwd swap rate (%) of each tail"
-StrikeMap!BM5 = LET(n,SUM(--($BT$6:$BT$205<>""))-COUNT($BW$6:$BW$205),IF(n>0,n&" not mapped (no fwd / dP)",""))
+StrikeMap!BM5 = LET(n,SUM(--($BT$6:$BT$205<>""))-COUNT($BY$6:$BY$205),IF(n>0,n&" not mapped (no fwd / dP)",""))
 StrikeMap!BP5 = PosSwaptionRates(IF((Swaption!$D$6:$D$205<>"")*(Swaption!$P$6:$P$205<>"Expired"),Swaption!$E$6:$E$205,""),IF((Swaption!$D$6:$D$205<>"")*(Swaption!$P$6:$P$205<>"Expired"),Swaption!$F$6:$F$205,""),CloseCurve,BaseDate)
 StrikeMap!BT5 : "Row"
 StrikeMap!BU5 : "Dist (bp)"
 StrikeMap!BV5 : "Bucket"
 StrikeMap!BW5 : "Exercise delta"
 StrikeMap!BX5 : "ATM label"
+StrikeMap!BY5 : "Gamma"
 StrikeMap!CA5 : "Row"
 StrikeMap!CB5 : "Dist (bp)"
 StrikeMap!CC5 : "Bucket"
 StrikeMap!CD5 : "Exercise delta"
 StrikeMap!CE5 : "ATM label"
+StrikeMap!CF5 : "Gamma"
 StrikeMap!CH5 : "Expiry"
 StrikeMap!CI5 : "Exercise delta"
 StrikeMap!CJ5 : "Strike"
@@ -1333,6 +1339,7 @@ StrikeMap!CL5 : "Contract"
 StrikeMap!CM5 : "Step"
 StrikeMap!CN5 : "Expiries"
 StrikeMap!CO5 : "Center strike"
+StrikeMap!CP5 : "Gamma"
 StrikeMap!A6 : "Expiry"
 StrikeMap!B6 : "<-30"
 StrikeMap!C6 = SEQUENCE(1,61,-30)
@@ -1343,28 +1350,31 @@ StrikeMap!BU6 = IFERROR(IF($BT$6:$BT$205="","",(Swaption!$G$6:$G$205-$BP$6:$BP$2
 StrikeMap!BV6 = IF($BU$6:$BU$205="","",LET(r,ROUND($BU$6:$BU$205,0),IF(r<-31,-31,IF(r>31,31,r))))
 StrikeMap!BW6 = IFERROR(IF(($BT$6:$BT$205="")+($BU$6:$BU$205=""),"",IF(UPPER(LEFT(Swaption!$C$6:$C$205,1))="B",1,-1)*Swaption!$J$6:$J$205*ABS($BQ$6:$BQ$205)),"")
 StrikeMap!BX6 = IF(($BT$6:$BT$205="")+($BU$6:$BU$205=""),"",ROUND(Swaption!$I$6:$I$205,2)&"Y "&TEXT($BP$6:$BP$205,"0.000"))
+StrikeMap!BY6 = IFERROR(IF(($BT$6:$BT$205="")+($BU$6:$BU$205=""),"",Swaption!$M$6:$M$205+0),"")
 StrikeMap!CA6 = LET(bd,PosBusinessDaysTo(TradeDate,IF((BondOpt!$B$6:$B$205<>"")*(BondOpt!$AG$6:$AG$205<>"Expired"),BondOpt!$E$6:$E$205,"")),IF(bd="","",IF(bd>=40,40,bd)))
 StrikeMap!CB6 = IFERROR(IF($CA$6:$CA$205="","",(BondOpt!$G$6:$G$205-BondOpt!$O$6:$O$205)/BondOpt!$DZ$6:$DZ$205),"")
 StrikeMap!CC6 = IF($CB$6:$CB$205="","",LET(r,ROUND($CB$6:$CB$205,0),IF(r<-31,-31,IF(r>31,31,r))))
 StrikeMap!CD6 = IFERROR(IF(($CA$6:$CA$205="")+($CB$6:$CB$205=""),"",BondOpt!$I$6:$I$205*BondOpt!$H$6:$H$205*ABS(BondOpt!$DZ$6:$DZ$205)/100),"")
 StrikeMap!CE6 = IF(($CA$6:$CA$205="")+($CB$6:$CB$205=""),"",BondOpt!$B$6:$B$205&" "&TEXT(BondOpt!$O$6:$O$205,"0.000"))
+StrikeMap!CF6 = IFERROR(IF(($CA$6:$CA$205="")+($CB$6:$CB$205=""),"",(BondOpt!$AC$6:$AC$205*BondOpt!$DZ$6:$DZ$205^2+BondOpt!$AB$6:$AB$205*BondOpt!$EA$6:$EA$205)/100),"")
 StrikeMap!CH6 = IF((FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired")*ISNUMBER(FutOpt!$H$6:$H$205),FutOpt!$D$6:$D$205,"")
 StrikeMap!CI6 = IFERROR(IF((FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired")*ISNUMBER(FutOpt!$H$6:$H$205),FutOpt!$C$6:$C$205*ABS(FutOpt!$S$6:$S$205)/FutOpt!$R$6:$R$205,""),"")
 StrikeMap!CJ6 = IF((FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired")*ISNUMBER(FutOpt!$H$6:$H$205),FutOpt!$H$6:$H$205,"")
 StrikeMap!CK6 = IF((FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired")*ISNUMBER(FutOpt!$H$6:$H$205),FutOpt!$I$6:$I$205,"")
 StrikeMap!CL6 = IF((FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired")*ISNUMBER(FutOpt!$H$6:$H$205),FutOpt!$F$6:$F$205,"")
-StrikeMap!CM6 = IF(($CJ$6:$CJ$205="")+($CO$6=""),"",LET(k,ROUND(($CJ$6:$CJ$205-$CO$6)/0.25,0),IF(k<-16,-16,IF(k>16,16,k))))
+StrikeMap!CM6 = IF(($CJ$6:$CJ$205="")+($CO$6=""),"",LET(k,ROUND(($CJ$6:$CJ$205-$CO$6)/0.25,0),IF(k<-31,-31,IF(k>31,31,k))))
 StrikeMap!CN6 = IFERROR(SORT(UNIQUE(FILTER($CH$6:$CH$205,$CH$6:$CH$205<>""))),"")
 StrikeMap!CO6 = IF(SINGLE(ANCHORARRAY($CN$6))="","",MROUND(XLOOKUP(INDEX(ANCHORARRAY($CN$6),1),$CH$6:$CH$205,$CK$6:$CK$205),0.25))
+StrikeMap!CP6 = IFERROR(IF((FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired")*ISNUMBER(FutOpt!$H$6:$H$205),FutOpt!$Z$6:$Z$205+0,""),"")
 StrikeMap!A7 : "Total"
 StrikeMap!B7 = BYCOL(ANCHORARRAY(B8),LAMBDA(c,SUM(c)))
 StrikeMap!A8 = PosBusinessDates(TradeDate,40)
-StrikeMap!B8 = SUMIFS($BW$6:$BW$205,$BT$6:$BT$205,SEQUENCE(41,1,0),$BV$6:$BV$205,SEQUENCE(1,63,-31))
+StrikeMap!B8 = LET(rw,SEQUENCE(41,1,0),cl,SEQUENCE(1,63,-31),IF(COUNTIFS($BT$6:$BT$205,rw,$BV$6:$BV$205,cl)=0,"",SUMIFS($BY$6:$BY$205,$BT$6:$BT$205,rw,$BV$6:$BV$205,cl)))
 StrikeMap!BM8 = MAP(SEQUENCE(41,1,0),LAMBDA(r,TEXTJOIN(" / ",TRUE,UNIQUE(FILTER($BX$6:$BX$205,$BT$6:$BT$205=r,"")))))
 StrikeMap!A48 : "Later"
 StrikeMap!A51 : "Bond option"
 StrikeMap!C51 : "ATM = fwd clean price of each bond"
-StrikeMap!BM51 = LET(n,SUM(--($CA$6:$CA$205<>""))-COUNT($CD$6:$CD$205),IF(n>0,n&" not mapped (no fwd / dP)",""))
+StrikeMap!BM51 = LET(n,SUM(--($CA$6:$CA$205<>""))-COUNT($CF$6:$CF$205),IF(n>0,n&" not mapped (no fwd / dP)",""))
 StrikeMap!A52 : "Expiry"
 StrikeMap!B52 : "<-30"
 StrikeMap!C52 = SEQUENCE(1,61,-30)
@@ -1373,25 +1383,125 @@ StrikeMap!BM52 : "ATM (close)"
 StrikeMap!A53 : "Total"
 StrikeMap!B53 = BYCOL(ANCHORARRAY(B54),LAMBDA(c,SUM(c)))
 StrikeMap!A54 = ANCHORARRAY(A8)
-StrikeMap!B54 = SUMIFS($CD$6:$CD$205,$CA$6:$CA$205,SEQUENCE(41,1,0),$CC$6:$CC$205,SEQUENCE(1,63,-31))
+StrikeMap!B54 = LET(rw,SEQUENCE(41,1,0),cl,SEQUENCE(1,63,-31),IF(COUNTIFS($CA$6:$CA$205,rw,$CC$6:$CC$205,cl)=0,"",SUMIFS($CF$6:$CF$205,$CA$6:$CA$205,rw,$CC$6:$CC$205,cl)))
 StrikeMap!BM54 = MAP(SEQUENCE(41,1,0),LAMBDA(r,TEXTJOIN(" / ",TRUE,UNIQUE(FILTER($CE$6:$CE$205,$CA$6:$CA$205=r,"")))))
 StrikeMap!A94 : "Later"
 StrikeMap!A97 : "JGB futures option"
-StrikeMap!C97 : "columns = strike price (0.25), centered on the ATM strike of the nearest contract; value = lots x dP / CF; ATM = futures close"
-StrikeMap!AI97 = LET(n,SUM(--($CJ$6:$CJ$205<>""))-COUNT($CI$6:$CI$205),IF(n>0,n&" not mapped",""))
+StrikeMap!C97 : "columns = strike price (0.25), +-30 strikes centered on the ATM strike of the nearest contract (same column as 0bp above); value = gamma (mn/bp2, CTD); ATM = futures close"
+StrikeMap!BM97 = LET(n,SUM(--($CJ$6:$CJ$205<>""))-COUNT($CP$6:$CP$205),IF(n>0,n&" not mapped",""))
 StrikeMap!A98 : "Expiry"
-StrikeMap!B98 = IF($CO$6="","<","<"&TEXT($CO$6-3.75,"0.00"))
-StrikeMap!C98 = IF($CO$6="","",$CO$6+0.25*SEQUENCE(1,31,-15))
-StrikeMap!AH98 = IF($CO$6="",">",">"&TEXT($CO$6+3.75,"0.00"))
-StrikeMap!AI98 : "ATM (close)"
+StrikeMap!B98 = IF($CO$6="","<","<"&TEXT($CO$6-7.5,"0.00"))
+StrikeMap!C98 = IF($CO$6="","",$CO$6+0.25*SEQUENCE(1,61,-30))
+StrikeMap!BL98 = IF($CO$6="",">",">"&TEXT($CO$6+7.5,"0.00"))
+StrikeMap!BM98 : "ATM (close)"
 StrikeMap!A99 : "Total"
 StrikeMap!B99 = IF(SINGLE(ANCHORARRAY($CN$6))="","",BYCOL(ANCHORARRAY(B100),LAMBDA(c,SUM(c))))
 StrikeMap!A100 = ANCHORARRAY($CN$6)
-StrikeMap!B100 = IF(SINGLE(ANCHORARRAY($CN$6))="","",SUMIFS($CI$6:$CI$205,$CH$6:$CH$205,ANCHORARRAY($CN$6),$CM$6:$CM$205,SEQUENCE(1,33,-16)))
-StrikeMap!AI100 = IF(SINGLE(ANCHORARRAY($CN$6))="","",MAP(ANCHORARRAY($CN$6),LAMBDA(e,TEXTJOIN(" / ",TRUE,UNIQUE(FILTER($CL$6:$CL$205&" "&TEXT($CK$6:$CK$205,"0.00"),$CH$6:$CH$205=e,""))))))
-StrikeMap!B100:AH109 format colorScale
+StrikeMap!B100 = IF(SINGLE(ANCHORARRAY($CN$6))="","",LET(ex,ANCHORARRAY($CN$6),cl,SEQUENCE(1,63,-31),IF(COUNTIFS($CH$6:$CH$205,ex,$CM$6:$CM$205,cl)=0,"",SUMIFS($CP$6:$CP$205,$CH$6:$CH$205,ex,$CM$6:$CM$205,cl))))
+StrikeMap!BM100 = IF(SINGLE(ANCHORARRAY($CN$6))="","",MAP(ANCHORARRAY($CN$6),LAMBDA(e,TEXTJOIN(" / ",TRUE,UNIQUE(FILTER($CL$6:$CL$205&" "&TEXT($CK$6:$CK$205,"0.00"),$CH$6:$CH$205=e,""))))))
+StrikeMap!B100:BL109 format colorScale
+StrikeMap!B100:BL109 format expression: AND(ISNUMBER($A100),COUNTIFS($CH$6:$CH$205,$A100,$CM$6:$CM$205,COLUMN()-33)>0,ABS(N(B100))<=$B$4*MAX(MAX($B$100:$BL$109),-MIN($B$100:$BL$109)))
 StrikeMap!B54:BL94 format colorScale
+StrikeMap!B54:BL94 format expression: AND(COUNTIFS($CA$6:$CA$205,ROW()-54,$CC$6:$CC$205,COLUMN()-33)>0,ABS(N(B54))<=$B$4*MAX(MAX($B$54:$BL$94),-MIN($B$54:$BL$94)))
 StrikeMap!B8:BL48 format colorScale
+StrikeMap!B8:BL48 format expression: AND(COUNTIFS($BT$6:$BT$205,ROW()-8,$BV$6:$BV$205,COLUMN()-33)>0,ABS(N(B8))<=$B$4*MAX(MAX($B$8:$BL$48),-MIN($B$8:$BL$48)))
+# Options
+Options!A1 : "Options by expiry (nearest first), at the close of the base date. Expired options are not included. Gamma = the value on the StrikeMap sheet. Units: mn JPY (delta mn/bp, gamma mn/bp2, theta mn/day)."
+Options!A2 = "Trade date: "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&"   ATM = close of the base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Near = expiry on or before "&IF(ISERROR(ExpiryCutoff),"?",TEXT(ExpiryCutoff,"yyyy-mm-dd"))
+Options!A3 : "Dist (bp) = strike - ATM in rate / yield bp (same as StrikeMap; bond and futures options: price difference / dP). Exercise delta = the delta if exercised (notional x DV01, buy +, sell -)."
+Options!A4 : "Swaption"
+Options!L4 : "Total"
+Options!M4 = SUM($M$6:$M$205)
+Options!N4 = SUM($N$6:$N$205)
+Options!O4 = SUM($O$6:$O$205)
+Options!P4 = SUM($P$6:$P$205)
+Options!Q4 = SUM($Q$6:$Q$205)
+Options!R4 = SUM($R$6:$R$205)
+Options!T4 : "Bond option"
+Options!AE4 : "Total"
+Options!AF4 = SUM($AF$6:$AF$205)
+Options!AG4 = SUM($AG$6:$AG$205)
+Options!AH4 = SUM($AH$6:$AH$205)
+Options!AI4 = SUM($AI$6:$AI$205)
+Options!AJ4 = SUM($AJ$6:$AJ$205)
+Options!AK4 = SUM($AK$6:$AK$205)
+Options!AM4 : "JGB futures option"
+Options!AX4 : "Total"
+Options!AY4 = SUM($AY$6:$AY$205)
+Options!AZ4 = SUM($AZ$6:$AZ$205)
+Options!BA4 = SUM($BA$6:$BA$205)
+Options!BB4 = SUM($BB$6:$BB$205)
+Options!BC4 = SUM($BC$6:$BC$205)
+Options!BD4 = SUM($BD$6:$BD$205)
+Options!A5 : "Expiry"
+Options!B5 : "BD"
+Options!C5 : "Near"
+Options!D5 : "ID"
+Options!E5 : "Underlying"
+Options!F5 : "Type"
+Options!G5 : "Side"
+Options!H5 : "Notional (mn)"
+Options!I5 : "Strike"
+Options!J5 : "ATM (close)"
+Options!K5 : "Dist (bp)"
+Options!L5 : "Moneyness"
+Options!M5 : "PV"
+Options!N5 : "Delta"
+Options!O5 : "Gamma"
+Options!P5 : "Vega (bp vol)"
+Options!Q5 : "Theta"
+Options!R5 : "Exercise delta"
+Options!T5 : "Expiry"
+Options!U5 : "BD"
+Options!V5 : "Near"
+Options!W5 : "ID"
+Options!X5 : "Underlying"
+Options!Y5 : "Type"
+Options!Z5 : "Side"
+Options!AA5 : "Notional (mn)"
+Options!AB5 : "Strike"
+Options!AC5 : "ATM (close)"
+Options!AD5 : "Dist (bp)"
+Options!AE5 : "Moneyness"
+Options!AF5 : "PV"
+Options!AG5 : "Delta"
+Options!AH5 : "Gamma"
+Options!AI5 : "Vega (bp vol)"
+Options!AJ5 : "Theta"
+Options!AK5 : "Exercise delta"
+Options!AM5 : "Expiry"
+Options!AN5 : "BD"
+Options!AO5 : "Near"
+Options!AP5 : "ID"
+Options!AQ5 : "Underlying"
+Options!AR5 : "Type"
+Options!AS5 : "Side"
+Options!AT5 : "Lots"
+Options!AU5 : "Strike"
+Options!AV5 : "ATM (close)"
+Options!AW5 : "Dist (bp)"
+Options!AX5 : "Moneyness"
+Options!AY5 : "PV"
+Options!AZ5 : "Delta"
+Options!BA5 : "Gamma"
+Options!BB5 : "Vega (1% vol)"
+Options!BC5 : "Theta"
+Options!BD5 : "Exercise delta"
+Options!A6 = LET(m,(Swaption!$D$6:$D$205<>"")*(Swaption!$P$6:$P$205<>"Expired"),IF(SUM(m)=0,"",LET(ex,Swaption!$D$6:$D$205,ty,Swaption!$B$6:$B$205,k,Swaption!$G$6:$G$205,f,StrikeMap!$BP$6:$BP$205,tl,Swaption!$I$6:$I$205,ok,ISNUMBER(f)*ISNUMBER(k),t,HSTACK(ex,Swaption!$P$6:$P$205,Swaption!$A$6:$A$205,IFERROR(ROUND(tl,2)&"Y",""),ty,Swaption!$C$6:$C$205,Swaption!$J$6:$J$205,k,IF(ISNUMBER(f),f,""),IFERROR(StrikeMap!$BU$6:$BU$205+0,""),IF(ok,IF(f=k,"ATM",IF((UPPER(LEFT(ty,1))="P")=(f>k),"ITM","OTM")),""),Swaption!$K$6:$K$205,Swaption!$L$6:$L$205,StrikeMap!$BY$6:$BY$205,Swaption!$O$6:$O$205,Swaption!$N$6:$N$205,StrikeMap!$BW$6:$BW$205),s,SORTBY(FILTER(t,m),FILTER(ex,m),1,FILTER(tl,m),1,FILTER(k,m),1),HSTACK(TAKE(s,,1),IFERROR(PosBusinessDaysTo(TradeDate,TAKE(s,,1)),""),DROP(s,,1)))))
+Options!T6 = LET(m,(BondOpt!$B$6:$B$205<>"")*(BondOpt!$AG$6:$AG$205<>"Expired"),IF(SUM(m)=0,"",LET(ex,BondOpt!$E$6:$E$205,ty,BondOpt!$C$6:$C$205,k,BondOpt!$G$6:$G$205,f,BondOpt!$O$6:$O$205,bd,BondOpt!$B$6:$B$205,ok,ISNUMBER(f)*ISNUMBER(k),t,HSTACK(ex,BondOpt!$AG$6:$AG$205,BondOpt!$A$6:$A$205,bd,ty,BondOpt!$D$6:$D$205,BondOpt!$H$6:$H$205,k,IF(ISNUMBER(f),f,""),IFERROR(StrikeMap!$CB$6:$CB$205+0,""),IF(ok,IF(f=k,"ATM",IF((UPPER(LEFT(ty,1))="C")=(f>k),"ITM","OTM")),""),BondOpt!$AA$6:$AA$205,IFERROR(BondOpt!$AB$6:$AB$205*BondOpt!$DZ$6:$DZ$205/100,""),StrikeMap!$CF$6:$CF$205,BondOpt!$AD$6:$AD$205,BondOpt!$AE$6:$AE$205,StrikeMap!$CD$6:$CD$205),s,SORTBY(FILTER(t,m),FILTER(ex,m),1,FILTER(bd,m),1,FILTER(k,m),1),HSTACK(TAKE(s,,1),IFERROR(PosBusinessDaysTo(TradeDate,TAKE(s,,1)),""),DROP(s,,1)))))
+Options!AM6 = LET(m,(FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired"),IF(SUM(m)=0,"",LET(ex,FutOpt!$D$6:$D$205,ty,FutOpt!$G$6:$G$205,k,FutOpt!$H$6:$H$205,f,FutOpt!$I$6:$I$205,lots,FutOpt!$C$6:$C$205,ct,FutOpt!$F$6:$F$205,ok,ISNUMBER(f)*ISNUMBER(k),t,HSTACK(ex,FutOpt!$AD$6:$AD$205,FutOpt!$A$6:$A$205,ct,ty,IF(ISNUMBER(lots),IF(lots>0,"B",IF(lots<0,"S","")),""),lots,k,IF(ISNUMBER(f),f,""),IFERROR((k-f)*FutOpt!$R$6:$R$205/FutOpt!$S$6:$S$205,""),IF(ok,IF(f=k,"ATM",IF((UPPER(LEFT(ty,1))="C")=(f>k),"ITM","OTM")),""),FutOpt!$AC$6:$AC$205,FutOpt!$Y$6:$Y$205,StrikeMap!$CP$6:$CP$205,FutOpt!$AB$6:$AB$205,FutOpt!$AA$6:$AA$205,StrikeMap!$CI$6:$CI$205),s,SORTBY(FILTER(t,m),FILTER(ex,m),1,FILTER(ct,m),1,FILTER(k,m),1),HSTACK(TAKE(s,,1),IFERROR(PosBusinessDaysTo(TradeDate,TAKE(s,,1)),""),DROP(s,,1)))))
+Options!A6:C205 format expression: $C6="Near"
+Options!AD6:AD205 format dataBar
+Options!AE6:AE205 format expression: $AE6="ITM"
+Options!AH6:AH205 format colorScale
+Options!AM6:AO205 format expression: $AO6="Near"
+Options!AW6:AW205 format dataBar
+Options!AX6:AX205 format expression: $AX6="ITM"
+Options!BA6:BA205 format colorScale
+Options!K6:K205 format dataBar
+Options!L6:L205 format expression: $L6="ITM"
+Options!O6:O205 format colorScale
+Options!T6:V205 format expression: $V6="Near"
 # Risk
 Risk!A1 : "Risk at the close of the base date by grid pillar (sum of the calculation sheets' grids). The main sheet reads this sheet, Market and Control."
 Risk!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Units: mn/bp, mn/bp2, theta mn/bd   Close = all rows incl. near expiry; Now = Close - Near + the near rows below if ITM"
@@ -1514,7 +1624,7 @@ Setup!H11:I11 : "ID"
 Setup!J11:J18 = XMATCH(I11,Raw_BondOption!$1:$1)
 Setup!L11 : "ID"
 Setup!M11 : "Instrument ID"
-Setup!N11:N17 = XMATCH(M11,Raw_JGB!$1:$1)
+Setup!N11:N18 = XMATCH(M11,Raw_JGB!$1:$1)
 Setup!P11:Q11 : "ID"
 Setup!R11:R25 = XMATCH(Q11,Raw_Swaption!$1:$1)
 Setup!A12 : "Delta Swap"
@@ -1572,6 +1682,8 @@ Setup!A18 : "Dataset"
 Setup!B18 : "VOLCUBE.JPY.ZABR.SWAPTION_NormalATMVol"
 Setup!C18 = COUNTIF(INDEX(Raw_IRVOL!$A:$CZ,0,$C$19),B18)&" rows"
 Setup!H18:I18 : "Notional"
+Setup!L18 : "Term to maturity"
+Setup!M18 : "Term To Maturity"
 Setup!P18 : "Expiry (years)"
 Setup!Q18 : "Lifetime"
 Setup!A19 : "Dataset column"
@@ -1966,6 +2078,7 @@ FutOpt!CA1 : "Pillar risk on the grid pillars (Setup T27). Ex near: Delta / Gamm
 FutOpt!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Repo: "&IF(Setup!$J$7="","?",TEXT(Setup!$J$7,"0.000")&"% ("&IF(Setup!$I$7="","O/N close","override")&")")&"   Pillar: "&Setup!$I$9&"   Lots: 1 lot = 100 mn face of the futures"
 FutOpt!CA2 : "Total"
 FutOpt!CB2:CG2 = SUM(CB4:CB27)
+FutOpt!A3 = IF(ISERROR(Setup!$N$18),"Term To Maturity not found in Raw_JGB (Setup M18): the mark date is not checked",LET(n,SUM(--(FutOpt!$AF$6:$AF$205<>"")),IF(n=0,"",n&" row(s): the company mark is not as of the base date (Term To Maturity, AE:AF). Vol and greeks mix the mark with the base-date futures settle: re-paste Raw_JGB of the base date")))
 FutOpt!X3 : "Total ex near"
 FutOpt!Y3:AC3 = SUMIFS(Y6:Y205,$AD$6:$AD$205,"")
 FutOpt!CA3 : "Pillar"
@@ -1978,6 +2091,7 @@ FutOpt!CG3 : "Near theta"
 FutOpt!A4 : "Holding (Raw_JGB)"
 FutOpt!F4 : "Calc: PosFutOptRisk (futures settle from the DB, vol implied from the mark, Black w/o discount, CTD = min net basis; per 100 face)"
 FutOpt!W4 : "Risk: CTD face = lots x 100 x delta / CF, delta = CTD face x dP / 100, gamma = (lots x 100 x gamma / CF^2 x dP^2 + CTD face x d2P) / 100"
+FutOpt!AE4 : "Mark date check: Raw_JGB Term To Maturity = (Maturity - file date) / 365"
 FutOpt!CA4 = GridPillars
 FutOpt!CB4 = IF(GridPillars=Setup!$I$9,SUMIFS($Y$6:$Y$205,$AD$6:$AD$205,""),0)
 FutOpt!CC4 = IF(GridPillars=Setup!$I$9,SUMIFS($Z$6:$Z$205,$AD$6:$AD$205,""),0)
@@ -2000,6 +2114,8 @@ FutOpt!AA5 : "Theta (mn/day)"
 FutOpt!AB5 : "Vega (mn / 1% vol)"
 FutOpt!AC5 : "PV (mn)"
 FutOpt!AD5 : "Near expiry"
+FutOpt!AE5 : "Mark date"
+FutOpt!AF5 : "Date check"
 FutOpt!CI5 : "Product"
 FutOpt!CJ5 : "ID"
 FutOpt!CK5 : "Underlying"
@@ -2027,7 +2143,11 @@ FutOpt!AA6:AA205 = IF(W6="","",$C6*$P6)
 FutOpt!AB6:AB205 = IF(W6="","",$C6*$O6)
 FutOpt!AC6:AC205 = IF(W6="","",$C6*$L6)
 FutOpt!AD6:AD205 = IF($A6="","",IF(ISNUMBER(ExpiryCutoff),IF(NOT(ISNUMBER($D6)),"",IF($D6<TradeDate,"Expired",IF($D6<=ExpiryCutoff,"Near",""))),NA()))
+FutOpt!AE6 = LET(r,Raw_JGB!$A$2:$CZ$2000,h,INDEX(r,0,Setup!$N$16),IF(SUM(--(LEFT(h,3)="OPT"))=0,"",LET(mt,FILTER(INDEX(r,0,Setup!$N$12),LEFT(h,3)="OPT"),tt,FILTER(INDEX(r,0,Setup!$N$18),LEFT(h,3)="OPT"),IF(ISNUMBER(mt)*ISNUMBER(tt),mt-ROUND(tt*365,0),""))))
+FutOpt!AF6 = IF($A$6="","",MAP(ANCHORARRAY($AE$6),LAMBDA(d,IF(d="","No term",IF(d=BaseDate,"","Mark date "&TEXT(d,"yyyy-mm-dd")&" <> base date")))))
 FutOpt!CI6 = LET(m,$AD$6:$AD$205="Near",IF(SUM(--m)=0,EXPAND("",1,17+ROWS(GridPillars),""),LET(nm,FILTER($A$6:$A$205,m),lots,FILTER($C$6:$C$205,m),ex,FILTER($D$6:$D$205,m),ct,FILTER($F$6:$F$205,m),ty,FILTER($G$6:$G$205,m),k,FILTER($H$6:$H$205,m),f,FILTER($I$6:$I$205,m),cf,FILTER($R$6:$R$205,m),dp,FILTER($S$6:$S$205,m),cd,FILTER($Y$6:$Y$205,m),cg,FILTER($Z$6:$Z$205,m),th,FILTER($AA$6:$AA$205,m),cp,IF(UPPER(LEFT(ty,1))="C",1,-1),dist,(k-f)*cf/dp,x,lots*cp*dp/cf,pil,Setup!$I$9,HSTACK(IF(lots=lots,"Fut opt"),nm,ct,ex,ty,IF(lots>=0,"B","S"),k,ABS(lots),IF(lots=lots,"Bond"),IF(lots=lots,pil),cp,dist,x,cd,cg,th,IF(cp*dist>0,-x*dist,0),x*(pil=TRANSPOSE(GridPillars))))))
+FutOpt!A3 format expression: $A$3<>""
+FutOpt!AF6:AF205 format expression: AF6<>""
 FutOpt!U6:U205 format expression: U6<>""
 # Swaption
 Swaption!A1 : "Swaptions (Raw_Swaption, company values at the close of the base date). Near-expiry rows (P) are split on the grid pillars (CA:CG, CI6) and handled on the Position sheet (Near expiry)."
