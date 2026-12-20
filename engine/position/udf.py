@@ -30,7 +30,7 @@ from engine.common.historical_store import HistoricalStore
 from engine.common.option.swaption import convert as swaption
 from engine.common.option.term import parse_mode
 from engine.common.udf_common import _is_blank, _to_date
-from engine.position import (bond_options, bonds, forwards, futures, futures_options, intraday, jgb_curve, market_view,
+from engine.position import (bond_options, bond_vega, bonds,forwards, futures, futures_options, intraday, jgb_curve, market_view,
                              pillars as grid_pillars, swaptions, trades, vega)
 
 
@@ -667,6 +667,45 @@ def PosBondOptGreeks(types, forwards, strikes, price_vols, terms) -> List[list]:
     """現物オプションの行ごとの [Premium, Delta, Gamma, Vega, Theta, Message](額面100円あたり、Black式・割引なし)。
     Vega: 価格ボラ1%あたり。Theta: 1営業日。引数は同じ行数の列(Call/Put・先渡clean・ストライク・価格ボラ(%)・T)。"""
     return bond_options.greeks_rows(types, forwards, strikes, price_vols, terms)
+
+
+@xw.func
+@xw.arg("codes", ndim=1)
+@xw.arg("expiries", ndim=1)
+@xw.arg("vegas", ndim=1)
+@xw.arg("expiry_labels", ndim=1)
+@xw.arg("tail_labels", ndim=1)
+def PosBondVegaGrid(codes, expiries, vegas, expiry_labels, tail_labels, time_decay, base_date) -> List[list]:
+    """ボンドのベガ(現物オプション・国債先物オプション)を、行=expiry_labels × 列=tail_labels のベガの格子に
+    振り分けた合計(百万円 / 暦日ベースのvol 1bp。engine/position/bond_vega.py)。
+    codes・expiries・vegas: 行ごとの原資産の銘柄(先物オプションはCTD)・オプションの満期・ベガ(百万円 / 補間した
+    スワップションのvol 1bp、営業日ベース。満期が近い行・Expiredの行は空欄にして渡す)。
+    格子の点への分け方は、基準日のDBのvolから補間したときの点ごとの微分(現物オプションのボラと同じ補間)。
+    time_decay: ControlのTime decay。どの行も載らないマスは空欄。"""
+    mode = parse_mode(time_decay)
+    d = _base_date(base_date)
+    codes, expiries, vegas = (_column(v) for v in (codes, expiries, vegas))
+    if not (len(codes) == len(expiries) == len(vegas)):
+        raise ValueError(f"銘柄・満期・ベガの行数が違います({len(codes)}・{len(expiries)}・{len(vegas)}行)")
+
+    def compute():
+        with udf_common._historical_store() as store:
+            maturities, used = [], []
+            for i, (code, v) in enumerate(zip(codes, vegas), start=1):
+                if _is_blank(v) or _is_blank(code):  # 空欄の行(満期が近い・Expired・計算できなかった行)は飛ばす
+                    maturities.append(None)
+                    used.append("")
+                    continue
+                info = store.jgb_bond(str(code).strip().upper())
+                if info is None:
+                    raise ValueError(f"{i}行目: 銘柄 {code} がDBにありません")
+                maturities.append(info.maturity)
+                used.append(v)
+            rows = swaption.close_vol_rows_in_mode(_vol_rows(store, d), d, mode)
+        return bond_vega.grid(rows, d, expiries, maturities, used, _labels(expiry_labels), _labels(tail_labels), mode)
+
+    return _cached("bondvega", (_freeze([codes, expiries, vegas]), d, mode,
+                                _labels(expiry_labels), _labels(tail_labels)), compute)
 
 
 @xw.func

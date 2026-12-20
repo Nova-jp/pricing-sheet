@@ -1,6 +1,7 @@
 # シートの並び
 sheet Control
 sheet Position
+sheet Report
 sheet CurveMap
 sheet PcaRisk
 sheet StrikeMap
@@ -65,7 +66,7 @@ Position!C1 = LiveInfo("swap",ANCHORARRAY($BR$4))
 Position!M1 : "Current (live) = Residual + Gamma x move + Trades (Done) + Near expiry. Delta mn/bp (rate +1bp -> PV change), gamma mn/bp2, PL mn JPY since the base-date close"
 Position!X1 : "Gamma: close (ex near) + Done trades | near-expiry gamma apart"
 Position!AC1 : "Fixed = ASW + Custom 1 + Custom 2 + Fly (TIBOR DO is not in the total). Fly: input at the centre pillar, minus the wings on the neighbouring pillars (slope neutral; 24M-11Y = 1Y gap, half each)"
-Position!AT1 : "Vega (swaptions, company Raw_IRVOL minus near-expiry swaptions, mn JPY / bp vol, expiry x tail)"
+Position!AT1 : "Vega (swaptions + bonds: company Raw_IRVOL minus near-expiry swaptions, plus bond / futures options; mn JPY / bp vol, calendar-day basis, expiry x tail). Breakdown from row 111"
 Position!BG1 = "Close ("&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"): company / calculated risk incl. near expiry. ASW and TIBOR DO are not in Bond / Swap"
 Position!B2 : "Move (bp)"
 Position!D2 : "Move detail (bp)"
@@ -1313,6 +1314,20 @@ Position!BB109 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$34=Setup!$K$35),"",SUM((
 Position!BC109 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$35=Setup!$K$36),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$35)*IF($AU$53:$BE$69="",0,$AU$53:$BE$69)))
 Position!BD109 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$36=Setup!$K$37),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$36)*IF($AU$53:$BE$69="",0,$AU$53:$BE$69)))
 Position!BE109 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$37=Setup!$K$38),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$37)*IF($AU$53:$BE$69="",0,$AU$53:$BE$69)))
+Position!AT111 : "Swaption vega (mn JPY / bp vol)"
+Position!AT112 : "Expiry"
+Position!AU112:BE112 = AU$3
+Position!AT113:AT129 = $AT4
+Position!AU113 = LET(g,ANCHORARRAY(Risk!$O$33),IF(g="","",g))
+Position!AT130 : "Total"
+Position!AU130 = SUM(IF(ISNUMBER(AU113:BE129),AU113:BE129,0))
+Position!AT131 : "Bond vega: bond options + JGB futures options (mn JPY / bp vol)"
+Position!AT132 : "Expiry"
+Position!AU132:BE132 = AU$3
+Position!AT133:AT149 = $AT4
+Position!AU133 = LET(g,ANCHORARRAY(Risk!$AA$33),IF(g="","",g))
+Position!AT150 : "Total"
+Position!AU150 = SUM(IF(ISNUMBER(AU133:BE149),AU133:BE149,0))
 Position!B1 validation list: "Live,Fixed"
 Position!M81:M130 validation list: "Done,What-if"
 Position!N35 V35 validation list: "Level,Change"
@@ -1367,6 +1382,109 @@ Position!Z4:Z28 format dataBar
 Position!Z67:Z76 format dataBar
 Position chart "PCA residual 1 (bp)": Position!$EE$6:$EE$25 | Position!$FF$6:$FF$25 | Position!$EE$6:$EE$25 | Position!$FG$6:$FG$25 | Position!$EE$6:$EE$25 | Position!$FH$6:$FH$25
 Position chart "PCA residual 2 (bp)": Position!$EE$36:$EE$55 | Position!$FF$36:$FF$55 | Position!$EE$36:$EE$55 | Position!$FG$36:$FG$55 | Position!$EE$36:$EE$55 | Position!$FH$36:$FH$55
+# Report
+Report!A1 = "Report ("&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&" close / "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&" now): risk without the management split. Bond / Swap include the ASW held legs (bond +, swap -). Delta mn/bp, gamma mn/bp2, PL mn JPY since the base-date close (today's trades not in the PL)"
+Report!B2 : "Move (bp; JGB fut in sen)"
+Report!E2 : "Now"
+Report!G2 : "Now gamma"
+Report!I2 : "Now TIBOR DO"
+Report!M2 : "Close"
+Report!O2 : "Close gamma"
+Report!Q2 : "Close TIBOR DO"
+Report!U2 = "PCA risk (PcaRisk, delta: "&PcaRisk!$B$5&", window "&PcaRisk!$B$4&" days; PL of a +1 sigma move, mn JPY)"
+Report!A3 : "Pillar"
+Report!B3 : "Bond"
+Report!C3 : "Swap"
+Report!E3 : "Bond"
+Report!F3 : "Swap"
+Report!G3 : "Bond"
+Report!H3 : "Swap"
+Report!I3 : "1M"
+Report!J3 : "3M"
+Report!K3 : "6M"
+Report!M3 : "Bond"
+Report!N3 : "Swap"
+Report!O3 : "Bond"
+Report!P3 : "Swap"
+Report!Q3 : "1M"
+Report!R3 : "3M"
+Report!S3 : "6M"
+Report!U3:AA9 = IF(PcaRisk!D4="","",PcaRisk!D4)
+Report!A4:A28 = Position!$A4
+Report!B4:B28 = Position!$B4
+Report!C4:C28 = Position!$C4
+Report!E4:E28 = Position!$M4+Position!$AC4
+Report!F4:F28 = Position!$N4+Position!$AD4
+Report!G4:G28 = Position!$X4
+Report!H4:H28 = Position!$Y4
+Report!I4:K28 = N(Position!AP4)
+Report!M4:M28 = Position!$BH4+Position!$BL4
+Report!N4:N28 = Position!$BI4-Position!$BL4
+Report!O4:O28 = Position!$BJ4
+Report!P4:P28 = Position!$BK4
+Report!Q4:S28 = N(Position!BM4)
+Report!A29 : "Total"
+Report!E29:K29 = SUM(E4:E28)
+Report!M29:S29 = SUM(M4:M28)
+Report!A30 : "PL (mn)"
+Report!E30 = Position!$M$30+Position!$AC$30
+Report!F30 = Position!$N$30+Position!$AD$30
+Report!G30 = Position!$X$30
+Report!H30 = Position!$Y$30
+Report!I30:K30 = Position!AP$30
+Report!M30 = LET(x,IF(ISNUMBER(M4:M28),M4:M28,0),m,IF(ISNUMBER(Position!$GB$4:$GB$28),Position!$GB$4:$GB$28,0),SUM(x*m))
+Report!N30 = LET(x,IF(ISNUMBER(N4:N28),N4:N28,0),m,IF(ISNUMBER(Position!$C$4:$C$28),Position!$C$4:$C$28,0),SUM(x*m))
+Report!O30 = Position!$BJ$30
+Report!P30 = Position!$BK$30
+Report!Q30:S30 = Position!BM$30
+Report!A33 : "PL summary (mn JPY, since the base-date close; today's trades not included)"
+Report!A34 : "Delta Bond"
+Report!B34 = E30
+Report!C34 : "Current + Fixed of the Position sheet: delta x move, theta, near-expiry intrinsic"
+Report!A35 : "Delta Swap"
+Report!B35 = F30
+Report!C35 : "Current + Fixed: delta x move (ASW legs, Custom and Fly cancel inside)"
+Report!A36 : "Gamma"
+Report!B36 = G30+H30
+Report!C36 : "1/2 x gamma x move^2 (ex near expiry)"
+Report!A37 : "TIBOR DO"
+Report!B37 = SUM(I30:K30)
+Report!C37 : "DO delta x DO move"
+Report!A38 : "Vega"
+Report!B38 = Position!$AU$29
+Report!C38 : "vega (swaptions + bonds) x vol move"
+Report!A39 : "Total"
+Report!B39 = SUM(B34:B38)
+Report!C39 : "Should equal the Position total below"
+Report!A40 : "Position total"
+Report!B40 = Position!$B$39
+Report!A41 : "Close pos."
+Report!B41 = SUM(M30:S30)
+Report!C41 : "close risk x move (reference; no theta, near expiry at the close greeks)"
+Report!A43 : "Vega (swaptions + bonds, mn JPY / bp vol, calendar-day basis), bucketed: total at the bottom-right of each bucket"
+Report!A44:L44 = Position!AT72
+Report!A45:L61 = IF(Position!AT73="","",Position!AT73)
+Report!A62 : "Total"
+Report!B62 = Position!$AU$28
+Report!A64 : "Vega PL (mn JPY), bucketed"
+Report!A65:L65 = Position!AT92
+Report!A66:L82 = IF(Position!AT93="","",Position!AT93)
+Report!A83 : "Total"
+Report!B83 = Position!$AU$29
+Report!E4:E28 format dataBar
+Report!F4:F28 format dataBar
+Report!G4:G28 format dataBar
+Report!H4:H28 format dataBar
+Report!I4:I28 format dataBar
+Report!J4:J28 format dataBar
+Report!K4:K28 format dataBar
+Report!M4:M28 format dataBar
+Report!N4:N28 format dataBar
+Report!O4:O28 format dataBar
+Report!P4:P28 format dataBar
+Report!Q4:Q28 format dataBar
+Report!R4:R28 format dataBar
+Report!S4:S28 format dataBar
 # CurveMap
 CurveMap!A1 : "JGB curve at the close of the base date, with each bond's position delta as an arrow (Raw_JGB bonds + bond options on the bond, close of the base date). Down arrow = long (delta < 0), up = short."
 CurveMap!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Close date: "&IFERROR(TEXT(INDEX(ANCHORARRAY($Z$5),2,7),"yyyy-mm-dd"),"?")
@@ -1850,13 +1968,27 @@ Risk!C29 = Fut!$R$3+FutOpt!$CC$4+FutOpt!$CF$4
 Risk!D29 = FutOpt!$CE$4
 Risk!E29 = FutOpt!$CF$4
 Risk!F29 = FutOpt!$CD$4
-Risk!A31 : "Vega (company Raw_IRVOL minus near-expiry swaptions, mn / bp vol, expiry x tail)"
+Risk!A31 : "Vega total (swaptions + bonds, mn / bp vol, calendar-day basis, expiry x tail). The main sheet reads this."
+Risk!N31 : "Swaption vega (company Raw_IRVOL minus near-expiry swaptions)"
+Risk!Z31 : "Bond vega (BondOpt + FutOpt, ex near)"
 Risk!A32 : "Expiry \ Tail"
 Risk!B32 = TRANSPOSE(Setup!$J$27:$J$37)
+Risk!N32 : "Expiry \ Tail"
+Risk!O32 = TRANSPOSE(Setup!$J$27:$J$37)
+Risk!Z32 : "Expiry \ Tail"
+Risk!AA32 = TRANSPOSE(Setup!$J$27:$J$37)
 Risk!A33:A49 = Setup!G27
-Risk!B33 = LET(a,ANCHORARRAY(IR!$CB$33),b,ANCHORARRAY(Swaption!$CB$33),IF((a="")*(b=""),"",IF(ISNUMBER(a),a,0)-IF(ISNUMBER(b),b,0)))
+Risk!B33 = LET(s,ANCHORARRAY($O$33),b,ANCHORARRAY($AA$33),IF((s="")*(b=""),"",IF(ISNUMBER(s),s,0)+IF(ISNUMBER(b),b,0)))
+Risk!N33 = Setup!$G$27:$G$43
+Risk!O33 = LET(a,ANCHORARRAY(IR!$CB$33),b,ANCHORARRAY(Swaption!$CB$33),IF((a="")*(b=""),"",IF(ISNUMBER(a),a,0)-IF(ISNUMBER(b),b,0)))
+Risk!Z33 = Setup!$G$27:$G$43
+Risk!AA33 = LET(a,ANCHORARRAY(BondOpt!$ED$4),b,ANCHORARRAY(FutOpt!$ED$4),IF((a="")*(b=""),"",IF(ISNUMBER(a),a,0)+IF(ISNUMBER(b),b,0)))
 Risk!A50 : "Total"
 Risk!B50 = SUM(ANCHORARRAY(B33))
+Risk!N50 : "Total"
+Risk!O50 = SUM(IF(ISNUMBER(ANCHORARRAY(O33)),ANCHORARRAY(O33),0))
+Risk!Z50 : "Total"
+Risk!AA50 = SUM(IF(ISNUMBER(ANCHORARRAY(AA33)),ANCHORARRAY(AA33),0))
 Risk!A52 : "Near-expiry rows (BondOpt / FutOpt / Swaption CI6). Exercise delta by grid pillar from R."
 Risk!A53 = HSTACK(BondOpt!$CI$5:$CY$5,TRANSPOSE(GridPillars))
 Risk!A54 = LET(v,VSTACK(ANCHORARRAY(BondOpt!$CI$6),ANCHORARRAY(FutOpt!$CI$6),ANCHORARRAY(Swaption!$CI$6)),FILTER(v,INDEX(v,,1)<>"","(none)"))
@@ -2254,6 +2386,7 @@ IR!CB33 = LET(g,PosVegaGrid(INDEX(Raw_IRVOL!$A$1:$CZ$3000,0,Setup!$C$19),INDEX(R
 # BondOpt
 BondOpt!A1 : "Bond options (Raw_BondOption, valued at the close of the base date)"
 BondOpt!CA1 : "Pillar risk on the grid pillars (Setup T27). Ex near: Delta / Gamma (mn/bp, mn/bp2) / Theta (mn/bd), near-expiry rows: Near delta / gamma / theta. Close = ex near + near. Risk sheet adds these up."
+BondOpt!EC1 : "Bond vega on the vega grid (PosBondVegaGrid: per-trade vega split by the vol interpolation weights, calendar-day basis, mn JPY / bp vol). Near-expiry and expired rows are not included."
 BondOpt!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Repo: "&IF(Setup!$J$7="","?",TEXT(Setup!$J$7,"0.000")&"% ("&IF(Setup!$I$7="","O/N close","override")&")")&"   HV window: "&Setup!$I$8
 BondOpt!CA2 : "Total"
 BondOpt!CB2:CG2 = SUM(CB4:CB27)
@@ -2262,6 +2395,8 @@ BondOpt!AA3:AE3 = SUMIFS(AA6:AA205,$AG$6:$AG$205,"")
 BondOpt!CA3 : "Pillar"
 BondOpt!CB3 = PosBondRiskGrid($B$6:$B$205,IF($AG$6:$AG$205="",$AB$6:$AB$205,""),IF($AG$6:$AG$205="",$AC$6:$AC$205,""),GridPillars,CloseCurve,BaseDate,IF($AG$6:$AG$205="",$AE$6:$AE$205,""))
 BondOpt!CE3 = PosBondRiskGrid($B$6:$B$205,IF($AG$6:$AG$205="Near",$AB$6:$AB$205,""),IF($AG$6:$AG$205="Near",$AC$6:$AC$205,""),GridPillars,CloseCurve,BaseDate,IF($AG$6:$AG$205="Near",$AE$6:$AE$205,""))
+BondOpt!EC3 : "Expiry \ Tail"
+BondOpt!ED3 = TRANSPOSE(Setup!$J$27:$J$37)
 BondOpt!A4 : "Trade"
 BondOpt!J4 : "Market (close)"
 BondOpt!V4 : "Per 100 face"
@@ -2273,6 +2408,8 @@ BondOpt!BF4 : "Calc: PosBondOptPillars (underlying pillar, dP / d2P per 100 face
 BondOpt!CA4 = GridPillars
 BondOpt!CI4 : "Near-expiry rows for the main sheet: ITM now = ITM sign x (Dist. close - move) > 0, intrinsic now = -Exercise delta x (Dist. close - move) if ITM. Move = SUMPRODUCT(pillar deltas, moves) / Exercise delta. Exercise delta = delta held if exercised (mn/bp), split on the pillars from CZ."
 BondOpt!DY4 : "Calc: PosBondOptPillars on the grid pillars"
+BondOpt!EC4 = Setup!$G$27:$G$43
+BondOpt!ED4 = PosBondVegaGrid($B$6:$B$205,$E$6:$E$205,IF($AG$6:$AG$205="",$AD$6:$AD$205,""),Setup!$G$27:$G$43,Setup!$J$27:$J$37,TimeDecay,BaseDate)
 BondOpt!A5 : "ID"
 BondOpt!B5 : "Bond"
 BondOpt!C5 : "Type"
@@ -2368,6 +2505,8 @@ BondOpt!AG6:AG205 = IF(OR($B6="",$E6=""),"",IF(ISNUMBER(ExpiryCutoff),IF(NOT(ISN
 BondOpt!AH6 = PosBondOptMarket($B$6:$B$205,$E$6:$E$205,$F$6:$F$205,TimeDecay,BaseDate,Setup!$J$7,Setup!$I$8)
 BondOpt!AU6 = PosBondOptGreeks($C$6:$C$205,$O$6:$O$205,$G$6:$G$205,$T$6:$T$205,$U$6:$U$205)
 BondOpt!CI6 = LET(m,$AG$6:$AG$205="Near",IF(SUM(--m)=0,EXPAND("",1,17+ROWS(GridPillars),""),LET(id,FILTER($A$6:$A$205,m),bd,FILTER($B$6:$B$205,m),ex,FILTER($E$6:$E$205,m),ty,FILTER($C$6:$C$205,m),sd,FILTER($D$6:$D$205,m),k,FILTER($G$6:$G$205,m),h,FILTER($H$6:$H$205,m),sg,FILTER($I$6:$I$205,m),f,FILTER($O$6:$O$205,m),e,FILTER($AB$6:$AB$205,m),g,FILTER($AC$6:$AC$205,m),th,FILTER($AE$6:$AE$205,m),pil,FILTER($DY$6:$DY$205,m),dp,FILTER($DZ$6:$DZ$205,m),d2p,FILTER($EA$6:$EA$205,m),cp,IF(UPPER(LEFT(ty,1))="C",1,-1),dist,(k-f)/dp,x,sg*cp*h*dp/100,HSTACK(IF(sg,"Bond opt"),IF(id="",bd,id),bd,ex,ty,sd,k,h,IF(sg,"Bond"),pil,cp,dist,x,e*dp/100,(g*dp^2+e*d2p)/100,th,IF(cp*dist>0,-x*dist,0),x*(pil=TRANSPOSE(GridPillars))))))
+BondOpt!EC22 : "Total"
+BondOpt!ED22 = SUM(IF(ISNUMBER(ANCHORARRAY(ED4)),ANCHORARRAY(ED4),0))
 BondOpt!CA30 : "(CB3 / CE3 header from the UDF: Delta, Gamma, Theta = ex near / near)"
 BondOpt!AS6:AS205 format expression: AS6<>""
 BondOpt!AZ6:AZ205 format expression: AZ6<>""
@@ -2402,6 +2541,7 @@ JGB!P6:P505 format expression: P6<>""
 # FutOpt
 FutOpt!A1 : "JGB futures options (Raw_JGB rows whose InsType is Setup T13, valued at the close of the base date)"
 FutOpt!CA1 : "Risk for the JGB fut row of the main sheet (moved by the futures price). Ex near: Delta / Gamma (mn/bp, mn/bp2) / Theta (mn/bd), near-expiry rows: Near delta / gamma / theta. Risk row 29 adds these up."
+FutOpt!EC1 : "Futures option vega on the vega grid (PosBondVegaGrid on the CTD: expiry = last trade, tail = to the CTD maturity; the yield vol is assumed to move with the interpolated swaption vol). Calendar-day basis, mn JPY / bp vol. Near-expiry and expired rows are not included."
 FutOpt!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Repo: "&IF(Setup!$J$7="","?",TEXT(Setup!$J$7,"0.000")&"% ("&IF(Setup!$I$7="","O/N close","override")&")")&"   Lots: 1 lot = 100 mn face of the futures"
 FutOpt!CA2 : "Total"
 FutOpt!CB2:CG2 = SUM(CB4:CB27)
@@ -2415,10 +2555,13 @@ FutOpt!CD3 : "Theta"
 FutOpt!CE3 : "Near delta"
 FutOpt!CF3 : "Near gamma"
 FutOpt!CG3 : "Near theta"
+FutOpt!EC3 : "Expiry \ Tail"
+FutOpt!ED3 = TRANSPOSE(Setup!$J$27:$J$37)
 FutOpt!A4 : "Holding (Raw_JGB)"
 FutOpt!F4 : "Calc: PosFutOptRisk (futures settle from the DB, vol implied from the mark, Black w/o discount, CTD = min net basis; per 100 face)"
 FutOpt!W4 : "Risk: CTD face = lots x 100 x delta / CF, delta = CTD face x dP / 100, gamma = (lots x 100 x gamma / CF^2 x dP^2 + CTD face x d2P) / 100"
 FutOpt!AE4 : "Mark date check: Raw_JGB Term To Maturity = (Maturity - file date) / 365"
+FutOpt!AG4 : "Vega in CTD yield bp vol = vega (1% price vol) x 100 x |dP| / (CF x futures)"
 FutOpt!CA4 : "JGB fut"
 FutOpt!CB4 = SUMIFS($Y$6:$Y$205,$AD$6:$AD$205,"")
 FutOpt!CC4 = SUMIFS($Z$6:$Z$205,$AD$6:$AD$205,"")
@@ -2427,6 +2570,8 @@ FutOpt!CE4 = SUMIFS($Y$6:$Y$205,$AD$6:$AD$205,"Near")
 FutOpt!CF4 = SUMIFS($Z$6:$Z$205,$AD$6:$AD$205,"Near")
 FutOpt!CG4 = SUMIFS($AA$6:$AA$205,$AD$6:$AD$205,"Near")
 FutOpt!CI4 : "Near-expiry rows for the main sheet: ITM now = ITM sign x (Dist. close - move) > 0, intrinsic now = -Exercise delta x (Dist. close - move) if ITM. Move = SUMPRODUCT(pillar deltas, moves) / Exercise delta. Exercise delta = delta held if exercised (mn/bp), split on the pillars from CZ."
+FutOpt!EC4 = Setup!$G$27:$G$43
+FutOpt!ED4 = PosBondVegaGrid($Q$6:$Q$205,$D$6:$D$205,IF($AD$6:$AD$205="",$AG$6:$AG$205,""),Setup!$G$27:$G$43,Setup!$J$27:$J$37,TimeDecay,BaseDate)
 FutOpt!A5 : "Name"
 FutOpt!B5 : "Holding type"
 FutOpt!C5 : "Lots"
@@ -2443,6 +2588,7 @@ FutOpt!AC5 : "PV (mn)"
 FutOpt!AD5 : "Near expiry"
 FutOpt!AE5 : "Mark date"
 FutOpt!AF5 : "Date check"
+FutOpt!AG5 : "Vega (mn / bp vol)"
 FutOpt!CI5 : "Product"
 FutOpt!CJ5 : "ID"
 FutOpt!CK5 : "Underlying"
@@ -2472,7 +2618,10 @@ FutOpt!AC6:AC205 = IF(W6="","",$C6*$L6)
 FutOpt!AD6:AD205 = IF($A6="","",IF(ISNUMBER(ExpiryCutoff),IF(NOT(ISNUMBER($D6)),"",IF($D6<TradeDate,"Expired",IF($D6<=ExpiryCutoff,"Near",""))),NA()))
 FutOpt!AE6 = LET(r,Raw_JGB!$A$2:$CZ$2000,t,INDEX(r,0,Setup!$N$19)=Setup!$T$13,IF(SUM(--t)=0,"",LET(mt,FILTER(INDEX(r,0,Setup!$N$12),t),tt,FILTER(INDEX(r,0,Setup!$N$18),t),IF(ISNUMBER(mt)*ISNUMBER(tt),mt-ROUND(tt*365,0),""))))
 FutOpt!AF6 = IF($A$6="","",MAP(ANCHORARRAY($AE$6),LAMBDA(d,IF(d="","No term",IF(d=BaseDate,"","Mark date "&TEXT(d,"yyyy-mm-dd")&" <> base date")))))
+FutOpt!AG6:AG205 = IF(OR(W6="",AB6=""),"",AB6*100*ABS($S6)/($R6*$I6))
 FutOpt!CI6 = LET(m,$AD$6:$AD$205="Near",IF(SUM(--m)=0,EXPAND("",1,17+ROWS(GridPillars),""),LET(nm,FILTER($A$6:$A$205,m),lots,FILTER($C$6:$C$205,m),ex,FILTER($D$6:$D$205,m),ct,FILTER($F$6:$F$205,m),ty,FILTER($G$6:$G$205,m),k,FILTER($H$6:$H$205,m),f,FILTER($I$6:$I$205,m),cf,FILTER($R$6:$R$205,m),dp,FILTER($S$6:$S$205,m),cd,FILTER($Y$6:$Y$205,m),cg,FILTER($Z$6:$Z$205,m),th,FILTER($AA$6:$AA$205,m),cp,IF(UPPER(LEFT(ty,1))="C",1,-1),dist,(k-f)*cf/dp,x,lots*cp*dp/cf,pil,"",HSTACK(IF(lots=lots,"Fut opt"),nm,ct,ex,ty,IF(lots>=0,"B","S"),k,ABS(lots),IF(lots=lots,"Fut"),IF(lots=lots,pil),cp,dist,x,cd,cg,th,IF(cp*dist>0,-x*dist,0),x*(pil=TRANSPOSE(GridPillars))))))
+FutOpt!EC22 : "Total"
+FutOpt!ED22 = SUM(IF(ISNUMBER(ANCHORARRAY(ED4)),ANCHORARRAY(ED4),0))
 FutOpt!A3 format expression: $A$3<>""
 FutOpt!AF6:AF205 format expression: AF6<>""
 FutOpt!U6:U205 format expression: U6<>""
