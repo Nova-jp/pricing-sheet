@@ -30,7 +30,7 @@ from engine.common.historical_store import HistoricalStore
 from engine.common.option.swaption import convert as swaption
 from engine.common.option.term import parse_mode
 from engine.common.udf_common import _is_blank, _to_date
-from engine.position import (bond_options, bonds, forwards, futures_options, intraday, jgb_curve, market_view,
+from engine.position import (bond_options, bonds, forwards, futures, futures_options, intraday, jgb_curve, market_view,
                              pillars as grid_pillars, swaptions, trades, vega)
 
 
@@ -614,6 +614,47 @@ def PosFutOptRisk(names, expiries, marks, time_decay, base_date, repo) -> List[l
         return [list(futures_options.HEADER)] + rows
 
     return _cached("futopt", (_freeze([names, expiries, marks]), d, r, mode), compute)
+
+
+@xw.func
+def PosFutContracts(base_date, repo) -> List[list]:
+    """
+    長期国債先物の限月ごとの1枚あたりのデルタの材料 [Contract, Delivery, Futures, CTD, CF, dP, d2P, Message]
+    (見出し行 + 2行。基準日の翌営業日の期近とその次、基準日の引け。engine/position/futures.py の contract_rows)。
+    1枚あたりのデルタ(百万円/bp)= dP / CF はシートの式(PositionのA42、先物のMoveのbpへの換算)。
+    CTDは基準日のネットベーシス最小の銘柄(先物オプションと同じ決め方、日中は選び直さない)。repo: レポ(%、SetupのJ7)。
+    """
+    d = _base_date(base_date)
+    r = _optional_number(repo, "Repo")
+
+    def compute():
+        with udf_common._historical_store() as store:
+            return [list(futures.CONTRACT_HEADER)] + futures.contract_rows(store, d, r)
+
+    return _cached("futcontracts", (d, r), compute)
+
+
+@xw.func
+@xw.arg("names", ndim=1)
+@xw.arg("maturities", ndim=1)
+def PosFutRisk(names, maturities, base_date, repo) -> List[list]:
+    """
+    長期国債先物(Raw_JGBのInsTypeが債券先物の行)の行ごとの [Contract, Delivery, Last trade, Futures, CTD, CF, dP, d2P, Message]
+    (基準日の引け、額面100円あたり。engine/position/futures.py)。names・maturities: Raw_JGBの Name・Maturity(受渡日)の列
+    (同じ行数。FutシートがInsTypeで絞って渡す)。repo: レポ(%)。Nameが空欄の行は空欄。枚数・百万円への換算はシートの数式。
+    """
+    d = _base_date(base_date)
+    r = _optional_number(repo, "Repo")
+    names, maturities = _column(names), _column(maturities)
+    if len(names) != len(maturities):
+        raise ValueError(f"NameとMaturityの行数が違います({len(names)}・{len(maturities)}行)")
+    dates = [_to_date(m) if not _is_blank(m) else None for m in maturities]
+
+    def compute():
+        with udf_common._historical_store() as store:
+            return [list(futures.HEADER)] + futures.risk_rows(store, names, dates, d, r)
+
+    return _cached("fut", (_freeze([names, maturities]), d, r), compute)
 
 
 @xw.func
