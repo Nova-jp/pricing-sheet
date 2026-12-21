@@ -147,9 +147,9 @@ class PillarRiskTest(unittest.TestCase):
         self.assertEqual(e0, [])
         self.assertEqual(set(d0), {"9y"})  # 償還2035-09-20 → 8Yと9Yの間 → 9Y
         self.assertAlmostEqual(d0["9y"], plain.delta, places=10)
-        self.assertAlmostEqual(g0["9y"], plain.gamma, places=10)
+        self.assertEqual(g0["9y"], 0.0)  # 原資産のコンベクシティは入れない(オプションの価格のガンマだけ)
         self.assertAlmostEqual(d1["9y"], plain.delta, places=10)
-        self.assertAlmostEqual(g1["9y"] - g0["9y"], 50.0 * plain.dp * plain.dp / 100.0, places=10)
+        self.assertAlmostEqual(g1["9y"], 50.0 * plain.dp * plain.dp / 100.0, places=10)
         self.assertEqual(r0.thetas, {"9y": 0.0})  # セータが空欄なら0
         self.assertEqual(r1.thetas, {"9y": -0.25})  # 原資産のピラーに載せる
         with self.store:
@@ -162,11 +162,10 @@ class PillarRiskTest(unittest.TestCase):
             rows = bond_options.row_pillars(self.curves, self.store, ["JB999", None, "jb999", "JX000"])
         self.assertEqual(rows[0][0], "9Y")  # pillar_risk と同じピラー
         self.assertAlmostEqual(rows[0][1], plain.dp, places=12)
-        self.assertAlmostEqual(rows[0][2], plain.d2p, places=12)
-        self.assertEqual(rows[1], ["", "", ""])  # 空欄の行
+        self.assertEqual(rows[1], ["", ""])  # 空欄の行
         self.assertEqual(rows[2], rows[0])  # 小文字でも同じ銘柄
         self.assertIn("JX000", rows[3][0])  # DBに無い銘柄はメッセージ
-        self.assertEqual(rows[3][1:], ["", ""])
+        self.assertEqual(rows[3][1:], [""])
 
 
 class CompanyVegaGridTest(unittest.TestCase):

@@ -85,8 +85,8 @@ def FutOptContract(option_month) -> List[list]:
 
 
 def _risk(coupon, maturity, forward_dirty, delivery, risk_start) -> pricer.ForwardDuration:
-    """CTDの [先渡複利(%), DD, MD, d²P/dy²]。利回りは先物の受渡日(delivery)起点の先渡dirty(先物 × CF + 受渡日の
-    経過利子)から、DD・MD・CXはその利回りのまま risk_start(取引最終日の翌営業日)起点。先物を「持った日のCTDの現物」と
+    """CTDの [先渡複利(%), DD, MD]。利回りは先物の受渡日(delivery)起点の先渡dirty(先物 × CF + 受渡日の
+    経過利子)から、DD・MDはその利回りのまま risk_start(取引最終日の翌営業日)起点。先物を「持った日のCTDの現物」と
     みなす取り決め(docs/decisions.md の「国債先物のデュレーション」)。"""
     return pricer.futures_option_duration(
         _jgb(coupon, maturity), _number(forward_dirty, "先渡dirty"), _date(delivery, "先物の受渡日"),
@@ -114,9 +114,9 @@ def FutOptBoard(futures, strikes, call_bids, call_asks, put_bids, put_asks, coup
                 delivery, risk_start, expiry, time_decay, trade_date) -> List[list]:
     """
     板1つの、気配・先物・時刻で変わる計算をまとめて1回で返す(自動計算のブックでExcel⇔Pythonの往復を減らすため)。
-    行はストライクごとに [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask, Bus days, Fwd yield, DD, MD, CX]。
+    行はストライクごとに [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask, Bus days, Fwd yield, DD, MD]。
       - 価格ボラ: Black式(割引なし)、%/年。気配が無い・本質的価値以下のセルは空欄。
-      - Bus days(取引最終日の15時までの残りの営業日数)・CTDの先渡複利・DD・MD・CX は板で1つなので1行目だけ。
+      - Bus days(取引最終日の15時までの残りの営業日数)・CTDの先渡複利・DD・MD は板で1つなので1行目だけ。
         DD等の起点は risk_start(取引最終日の翌営業日)、利回りは delivery(先物の受渡日)起点の先渡dirtyから。
     futures: 先物の値(Futures used)。strikes・call_bids…put_asks: 縦の範囲(行をそろえる)。coupon・maturity: CTD。
     今の時刻で残りの期間が減るので volatile。time_decay: TimeDecay(残存期間の数え方)。trade_date: TradeDate(今日だけ)。
@@ -155,7 +155,7 @@ def _rows(*columns) -> List[tuple]:
 def FutOptTradeRisk(option_types, strikes, premiums, futures, coupons, maturities, forward_dirties, deliveries,
                     risk_starts, expiries, time_decay, trade_date) -> List[list]:
     """
-    約定の行(上部の3行)をまとめて1回で返す。行ごとに [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta,
+    約定の行(上部の3行)をまとめて1回で返す。行ごとに [Fwd yield, DD, MD, Price vol, Delta, Gamma, Vega, Theta,
     Bus days, Message](額面100円あたり、先物の価格についての微分。ベガは価格ボラ1%、セータは1営業日)。
     プレミアムからBlack式(割引なし)の価格ボラを逆算し、そのボラでのグリークス。DD等は FutOptBoard と同じ。
     種類・ストライク・プレミアムのどれかが空欄の行は空欄。行の誤りは空欄にして Message に理由を出す。

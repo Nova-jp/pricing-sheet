@@ -83,10 +83,10 @@ OTMなら0、ガンマ・ベガ・セータは0。Messageに`Expiry day`)、Bus 
 | 場所 | 中身 |
 |---|---|
 | A10:O13(常に出す) | Option month・Center strike(黄色)、Underlying、Status / Futures last・Futures override(黄色)・Futures used・Chg vs settle / Expiry・Bus days・CTD・Fwd yield / ATM bp vol・1bp (sen) |
-| A15:O22(行のグループで折りたたむ) | 原資産・取引最終日・受渡日(`FutOptContract`)・Option code・先物の Bid・Ask・Last・Settle(`RtGet`) / CTDの基準日・清算値・銘柄・利率・償還日・CF(`FutOptCtd`)・ATMのストライク・使う中心 / Fwd clean・受渡日の経過利子・Fwd dirty・先渡の複利・DD・MD・CX(`FutOptBoard`の1行目)・Risk start(取引最終日の翌営業日、DDの起点) / LSEGの答え合わせ(`UNDERLYING`・`EXPIR_DATE`)・レポ(`FutOptRepo`・Override(黄色)・使う値、1つ目の表だけで3つの表に共通) |
+| A15:O22(行のグループで折りたたむ) | 原資産・取引最終日・受渡日(`FutOptContract`)・Option code・先物の Bid・Ask・Last・Settle(`RtGet`) / CTDの基準日・清算値・銘柄・利率・償還日・CF(`FutOptCtd`)・ATMのストライク・使う中心 / Fwd clean・受渡日の経過利子・Fwd dirty・先渡の複利・DD・MD(`FutOptBoard`の1行目)・Risk start(取引最終日の翌営業日、DDの起点) / LSEGの答え合わせ(`UNDERLYING`・`EXPIR_DATE`)・レポ(`FutOptRepo`・Override(黄色)・使う値、1つ目の表だけで3つの表に共通) |
 | A:U(24〜57行) | コールの Time・Futures・bp Last・Last / Bid size・Bid・bp Bid / bp Ask・Ask・Ask size / Strike / プットの Bid size・Bid・bp Bid / bp Ask・Ask・Ask size / Last・bp Last・Futures・Time(ATMの行は色付き、bp volはヒートマップ) |
-| BO:EQ(折りたたみ) | 表ごとに27列: コール・プットのRIC(数式で組み立てる)、`FutOptBoard`(価格ボラのBid・Ask×コール・プットと、1行目に Bus days・Fwd yield・DD・MD・CX)、コール・プットの Volume(`ACVOL_1`)・OI(`OPINT_1`)、コール・プットの今日の最後の約定(`FutOptTrades`の time・price・size・futures・vol・message) |
-| FF:GQ | 約定のグリークスの3行の計算の途中の値(`FutOptTradeRisk`はFZ:GJ) |
+| BO:EQ(折りたたみ) | 表ごとに27列: コール・プットのRIC(数式で組み立てる)、`FutOptBoard`(価格ボラのBid・Ask×コール・プットと、1行目に Bus days・Fwd yield・DD・MD)、コール・プットの Volume(`ACVOL_1`)・OI(`OPINT_1`)、コール・プットの今日の最後の約定(`FutOptTrades`の time・price・size・futures・vol・message) |
+| FF:GQ | 約定のグリークスの3行の計算の途中の値(`FutOptTradeRisk`はFZ:GI) |
 
 - RICは`JGB{ストライク×10の4桁}{月コード}{年の下1桁}`、月コードはコールが A〜L、プットが M〜X(1〜12月)。例
   `JGB1280L6` = 2026年12月限 128.00 コール。
@@ -105,20 +105,21 @@ OTMなら0、ガンマ・ベガ・セータは0。Messageに`Expiry day`)、Bus 
   レポは板のO21、DD = CTDの**行使日(取引最終日の翌営業日)起点**のDD(板の bp vol と同じ軸、ユーザー決定)。
   残りの期間 = 取引最終日までの営業日数(Time decayで数える)/ 252。
 - **単位・符号はBondOption・PositionSheetと同じ**: n = 枚数(Buyは+、Sellは−。1枚 = 先物の額面1億円なので、BondOptionの
-  Notional(億円)と同じ数)。デルタ・ガンマは先物の価格について(Δ・Γ)、CTDの利回りへは DD / CF・CX / CF で直す(先物 = CTD / CF)。
+  Notional(億円)と同じ数)。デルタ・ガンマは先物の価格について(Δ・Γ)、CTDの利回りへは DD / CF で直す(先物 = CTD / CF。
+  CTDのコンベクシティは入れない)。
   | 列 | 式 |
   |---|---|
   | Delta (%) | Δ × 100(オプション1枚あたり。符号はコール+・プット−) |
   | Hedge (lots) | −Δ × n(デルタを消すのに売買する先物の枚数。+ = 買い) |
   | Delta (mn JPY/bp) | −Δ × DD / CF × n / 100(BondOptionの`OPT_DELTA_MN`のDDを DD / CF にしたもの) |
-  | Gamma (mn JPY/bp^2) | (Γ × (DD / CF / 100)² + Δ × CX / CF / 10000) × n(`OPT_GAMMA_MN`と同じ形) |
+  | Gamma (mn JPY/bp^2) | Γ × (DD / CF / 100)² × n(`OPT_GAMMA_MN`と同じ形) |
   | Gamma (lots/bp) | Γ × DD / CF / 100 × n(金利が1bp下がったときのデルタの枚数の増え方) |
   | Vega (mn JPY/normal vol bp) | ν × DD / (F × CF) × n(ν は価格ボラ1%あたり。年率のノーマルvol 1bp = 価格ボラ DD / (F × CF) %) |
   | Theta (mn JPY/bd) | θ × n(1営業日) |
   | PV (mn JPY) | プレミアム × n |
   | bp vol | 価格ボラ × F × CF / DD / √252(板と同じ、bp/営業日) |
 - Message: どこで計算できないか(Codeの形・気配が無い・CTD・プレミアムが本源的価値以下 等)と、約定の読み出しのメッセージ。
-- 計算の途中の値は右の FF:GQ(限月・原資産・RIC・気配・CTD・Fwd・DD・CX・Black式のグリークス・約定)。
+- 計算の途中の値は右の FF:GQ(限月・原資産・RIC・気配・CTD・Fwd・DD・Black式のグリークス・約定)。
 
 ## 約定時刻・約定時のbp vol(2026-12-14、ユーザー決定)
 
@@ -148,10 +149,10 @@ Controlシートの`ValuationDate`・`DbStamp`・`DataStatus`は`engine/common/s
 | UDF | 返す値 |
 |---|---|
 | `FutOptContract(限月)` | 縦に [原資産の先物のRIC, 取引最終日, 先物の受渡日](暦だけで決まる) |
-| `FutOptBoard(先物, ストライク, コールのBid, Ask, プットのBid, Ask, 利率, 償還日, 先渡dirty, 先物の受渡日, リスクの起点, 取引最終日, TimeDecay, 取引日)` | 板1つ。行ごとに [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask](価格ボラ%/年)、1行目だけ続けて [Bus days, 先渡複利, DD, MD, CX](volatile。取引日は今日だけ) |
+| `FutOptBoard(先物, ストライク, コールのBid, Ask, プットのBid, Ask, 利率, 償還日, 先渡dirty, 先物の受渡日, リスクの起点, 取引最終日, TimeDecay, 取引日)` | 板1つ。行ごとに [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask](価格ボラ%/年)、1行目だけ続けて [Bus days, 先渡複利, DD, MD](volatile。取引日は今日だけ) |
 | `FutOptRepo(取引日)` | 縦に [TONAの段のレポ(%), 段の最初の日, 使った実績の最後の日](取引日より前の実績) |
 | `FutOptCtd(原資産, レポ, CTDの上書き, 取引日)` | 縦に [基準日, 清算値, CTD, 利率, 償還日, CF](取引日より前で直近の清算値の日の引け。上書きに銘柄コードを入れるとその銘柄、受渡適格でなければエラー。板は空欄を渡す) |
-| `FutOptTradeRisk(種類, ストライク, プレミアム, 先物, 利率, 償還日, 先渡dirty, 受渡日, リスクの起点, 取引最終日, TimeDecay, 取引日)` | 約定の行ごとに [先渡複利, DD, MD, CX, 価格ボラ, Δ, Γ, ν(価格ボラ1%), θ(1営業日), Bus days, message](額面100円あたり。volatile。取引日は今日だけ) |
+| `FutOptTradeRisk(種類, ストライク, プレミアム, 先物, 利率, 償還日, 先渡dirty, 受渡日, リスクの起点, 取引最終日, TimeDecay, 取引日)` | 約定の行ごとに [先渡複利, DD, MD, 価格ボラ, Δ, Γ, ν(価格ボラ1%), θ(1営業日), Bus days, message](額面100円あたり。volatile。取引日は今日だけ) |
 | `FutOptTrades(種類, ストライク, RIC, 出来高, 原資産のRIC, 取引最終日, TimeDecay, 取引日)` | 行ごとに [約定時刻, 値, 枚数, 約定時の先物, 価格ボラ, message](今日の最後の約定。取引日は今日だけ) |
 
 - 気配・今の時刻で計算するUDF(`FutOptBoard`・`FutOptTradeRisk`・`FutOptTrades`)は`TradeDate`が今日でないとエラー(気配は今の値なので、過去の評価日と混ぜない)。

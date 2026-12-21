@@ -9,14 +9,14 @@ Excelの式では書きにくいものだけをUDFにし、それ以外(受渡�
   JgbMaster        : 全銘柄の [銘柄コード, 利率, 償還日, 引け値の単利, 引けの日付, RIC, ISIN, 発行日](Bondsシート。
                      DBに無い新発債は data/new_issues.toml から足す。engine/common/new_issues.py)
   JapanHolidays    : 日本の祝日(土日を除く)の一覧(Holidaysシート。engine/common/calendar_udf.py、BondOption.py が再エクスポート)
-  JgbForwardRisk   : [先渡複利, 先渡DD, 先渡MD, 先渡のd²P/dy²](F7・F8。利回りの解の探索とQuantLibの
-                     デュレーション・コンベクシティ。単独の確認用)
+  JgbForwardRisk   : [先渡複利, 先渡DD, 先渡MD](F7・F8。利回りの解の探索とQuantLibの
+                     デュレーション。単独の確認用)
   SwaptionVol      : スワップションのノーマルvol(bp/年)を満期×テナーで補間
   BlackPremium     : プレミアム(額面100円あたりの円、割引なし)(F10)
   ItmBuyWriteStrike: ITMバイライトのストライク(ストライク+プレミアム=購入単価、F11)
   OptionTermTable  : 全行の期間T(満期までの営業日数/252。engine/common/option/term.py)
   OptionMarketTable / ItmBuyWriteTable / PremiumTable:
-                     上の3つ(先渡複利・先渡MD・スポットのDDとd²P/dy²+ボラの補間、ITMBW、プレミアム)の表版。シートはこちらを使い、全行を
+                     上の3つ(先渡複利・先渡MD・スポットのDD+ボラの補間、ITMBW、プレミアム)の表版。シートはこちらを使い、全行を
                      1回で計算する(1セルごとの往復を減らすため。本体は table.py)。1行用は単独の確認用に残す
   RangeForwardTable: RangeFwdシートの全行の、解く脚(Call/Put)のストライク(ネットの受け取り=指定の値、既定0)
   GreeksTable      : 全行のBlack式のデルタ・ガンマ・ベガ・セータ(額面100円あたりの円。金利1bp・ノーマルvol 1bp・
@@ -92,7 +92,7 @@ def JgbMaster(valuation_date=None) -> List[list]:
 
 @xw.func
 def JgbForwardRisk(coupon, maturity, forward_dirty, forward_settle) -> List[list]:
-    """[先渡複利(%), 先渡DD, 先渡MD, 先渡のd²P/dy²(利回り1%の2乗あたり)](横にスピル)。
+    """[先渡複利(%), 先渡DD, 先渡MD](横にスピル)。
     forward_dirty は先渡dirty、forward_settle は行使後の受渡日。単独の確認用。"""
     d = pricer.forward_duration(
         _jgb(coupon, maturity), _number(forward_dirty, "先渡dirty"), _date(forward_settle, "行使後の受渡日"),
@@ -157,8 +157,8 @@ def OptionMarketTable(
     bonds, coupons, maturities, spot_dirty, spot_settle, forward_dirty, forward_settle, expiries, vol_range,
     time_decay, trade_date,
 ) -> List[list]:
-    """全行の [先渡複利(%), スポットDD, 先渡MD, スポットのd²P/dy², ノーマルvol(bp/年、補間), message]。
-    スポットのDD・d²P/dy²はデルタ・ガンマをスポットの利回り1bpに換えるのに、先渡MDは価格ボラに使う。
+    """全行の [先渡複利(%), スポットDD, 先渡MD, ノーマルvol(bp/年、補間), message]。
+    スポットのDDはデルタ・ガンマをスポットの利回り1bpに換えるのに、先渡MDは価格ボラに使う。
     引数は同じ行数の列の範囲(銘柄・利率・償還日・スポットdirty・スポット受渡日・先渡dirty・行使後の受渡日・満期)と、ボラの範囲・取引日。
     ボラの補間の満期の軸は OptionTermTable と同じ時点・同じ数え方(time_decay)で数える(今日なら今の時刻なので volatile)。
     vol_range は同じ数え方で割ったvol(SwaptionVolRows)にする。"""

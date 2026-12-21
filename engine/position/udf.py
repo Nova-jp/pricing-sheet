@@ -2,14 +2,14 @@
 ポジション・リスク管理のブック(PositionSheet.xlsm)のUDF。
 
 ■ 設計方針(他のブックと同じ)
-  - UDFにするのは、QuantLibが要る日中の取引・現物(Raw_JGB)・現物オプションのデルタ・ガンマと、DBの引け値の
+  - UDFにするのは、QuantLibが要る日中の取引・現物(Raw_JGB)のデルタ、現物オプションのデルタ・ガンマと、DBの引け値の
     読み出しだけ。
     会社のリスクの抽出・今のデルタ(SOD + ガンマ × Move + 今日の取引)・合計はExcelの数式(四則演算)で計算する。
   - 計算方法は「手動」+ Shift+F9。UDFは非volatile。TODAY()は引数に使わない(評価日はTradeDate、空欄・未来日はエラー)。
   - 配列はそのまま返し、Excelの動的配列のスピルに任せる(@xw.ret(expand=...)は使わない)。
 
 ■ 単位・符号
-  想定元本・額面: 百万円。デルタ: 百万円/bp(金利が1bp上がったときのPVの変化)。ガンマ: 百万円/bp²。
+  想定元本・額面: 百万円。デルタ: 百万円/bp(金利が1bp上がったときのPVの変化)。ガンマ: 百万円/bp²(オプションだけ)。
 
 ■ 引数(共通)
   pillars: グリッドのピラーの縦の並び(短い順)。結果の行はこの並び。
@@ -244,11 +244,11 @@ def PosVegaGrid(datasets, expiries, tails, vegas, dataset, expiry_labels, tail_l
 
 
 # ---------------------------------------------------------------------------
-# 日中の取引(Positionシートの下段。OIS・現物)のデルタ・ガンマ(engine/position/intraday.py)
+# 日中の取引(Positionシートの下段。OIS・現物)のデルタ(engine/position/intraday.py)
 # ---------------------------------------------------------------------------
 
-INTRADAY_HEADER = ["Rate", "PV", "DV01", "Gamma", "Pillar", "Trade move", "Message"]
-GRID_HEADER = ["Delta Swap", "Delta Bond", "Gamma Swap", "Gamma Bond"]
+INTRADAY_HEADER = ["Rate", "PV", "DV01", "Pillar", "Trade move", "Message"]
+GRID_HEADER = ["Delta Swap", "Delta Bond"]
 _STATUS_FILTERS = {"DONE": (intraday.DONE,), "WHATIF": (intraday.WHAT_IF,), "ALL": intraday.STATUSES}
 
 # 直近の計算結果(PosIntradayRiskとPosIntradayGridが同じ入力で1回だけ計算するため)。キーは取引の表・
@@ -322,11 +322,11 @@ def PosIntradayRisk(trade_table, pillars, real_time_range, valuation_date=None) 
     日中の取引の行ごとの要約(engine/position/intraday.py)。
     trade_table: [Status, Product, Start, Tenor/End, Code, Notional(百万円), Side, Rate(%)] の行(見出しなし)。
       Status: Done(約定済み)/ What-if(検討中)。Product: OIS / Bond。Productが空欄の行は計算しない。
-    返り値: 見出し行 [Rate, PV, DV01, Gamma, Pillar, Trade move, Message] + 入力と同じ行数。
+    返り値: 見出し行 [Rate, PV, DV01, Pillar, Trade move, Message] + 入力と同じ行数。
       Rate: 計算に使った金利(OISは固定金利、現物は単利)。PV: OISのPV(百万円、現物は空欄)。
-      DV01・Gamma: pillarsのピラーのデルタ・ガンマの合計(百万円/bp、百万円/bp²)。
+      DV01: pillarsのピラーのデルタの合計(百万円/bp)。
       Pillar・Trade move: 現物を載せたピラーと、約定の複利 − DBの引けの複利(bp。Rate空欄なら0、OISは空欄)。
-      現物のPLはシートで デルタ × (BondのMove − Trade move) + ½ × ガンマ × (…)² にする。
+      現物のPLはシートで デルタ × (BondのMove − Trade move) にする。
     """
     labels = _labels(pillars)
     out = [list(INTRADAY_HEADER)]
@@ -338,7 +338,7 @@ def PosIntradayRisk(trade_table, pillars, real_time_range, valuation_date=None) 
         else:
             out.append([
                 r.rate, "" if r.pv is None else r.pv,
-                sum(_deltas_row(r.deltas, labels)), sum(_deltas_row(r.gammas, labels)),
+                sum(_deltas_row(r.deltas, labels)),
                 grid_pillars.display_label(r.pillar, labels) if r.pillar and labels else (r.pillar or ""),
                 "" if r.trade_move is None else r.trade_move,
                 "" if r.product == intraday.OIS or r.trade_move is not None
@@ -355,7 +355,7 @@ def PosIntradayGrid(trade_table, pillars, real_time_range, valuation_date=None, 
     """
     日中の取引のピラーごとの合計(PositionシートのToday の列)。引数はPosIntradayRiskと同じ。
     status: Done(既定)/ What-if / All のどれの取引を足すか。エラーの行は足さない(PosIntradayRiskのMessageで確かめる)。
-    返り値: 見出し行 [Delta Swap, Delta Bond, Gamma Swap, Gamma Bond] + pillarsの並びの行。
+    返り値: 見出し行 [Delta Swap, Delta Bond] + pillarsの並びの行。
       Swap = OIS、Bond = 現物。カーブに使っていないピラーは0。
     """
     key = str(status or "Done").strip().upper().replace("-", "").replace(" ", "")
@@ -363,17 +363,14 @@ def PosIntradayGrid(trade_table, pillars, real_time_range, valuation_date=None, 
         raise ValueError(f"statusは Done / What-if / All のどれかです: {status!r}")
     wanted = _STATUS_FILTERS[key]
     labels = _labels(pillars)
-    sums = {p: [0.0] * len(labels) for p in ("delta_" + intraday.OIS, "delta_" + intraday.BOND,
-                                              "gamma_" + intraday.OIS, "gamma_" + intraday.BOND)}
+    sums = {p: [0.0] * len(labels) for p in ("delta_" + intraday.OIS, "delta_" + intraday.BOND)}
     for r in _intraday(trade_table, real_time_range, valuation_date):
         if not isinstance(r, intraday.IntradayRisk) or r.status not in wanted:
             continue
-        for measure, values in (("delta_", r.deltas), ("gamma_", r.gammas)):
-            acc = sums[measure + r.product]
-            for i, v in enumerate(_deltas_row(values, labels)):
-                acc[i] += v
-    columns = [sums["delta_" + intraday.OIS], sums["delta_" + intraday.BOND],
-               sums["gamma_" + intraday.OIS], sums["gamma_" + intraday.BOND]]
+        acc = sums["delta_" + r.product]
+        for i, v in enumerate(_deltas_row(r.deltas, labels)):
+            acc[i] += v
+    columns = [sums["delta_" + intraday.OIS], sums["delta_" + intraday.BOND]]
     return [list(GRID_HEADER)] + [list(row) for row in zip(*columns)]
 
 
@@ -412,9 +409,8 @@ def PosForwardSpotDeltas(pillars, risks, real_time_range, valuation_date=None) -
 # 現物のポジション(会社のファイルのRaw_JGB。engine/position/bonds.py)
 # ---------------------------------------------------------------------------
 
-JGB_HEADER = ["Code", "Coupon", "Maturity", "Yield", "Compound", "MD", "Convexity", "Pillar", "Delta", "Gamma",
-              "Message"]
-JGB_GRID_HEADER = ["Delta", "Gamma"]
+JGB_HEADER = ["Code", "Coupon", "Maturity", "Yield", "Compound", "MD", "Pillar", "Delta", "Message"]
+JGB_GRID_HEADER = ["Delta"]
 # Raw_JGBの Closing Mark S Yld は小数(0.03825 = 3.825%)。%として読むと利回りが1/100になり、単価・MDが膨らむ
 # (JX92の20億でMD 17.1 → 21.5、デルタ −3.6 → −9.6百万円/bp)。値の大きさで単位を判別しない(短い年限は0.5%未満もある)。
 RAW_JGB_YIELD_TO_PERCENT = 100.0
@@ -470,13 +466,13 @@ def _jgb_rows(ids, maturities, faces, yields, pillars, base_date) -> List[object
 @xw.arg("pillars", ndim=1)
 def PosJgbRisk(ids, maturities, faces, yields, pillars, base_date) -> List[list]:
     """
-    会社のファイルの現物(Raw_JGB)の行ごとのデルタ・ガンマ(修正デュレーション・コンベクシティ。bonds.py)。
+    会社のファイルの現物(Raw_JGB)の行ごとのデルタ(修正デュレーション。bonds.py)。
     ids: Instrument ID(0-02-回号4桁-000種別)。maturities: Maturity(DBの償還日と照合、空欄なら照合しない)。
     faces: 額面(百万円、Yesterday)。yields: 単利(小数、Closing Mark S Yld。0.03825 = 3.825%、
       100倍して%で使う。空欄ならDBの基準日の引け値)。
     pillars: グリッドのピラー(満期が入る区間の長いほうに載せる)。base_date: 会社のリスクの基準日。
-    返り値: 見出し行 [Code, Coupon, Maturity, Yield, Compound, MD, Convexity, Pillar, Delta, Gamma, Message] +
-      入力と同じ行数(IDか額面が空欄・額面0の行は空欄)。Delta: 百万円/bp、Gamma: 百万円/bp²。
+    返り値: 見出し行 [Code, Coupon, Maturity, Yield, Compound, MD, Pillar, Delta, Message] +
+      入力と同じ行数(IDか額面が空欄・額面0の行は空欄)。Delta: 百万円/bp。
     """
     out = [list(JGB_HEADER)]
     for row in _jgb_rows(ids, maturities, faces, yields, pillars, base_date):
@@ -487,7 +483,7 @@ def PosJgbRisk(ids, maturities, faces, yields, pillars, base_date) -> List[list]
         else:
             r, label = row
             out.append([r.code, r.coupon, r.maturity, r.simple_yield, r.compound_yield, r.modified_duration,
-                        r.convexity, label, r.delta, r.gamma, ""])
+                        label, r.delta, ""])
     return out
 
 
@@ -498,18 +494,16 @@ def PosJgbRisk(ids, maturities, faces, yields, pillars, base_date) -> List[list]
 @xw.arg("yields", ndim=1)
 @xw.arg("pillars", ndim=1)
 def PosJgbGrid(ids, maturities, faces, yields, pillars, base_date) -> List[list]:
-    """Raw_JGBのデルタ・ガンマのピラーごとの合計。見出し行 [Delta, Gamma] + pillarsの並びの行。
+    """Raw_JGBのデルタのピラーごとの合計。見出し行 [Delta] + pillarsの並びの行。
     引数はPosJgbRiskと同じ。エラーの行は足さない(PosJgbRiskのMessageで確かめる)。"""
     labels = _labels(pillars)
     deltas: dict = {}
-    gammas: dict = {}
     for row in _jgb_rows(ids, maturities, faces, yields, pillars, base_date):
         if isinstance(row, tuple):
             r, label = row
             key = label.lower()
             deltas[key] = deltas.get(key, 0.0) + r.delta
-            gammas[key] = gammas.get(key, 0.0) + r.gamma
-    return [list(JGB_GRID_HEADER)] + [list(x) for x in zip(_deltas_row(deltas, labels), _deltas_row(gammas, labels))]
+    return [list(JGB_GRID_HEADER)] + [[x] for x in _deltas_row(deltas, labels)]
 
 
 @xw.func
@@ -595,7 +589,7 @@ def PosBondOptMarket(codes, expiries, settles, time_decay, base_date, repo, wind
 def PosFutOptRisk(names, expiries, marks, time_decay, base_date, repo) -> List[list]:
     """
     長期国債先物オプション(Raw_JGBのNameが`債先`の行)の行ごとの [Contract, Type, Strike, Futures, T, Vol (%), Premium,
-    Delta, Gamma, Vega, Theta, CTD, CF, dP, d2P, Message](基準日の引け、額面100円あたり。engine/position/futures_options.py)。
+    Delta, Gamma, Vega, Theta, CTD, CF, dP, Message](基準日の引け、額面100円あたり。engine/position/futures_options.py)。
     names・expiries・marks: Raw_JGBの Name・Maturity(取引最終日)・Closing Mark Pr の列(同じ行数。FutOptシートが
     Holding Typeが`OPT`の行だけを渡す)。repo: レポ(%)。Nameが空欄の行は空欄。枚数・符号・百万円への換算、ピラーへの合計はシートの数式。
     time_decay: ControlのTime decay(T の数え方)。
@@ -619,7 +613,7 @@ def PosFutOptRisk(names, expiries, marks, time_decay, base_date, repo) -> List[l
 @xw.func
 def PosFutContracts(base_date, repo) -> List[list]:
     """
-    長期国債先物の限月ごとの1枚あたりのデルタの材料 [Contract, Delivery, Futures, CTD, CF, dP, d2P, Message]
+    長期国債先物の限月ごとの1枚あたりのデルタの材料 [Contract, Delivery, Futures, CTD, CF, dP, Message]
     (見出し行 + 2行。基準日の翌営業日の期近とその次、基準日の引け。engine/position/futures.py の contract_rows)。
     1枚あたりのデルタ(百万円/bp)= dP / CF はシートの式(PositionのA42、先物のMoveのbpへの換算)。
     CTDは基準日のネットベーシス最小の銘柄(先物オプションと同じ決め方、日中は選び直さない)。repo: レポ(%、SetupのJ7)。
@@ -639,7 +633,7 @@ def PosFutContracts(base_date, repo) -> List[list]:
 @xw.arg("maturities", ndim=1)
 def PosFutRisk(names, maturities, base_date, repo) -> List[list]:
     """
-    長期国債先物(Raw_JGBのInsTypeが債券先物の行)の行ごとの [Contract, Delivery, Last trade, Futures, CTD, CF, dP, d2P, Message]
+    長期国債先物(Raw_JGBのInsTypeが債券先物の行)の行ごとの [Contract, Delivery, Last trade, Futures, CTD, CF, dP, Message]
     (基準日の引け、額面100円あたり。engine/position/futures.py)。names・maturities: Raw_JGBの Name・Maturity(受渡日)の列
     (同じ行数。FutシートがInsTypeで絞って渡す)。repo: レポ(%)。Nameが空欄の行は空欄。枚数・百万円への換算はシートの数式。
     """
@@ -733,7 +727,7 @@ def PosSwaptionRates(starts, ends, real_time_range, valuation_date) -> List[list
 @xw.arg("pillars", ndim=1)
 @xw.arg("real_time_range", ndim=2)
 def PosSwaptionGrid(starts, ends, deltas, gammas, pillars, real_time_range, base_date) -> List[list]:
-    """Closeから外すスワップションの会社のデルタ・ガンマ(行ごとの値、外さない行は空欄)を、原資産のフォワード
+    """満期が近い・近くないのどちらかのスワップションの会社のデルタ・ガンマ(行ごとの値、入れない行は空欄)を、原資産のフォワード
     スワップ(基準日のカーブ)のピラーごとのデルタの形で分けた見出し行 [Delta, Gamma] + pillarsの並びの行
     (単位は渡した値のまま)。docs/position.md の「満期が近いオプション」。"""
     d = _base_date(base_date)
@@ -787,8 +781,8 @@ def PosSwaptionPillarDeltas(starts, ends, pillars, real_time_range, base_date) -
 @xw.arg("real_time_range", ndim=2)
 @xw.arg("pillars", ndim=1)
 def PosBondOptPillars(codes, real_time_range, base_date, pillars=None) -> List[list]:
-    """現物オプションの行ごとの [Pillar, dP, d2P](見出し行つき)。原資産の銘柄を載せるピラーと、額面100円あたりの
-    複利1bpの単価の変化・2階(基準日のDB、PosBondRiskGridと同じ値)。Expiryシートの行使されたときのデルタ・
+    """現物オプションの行ごとの [Pillar, dP](見出し行つき)。原資産の銘柄を載せるピラーと、額面100円あたりの
+    複利1bpの単価の変化(基準日のDB、PosBondRiskGridと同じ値)。Expiryシートの行使されたときのデルタ・
     ストライクまでの距離(bp)に使う。銘柄が空欄の行は空欄、エラーの行はPillarの列にメッセージ。
     pillars: グリッドのピラーの並び(省略可)。渡すと、並びに無いテナー(4M等)を長さがそれ以上で一番短いピラーに
     まとめた名前にする(engine/position/pillars.py)。省略するとカーブのテナーのまま。"""

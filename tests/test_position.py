@@ -69,7 +69,6 @@ class BondRiskTest(unittest.TestCase):
         self.assertEqual(risk.code, "JB999")
         self.assertEqual(risk.simple_yield, 1.7)
         self.assertLess(risk.delta, 0)  # ロングはマイナス
-        self.assertGreater(risk.gamma, 0)
         # 複利を動かして単価を出し直した差(額面100円あたり)と一致する
         jgb = bond.Jgb(1.7, date(2035, 9, 20))
         settle = ql.Date.from_date(bond.settlement_date(FRIDAY, 1))
@@ -82,7 +81,6 @@ class BondRiskTest(unittest.TestCase):
         y = risk.compound_yield
         self.assertAlmostEqual(dirty(y), risk.dirty, places=9)
         self.assertAlmostEqual(dirty(y + 0.005) - dirty(y - 0.005), risk.dp, delta=abs(risk.dp) * 1e-6)
-        self.assertAlmostEqual(dirty(y + 0.01) - 2 * dirty(y) + dirty(y - 0.01), risk.d2p, delta=risk.d2p * 1e-3)
         self.assertAlmostEqual(risk.delta, risk.dp)  # 額面100百万円 → dP × 100 / 100
         self.assertAlmostEqual(risk.dp, -risk.modified_duration * risk.dirty * 1e-4)
 
@@ -141,7 +139,7 @@ class BondRiskTest(unittest.TestCase):
         self.assertEqual(len(grid), len(PILLARS) + 1)
         by_pillar = dict(zip(PILLARS, grid[1:]))
         self.assertAlmostEqual(by_pillar["10Y"][0], rows[1][col["Delta"]])
-        self.assertAlmostEqual(by_pillar["9Y"][1], rows[2][col["Gamma"]])
+        self.assertAlmostEqual(by_pillar["9Y"][0], rows[2][col["Delta"]])
         self.assertAlmostEqual(sum(g[0] for g in grid[1:]), rows[1][col["Delta"]] + rows[2][col["Delta"]])
 
 
@@ -395,7 +393,7 @@ class IntradayTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_deltas_match_existing_and_gamma_sign(self):
+    def test_deltas_match_existing(self):
         swap = trades.Trade(None, "10Y", 10_000.0, "REC")
         bond_pos = bonds.BondPosition("JB999", 100.0, yield_override=1.8)
         with self.store:
@@ -409,7 +407,6 @@ class IntradayTest(unittest.TestCase):
         for k in ref_swap.deltas:
             self.assertAlmostEqual(out[0].deltas[k], ref_swap.deltas[k], delta=1e-6, msg=k)  # 解き直しの誤差(1e-8程度)
         self.assertEqual(out[1].deltas, {"9y": ref_bond.delta})  # 現物は満期の区間(8Y〜9Y)の9Yだけ
-        self.assertEqual(out[1].gammas, {"9y": ref_bond.gamma})
         self.assertAlmostEqual(out[0].rate, ref_swap.fix_rate)
         self.assertEqual(out[1].rate, 1.8)
         self.assertIsNone(out[1].pv)
@@ -419,16 +416,6 @@ class IntradayTest(unittest.TestCase):
         self.assertAlmostEqual(out[1].trade_move, (ref_bond.compound_yield - close.compound_yield) * 100, places=10)
         self.assertGreater(out[1].trade_move, 9.0)
         self.assertIsNone(out[0].pillar)
-        self.assertGreater(out[0].gammas["10y"], 0)  # レシーブはガンマがプラス
-        self.assertGreater(out[1].gammas["9y"], 0)  # 現物のロングもプラス
-        # 10Yのスワップのガンマ: 1bpの中心差分(スワップは補間の影響を受けない)とほぼ一致
-        params = trades.trade_params(self.curves, swap)
-        pv = [0.0, 0.0]
-        for n, h in enumerate((1.0, -1.0)):
-            with self.curves.bumped("10y", h):
-                pv[n] = trades.price(self.curves.base, params).pv
-        base = trades.price(self.curves.base, params).pv
-        self.assertAlmostEqual(out[0].gammas["10y"], pv[0] - 2 * base + pv[1], delta=abs(out[0].gammas["10y"]) * 0.01)
 
     def _udf(self, func, table, *args):
         with mock.patch.object(udf_common, "_historical_store", lambda: self.store),                 mock.patch.object(udf_common, "_db_fixings", lambda: {}),                 mock.patch.object(udf_common, "_today", lambda: FRIDAY):

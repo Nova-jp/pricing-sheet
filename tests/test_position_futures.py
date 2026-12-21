@@ -64,7 +64,6 @@ class FuturesTest(unittest.TestCase):
         self.assertEqual(r[0:4], ["2026-12", date(2026, 12, 21), date(2026, 12, 14), FUT_DEC])
         self.assertEqual(r[COL["CTD"]], ref_dec.code)
         self.assertAlmostEqual(r[COL["dP"]], ref.dp)  # CTDの dP は現物のデルタと同じ計算
-        self.assertAlmostEqual(r[COL["d2P"]], ref.d2p)
         self.assertEqual(rows[2][COL["Message"]], "")
         self.assertEqual(rows[2][COL["Futures"]], FUT_MAR)
         self.assertIn("受渡日", rows[3][COL["Message"]])  # Maturityが受渡日と違う

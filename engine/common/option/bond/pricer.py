@@ -27,7 +27,7 @@ from typing import NamedTuple
 import QuantLib as ql
 
 from engine.common.bond import (  # noqa: F401
-    NO_LEAP, ForwardPrice, Jgb, dirty_price, dollar_convexity, dollar_duration, forward_price, ql_bond, truncate3,
+    NO_LEAP, ForwardPrice, Jgb, dirty_price, dollar_duration, forward_price, ql_bond, truncate3,
 )
 from engine.common.bond import compound_yield as bond_compound_yield
 from engine.common.option.term import ONE_DAY
@@ -40,42 +40,32 @@ class ForwardDuration(NamedTuple):
     compound_yield: float  # 先渡複利(%、小数3桁で切り捨て)
     dollar_duration: float  # DD = −dP/dy(額面100円、利回り1%あたり)
     modified_duration: float  # MD = DD / 先渡dirty × 100
-    dollar_convexity: float  # d²P/dy²(額面100円、利回り1%の2乗あたり)
 
 
 def forward_duration(bond: Jgb, forward_dirty: float, forward_settle: date) -> ForwardDuration:
     """F7・F8: 先渡dirtyに一致する半年複利(うるう日除き/365、受渡日起点)を小数3桁で切り捨て、
-    その利回りでの −dP/dy を DD、DD/先渡dirty を MD とする(分母はレポで計算した先渡dirty)。
-    同じ利回りでの d²P/dy² も返す。"""
+    その利回りでの −dP/dy を DD、DD/先渡dirty を MD とする(分母はレポで計算した先渡dirty)。"""
     compound_yield = bond_compound_yield(bond, forward_dirty, forward_settle)
     dd = dollar_duration(bond, compound_yield, forward_settle)
-    return ForwardDuration(compound_yield, dd, dd / forward_dirty * 100,
-                           dollar_convexity(bond, compound_yield, forward_settle))
+    return ForwardDuration(compound_yield, dd, dd / forward_dirty * 100)
 
 
-class SpotDuration(NamedTuple):
-    dollar_duration: float  # DD = −dP/dy(額面100円、スポットの複利1%あたり)
-    dollar_convexity: float  # d²P/dy²(額面100円、スポットの複利1%の2乗あたり)
-
-
-def spot_duration(bond: Jgb, spot_dirty: float, spot_settle: date) -> SpotDuration:
-    """F12: グリークスのデルタ・ガンマを金利1bpに換えるのに使う、スポットのDDとd²P/dy²。
+def spot_dollar_duration(bond: Jgb, spot_dirty: float, spot_settle: date) -> float:
+    """F12: グリークスのデルタ・ガンマを金利1bpに換えるのに使う、スポットのDD(= −dP/dy、額面100円、複利1%あたり)。
     利回りはスポットの利含み単価に合う半年複利(スポット受渡日起点、切り捨てない)。PositionSheetの現物・現物オプション
-    (engine/position/bonds.py の dP・d2P)と同じ値(dP = −DD/100、d2P = d²P/dy²/10⁴)。"""
+    (engine/position/bonds.py の dP)と同じ値(dP = −DD/100)。"""
     compound_yield = bond_compound_yield(bond, spot_dirty, spot_settle, truncate=False)
-    return SpotDuration(dollar_duration(bond, compound_yield, spot_settle),
-                        dollar_convexity(bond, compound_yield, spot_settle))
+    return dollar_duration(bond, compound_yield, spot_settle)
 
 
 def futures_option_duration(bond: Jgb, forward_dirty: float, delivery: date, risk_start: date) -> ForwardDuration:
     """国債先物オプション(BondOption.xlsmのFutOpt)のbp volの換算に使う、CTDのDD。
     利回りは先物の受渡日起点の先渡複利(先渡dirty = 先物 × CF + 受渡日の経過利子、F7と同じ切り捨て)。
-    DD・MD・CXはその利回りのまま risk_start(オプションの取引最終日の翌営業日)を起点にする。
+    DD・MDはその利回りのまま risk_start(オプションの取引最終日の翌営業日)を起点にする。
     先物を「持った日のCTDの現物」とみなす取り決め(docs/decisions.md の「先物のデュレーション」)。"""
     compound_yield = bond_compound_yield(bond, forward_dirty, delivery)
     dd = dollar_duration(bond, compound_yield, risk_start)
-    return ForwardDuration(compound_yield, dd, dd / dirty_price(bond, compound_yield, risk_start) * 100,
-                           dollar_convexity(bond, compound_yield, risk_start))
+    return ForwardDuration(compound_yield, dd, dd / dirty_price(bond, compound_yield, risk_start) * 100)
 
 
 def parse_option_type(value) -> int:

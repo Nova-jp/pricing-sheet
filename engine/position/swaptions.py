@@ -9,7 +9,8 @@
   会社のデルタはテナー別に分かれていないので、原資産のフォワードスワップ(EffectiveDate〜EndDate、標準のOIS、
   基準日のカーブ)のピラーごとのデルタ(risk.bucketed_deltas。日中の取引と同じバンプ)の形で分ける:
     w_p = スワップのピラーpのデルタ / スワップのデルタの合計、 外すデルタ_p = 会社のデルタ × w_p
-  ガンマも同じ割合 w_p で分ける(合計は会社のガンマ)。開始日のピラーに逆の符号、終了日のピラーに大きく載る。
+  ガンマも同じ割合 w_p で分ける(合計は会社のガンマ)。Swapのガンマはこれだけ(満期が近い分・近くない分とも)で、会社の
+  gamma_derivative_base(ふつうのスワップのコンベクシティを含む)は使わない(2026-12-21、ユーザー指示)。開始日のピラーに逆の符号、終了日のピラーに大きく載る。
 
 ■ 原資産のレート(Expiryシートのストライクまでの距離)
   フォワードスワップのパーレート(%)を、引け(基準日のカーブ)と今(取引日のカーブ = ライブ)で出す。
@@ -84,7 +85,7 @@ def unit_deltas(curves: CurveSet, starts: Sequence, ends: Sequence) -> List[obje
 
 def pillar_split(curves: CurveSet, starts: Sequence, ends: Sequence, deltas: Sequence,
                  gammas: Sequence) -> Dict[str, List[float]]:
-    """デルタが入った行(空欄は飛ばす = 外さない行)の会社のデルタ・ガンマを、原資産のスワップの形でピラーに分けて
+    """デルタが入った行(空欄は飛ばす)の会社のデルタ・ガンマを、原資産のスワップの形でピラーに分けて
     足したもの(カーブのラベル(小文字)→ [デルタ, ガンマ]、単位は渡した値のまま)。エラーはValueError(行番号つき)。"""
     jobs = []
     for i, (s, e, d, g) in enumerate(zip(starts, ends, deltas, gammas)):

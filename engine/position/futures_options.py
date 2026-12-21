@@ -16,11 +16,11 @@
   3. ボラ = 会社の評価値を再現するBlack式(割引なし)の価格ボラ(pricer.implied_price_vol。BondOption.xlsmのFutOptシートと共用)。
      大阪取引所の先物オプションはアメリカン型だが、ヨーロピアンで近似する(2026-11-23、ユーザー了承)。
   4. グリークス = 現物オプションと同じ pricer.black_greeks(先物の価格での デルタ・ガンマ・ベガ・セータ)。
-  5. 金利のリスクへの換算: 先物 ≈ CTDの単価 ÷ 交換係数(CF)なので、CTDの複利1bpあたりの単価の変化 dP・2階 d2P
-     (bonds.py と同じ修正デュレーション・コンベクシティ、DBの引け値)を使い、シートで
+  5. 金利のリスクへの換算: 先物 ≈ CTDの単価 ÷ 交換係数(CF)なので、CTDの複利1bpあたりの単価の変化 dP
+     (bonds.py と同じ修正デュレーション、DBの引け値)を使い、シートで
        E = 枚数 × 100 × デルタ / CF(CTD換算の額面、百万円)、G = 枚数 × 100 × ガンマ / CF²
-       デルタ = E × dP / 100、ガンマ = (G × dP² + E × d2P) / 100
-     とする。CTD = 基準日のネットベーシス最小の銘柄(jgb_futures.basis_table / cheapest、レポはSetupの1セル)。
+       デルタ = E × dP / 100、ガンマ = G × dP² / 100
+     とする(ガンマはオプションの価格のガンマだけ。CTDのコンベクシティは入れない)。CTD = 基準日のネットベーシス最小の銘柄(jgb_futures.basis_table / cheapest、レポはSetupの1セル)。
      ロールの近くで2つの限月があっても、リスクはSetupで決めた1つのピラー(初期値7Y)にまとめて載せる
      (CTDの満期の区間ではなく固定のピラー。2026-11-23、ユーザー指示)。
 """
@@ -37,7 +37,7 @@ from engine.position.futures import LOT_FACE, Ctd, ctd_for  # noqa: F401(LOT_FAC
 _NAME = re.compile(r"^債先\s*(\d{2})(\d{2})\s*([CP])\s*(\d+(?:\.\d+)?)$")
 
 HEADER = ["Contract", "Type", "Strike", "Futures", "T", "Vol (%)", "Premium", "Delta", "Gamma", "Vega", "Theta",
-          "CTD", "CF", "dP", "d2P", "Message"]
+          "CTD", "CF", "dP", "Message"]
 
 
 class FutOption(NamedTuple):
@@ -102,7 +102,7 @@ def risk_rows(store, names: Sequence, expiries: Sequence, marks: Sequence, base_
             if key not in ctds:
                 ctds[key] = ctd_for(store, opt.contract, price, base_date, repo)
             ctd = ctds[key]
-            row[11:15] = [ctd.code, ctd.conversion_factor, ctd.dp, ctd.d2p]
+            row[11:14] = [ctd.code, ctd.conversion_factor, ctd.dp]
         except Exception as e:  # 行ごとにメッセージを出して他の行は続ける
             row[-1] = str(e)
         out.append(row)

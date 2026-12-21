@@ -1,19 +1,17 @@
 """
-日中の取引(OIS・現物)のピラーごとのデルタ・ガンマ。会社のリスク(前日の引けの値)に、今日の取引の分を
-ライブのカーブで足すためのもの(Delta・Gammaシートの Intraday の列)。
+日中の取引(OIS・現物)のピラーごとのデルタ。会社のリスク(前日の引けの値)に、今日の取引の分を
+ライブのカーブで足すためのもの(Positionシートの Trades の列)。
 
 ■ 計算
   - OIS: 規約・入力は trades.py(標準のOIS、起算日は空欄=スポット)。
-  - 現物: bonds.py の修正デュレーション・コンベクシティ(会社のファイルの現物と同じ方法、カーブはバンプしない)。
+  - 現物: bonds.py の修正デュレーション(会社のファイルの現物と同じ方法、カーブはバンプしない)。
     単利は約定の単利(空欄=DBの引け値)。満期が入る区間の長いほうのピラーに全部載せる。
   - OISのデルタ: ピラーを1本ずつ +BUMP_BP(0.1bp)動かしたPVの差を1bpあたりに(スワップのRiskGridと同じ)。
-  - OISのガンマ: 同じピラーを ±BUMP_BP 動かした2階の中心差分 (PV₊ − 2PV₀ + PV₋) / BUMP_BP²。
-    「そのピラーが1bp動いたときの、そのピラーのデルタの変化」(対角のガンマ)。スワップのガンマは0.1bpでも
-    1bpでも一致する。0.01bpは数値誤差が出る。
+  - ガンマは出さない(ブックのガンマはオプションだけ。スワップ・現物のコンベクシティは持たない。2026-12-21、ユーザー指示)。
   ピラーごとにカーブを1回だけ動かし、その間に全OISを評価し直す(取引の数だけカーブを作り直さない)。
 
 ■ 単位・符号
-  想定元本・額面は百万円、デルタは百万円/bp、ガンマは百万円/bp²(金利が上がったときのPVの変化。
+  想定元本・額面は百万円、デルタは百万円/bp(金利が上がったときのPVの変化。
   レシーブ・現物のロングはデルタがマイナス)。
 """
 
@@ -47,7 +45,6 @@ class IntradayRisk(NamedTuple):
     rate: float  # 計算に使った金利(%)。OISは固定金利、現物は単利
     pv: Optional[float]  # 百万円(OISのPV。現物は約定の価格で評価するのでNone)
     deltas: Dict[str, float]  # ピラーのラベル → 百万円/bp
-    gammas: Dict[str, float]  # ピラーのラベル → 百万円/bp²
     pillar: Optional[str] = None  # 現物: 載せたピラーのラベル(OISはNone)
     trade_move: Optional[float] = None  # 現物: 約定の複利 − DBの引けの複利(bp)。PL = デルタ × (今のMove − これ)
 
@@ -98,10 +95,10 @@ def _bond_risk(curves: CurveSet, store, trade: IntradayTrade, pillars) -> Intrad
         try:
             close = bonds.bond_risk(store, trade.bond._replace(yield_override=None), curves.valuation_date)
             move = (r.compound_yield - close.compound_yield) * 100.0
-        except ValueError:  # 引け値がDBに無い(デルタ・ガンマは約定の利回りで出せる)
+        except ValueError:  # 引け値がDBに無い(デルタは約定の利回りで出せる)
             move = None
     return IntradayRisk(trade.status, trade.product, r.simple_yield, None,
-                        bonds.on_pillar(r.delta, label), bonds.on_pillar(r.gamma, label), label.upper(), move)
+                        bonds.on_pillar(r.delta, label), label.upper(), move)
 
 
 def intraday_risks(curves: CurveSet, store, trades_: Sequence[Optional[IntradayTrade]]) -> List[object]:
@@ -120,21 +117,17 @@ def intraday_risks(curves: CurveSet, store, trades_: Sequence[Optional[IntradayT
     priced = [r for r in results if isinstance(r, _Priced)]
     base = [r.value() for r in priced]
     deltas: List[Dict[str, float]] = [{} for _ in priced]
-    gammas: List[Dict[str, float]] = [{} for _ in priced]
     if priced:
         for label in curves.bump_labels:
             with curves.bumped(label, BUMP_BP):
                 up = [r.value() for r in priced]
-            with curves.bumped(label, -BUMP_BP):
-                down = [r.value() for r in priced]
             for n in range(len(priced)):
                 deltas[n][label] = per_bp(up[n] - base[n])  # スワップのRiskGridと同じ片側の差分
-                gammas[n][label] = (up[n] - 2.0 * base[n] + down[n]) / (BUMP_BP * BUMP_BP)
     out: List[object] = []
     k = 0
     for r in results:
         if isinstance(r, _Priced):
-            out.append(IntradayRisk(r.trade.status, r.trade.product, r.rate, r.pv, deltas[k], gammas[k]))
+            out.append(IntradayRisk(r.trade.status, r.trade.product, r.rate, r.pv, deltas[k]))
             k += 1
         else:
             out.append(r)
