@@ -1513,118 +1513,220 @@ Position!Z67:Z76 format dataBar
 Position chart "PCA residual 1 (bp)": Position!$DY$6:$DY$25 | Position!$EZ$6:$EZ$25 | Position!$DY$6:$DY$25 | Position!$FA$6:$FA$25 | Position!$DY$6:$DY$25 | Position!$FB$6:$FB$25
 Position chart "PCA residual 2 (bp)": Position!$DY$36:$DY$55 | Position!$EZ$36:$EZ$55 | Position!$DY$36:$DY$55 | Position!$FA$36:$FA$55 | Position!$DY$36:$DY$55 | Position!$FB$36:$FB$55
 # Report
-Report!A1 = "Report ("&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&" close / "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&" now): risk without the management split. Bond / Swap include the ASW held legs (bond +, swap -). Delta mn/bp, gamma mn/bp2, PL mn JPY since the base-date close (today's trades not in the PL)"
-Report!B2 : "Move (bp; JGB fut in sen)"
-Report!E2 : "Now"
-Report!G2 : "Now gamma"
-Report!I2 : "Now TIBOR DO"
-Report!M2 : "Close"
-Report!O2 : "Close gamma"
-Report!Q2 : "Close TIBOR DO"
-Report!U2 = "PCA risk (PcaRisk, delta: "&PcaRisk!$B$5&", window "&PcaRisk!$B$4&" days; PL of a +1 sigma move, mn JPY)"
-Report!A3 : "Pillar"
-Report!B3 : "Bond"
-Report!C3 : "Swap"
-Report!E3 : "Bond"
-Report!F3 : "Swap"
-Report!G3 : "Bond"
-Report!H3 : "Swap"
-Report!I3 : "1M"
-Report!J3 : "3M"
-Report!K3 : "6M"
-Report!M3 : "Bond"
-Report!N3 : "Swap"
-Report!O3 : "Bond"
-Report!P3 : "Swap"
-Report!Q3 : "1M"
-Report!R3 : "3M"
-Report!S3 : "6M"
-Report!U3:AA9 = IF(PcaRisk!D4="","",PcaRisk!D4)
-Report!A4:A28 = Position!$A4
-Report!B4:B28 = Position!$B4
-Report!C4:C28 = Position!$C4
-Report!E4:E28 = Position!$M4+Position!$AC4
-Report!F4:F28 = Position!$N4+Position!$AD4
-Report!G4:G28 = Position!$X4
-Report!H4:H28 = Position!$Y4
-Report!I4:K28 = N(Position!AP4)
-Report!M4:M28 = Position!$BH4+Position!$BP4
-Report!N4:N28 = Position!$BI4-Position!$BP4
-Report!O4:O28 = Position!$BJ4
-Report!P4:P28 = Position!$BK4
-Report!Q4:S28 = N(Position!BQ4)
-Report!A29 : "Total"
-Report!E29:K29 = SUM(E4:E28)
-Report!M29:S29 = SUM(M4:M28)
-Report!A30 : "PL (mn)"
-Report!E30 = Position!$M$30+Position!$AC$30
-Report!F30 = Position!$N$30+Position!$AD$30
-Report!G30 = Position!$X$30
-Report!H30 = Position!$Y$30
-Report!I30:K30 = Position!AP$30
-Report!M30 = LET(x,IF(ISNUMBER(M4:M28),M4:M28,0),m,IF(ISNUMBER(Position!$FV$4:$FV$28),Position!$FV$4:$FV$28,0),SUM(x*m))
-Report!N30 = LET(x,IF(ISNUMBER(N4:N28),N4:N28,0),m,IF(ISNUMBER(Position!$C$4:$C$28),Position!$C$4:$C$28,0),SUM(x*m))
-Report!O30 = Position!$BJ$30
-Report!P30 = Position!$BK$30
-Report!Q30:S30 = Position!BQ$30
-Report!A33 : "PL summary (mn JPY, since the base-date close; today's trades not included)"
-Report!A34 : "Delta Bond"
-Report!B34 = E30-Position!$U$30
-Report!C34 : "Residual + Fixed of the Position sheet: delta x move"
-Report!A35 : "Delta Swap"
-Report!B35 = F30-Position!$V$30
-Report!C35 : "Residual + Fixed: delta x move (ASW legs, Custom and Fly cancel inside)"
-Report!A36 : "Near expiry"
-Report!B36 = Position!$B$35
-Report!C36 : "exercise delta x bp moved on the ITM side (follows the market, not the ITM / OTM choice)"
-Report!A37 : "Theta: Swaption"
-Report!B37 = Position!$B$36
-Report!C37:C39 : "theta at the close x business days since the base date (all options)"
-Report!A38 : "Theta: Bond opt"
-Report!B38 = Position!$B$37
-Report!A39 : "Theta: Fut opt"
-Report!B39 = Position!$B$38
-Report!A40 : "Gamma"
-Report!B40 = G30+H30
-Report!C40 : "1/2 x gamma x move^2 (options only, ex near expiry)"
-Report!A41 : "TIBOR DO"
-Report!B41 = SUM(I30:K30)
-Report!C41 : "DO delta x DO move"
-Report!A42 : "Vega"
-Report!B42 = Position!$AU$29
-Report!C42 : "vega (swaptions + bonds) x vol move"
-Report!A43 : "Total"
-Report!B43 = SUM(B34:B42)
-Report!C43 : "Should equal the Position total below"
-Report!A44 : "Position total"
-Report!B44 = Position!$B$43
-Report!A45 : "Close pos."
-Report!B45 = SUM(M30:S30)
-Report!C45 : "close risk x move (reference; no theta, near expiry at the close greeks)"
-Report!A47 : "Vega (swaptions + bonds, mn JPY / bp vol, calendar-day basis), bucketed: total at the bottom-right of each bucket"
-Report!A48:L48 = Position!AT72
-Report!A49:L65 = IF(Position!AT73="","",Position!AT73)
-Report!A66 : "Total"
-Report!B66 = Position!$AU$28
-Report!A68 : "Vega PL (mn JPY), bucketed"
-Report!A69:L69 = Position!AT92
-Report!A70:L86 = IF(Position!AT93="","",Position!AT93)
-Report!A87 : "Total"
-Report!B87 = Position!$AU$29
-Report!E4:E28 format dataBar
-Report!F4:F28 format dataBar
-Report!G4:G28 format dataBar
-Report!H4:H28 format dataBar
-Report!I4:I28 format dataBar
-Report!J4:J28 format dataBar
-Report!K4:K28 format dataBar
+Report!C1 = "Report ("&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&" close / "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&" now)   Unit: thousand JPY (delta per bp, gamma per bp2, vega per bp vol). PL = since the base-date close, today's trades not included. Yellow = input"
+Report!C2 : "Bond"
+Report!D2 : "Close"
+Report!J2 : "Intraday"
+Report!M2 : "Now = F + L"
+Report!P2 : "PL"
+Report!V2 : "Swap"
+Report!W2 : "Close"
+Report!Y2 : "Intraday"
+Report!AC2 : "Now = W + AB"
+Report!AG2 : "PL"
+Report!AK2 : "TIBOR DO"
+Report!AL2 : "Delta (per 1bp of the DO spread)"
+Report!AO2 : "Move (bp)"
+Report!AR2 : "PL"
+Report!AV2 = "PCA risk (PcaRisk, delta: "&PcaRisk!$B$5&", window "&PcaRisk!$B$4&" days; PL of a +1 sigma move, thousand JPY)"
+Report!C3 : "Pillar"
+Report!D3 : "Delta"
+Report!E3 : "ASW"
+Report!F3 : "Total"
+Report!G3 : "o/w option delta"
+Report!H3 : "Option gamma"
+Report!J3 : "New JGB delta"
+Report!K3 : "Gamma delta"
+Report!L3 : "J + K"
+Report!M3 : "Chart"
+Report!N3 : "Delta"
+Report!O3 : "Bucket"
+Report!P3 : "Move (bp, fut in sen)"
+Report!Q3 : "Delta PL"
+Report!R3 : "Gamma PL"
+Report!V3 : "Pillar"
+Report!W3 : "Delta (less ASW)"
+Report!X3 : "Swaption gamma"
+Report!Y3 : "New swap delta"
+Report!Z3 : "New gamma"
+Report!AA3 : "Gamma delta"
+Report!AB3 : "Y + AA"
+Report!AC3 : "Chart"
+Report!AD3 : "Delta"
+Report!AE3 : "Bucket delta"
+Report!AF3 : "Bucket gamma"
+Report!AG3 : "Move (bp)"
+Report!AH3 : "Delta PL"
+Report!AI3 : "Gamma PL"
+Report!AK3 : "Pillar"
+Report!AL3 : "1M"
+Report!AM3 : "3M"
+Report!AN3 : "6M"
+Report!AO3 : "1M"
+Report!AP3 : "3M"
+Report!AQ3 : "6M"
+Report!AR3 : "1M"
+Report!AS3 : "3M"
+Report!AT3 : "6M"
+Report!AV3:AV9 = PcaRisk!D4
+Report!AW3:BB3 = PcaRisk!E4
+Report!C4:C28 = Position!$A4
+Report!D4:D28 = Position!$BH4*1000
+Report!E4:E28 = Position!$BP4*1000
+Report!F4:F28 = D4+E4
+Report!G4:G16 = (N(BondOpt!$CB4)+N(BondOpt!$CE4))*1000
+Report!H4:H28 = Position!$X4*1000
+Report!K4:K28 = (Position!$Q4+Position!$U4-Position!$BL4)*1000
+Report!L4:L28 = N(J4)+K4
+Report!M4:M28 = F4+L4
+Report!N4:N28 = F4+L4
+Report!P4:P28 = Position!$B4
+Report!Q4:Q28 = F4*N(Position!$FV4)
+Report!R4:R28 = 0.5*H4*N(Position!$FV4)^2
+Report!V4:V28 = Position!$A4
+Report!W4:W16 = (Position!$BI4-Position!$BP4)*1000
+Report!X4:X16 = Position!$Y4*1000
+Report!AA4:AA16 = (Position!$R4+Position!$V4-Position!$BM4)*1000
+Report!AB4:AB16 = N(Y4)+AA4
+Report!AC4:AC16 = W4+AB4
+Report!AD4:AD16 = W4+AB4
+Report!AG4:AG16 = Position!$C4
+Report!AH4:AH16 = W4*N(AG4)
+Report!AI4:AI16 = 0.5*X4*N(AG4)^2
+Report!AK4:AK28 = Position!$A4
+Report!AL4:AL16 = Position!$AP4*1000
+Report!AM4:AM16 = Position!$AQ4*1000
+Report!AN4:AN16 = Position!$AR4*1000
+Report!AO4:AO16 = Position!$I4
+Report!AP4:AP16 = Position!$J4
+Report!AQ4:AQ16 = Position!$K4
+Report!AR4:AT16 = AL4*N(AO4)
+Report!AW4:AW9 = IF(PcaRisk!E5="","",PcaRisk!E5)
+Report!AX4:AZ9 = IF(PcaRisk!F5="","",PcaRisk!F5*1000)
+Report!BA4:BB9 = IF(PcaRisk!I5="","",PcaRisk!I5)
+Report!O8 = SUM(N4:N8)
+Report!AE8 = SUM(AD4:AD8)
+Report!AF8 = SUM(X4:X8,Z4:Z8)
+Report!O11 = SUM(N9:N11)
+Report!AE11 = SUM(AD9:AD11)
+Report!AF11 = SUM(X9:X11,Z9:Z11)
+Report!O14 = SUM(N12:N14)
+Report!AE14 = SUM(AD12:AD14)
+Report!AF14 = SUM(X12:X14,Z12:Z14)
+Report!G17 = (N(FutOpt!$CB$4)+N(FutOpt!$CE$4))*1000
+Report!G18:G28 = (N(BondOpt!$CB17)+N(BondOpt!$CE17))*1000
+Report!O18 = SUM(N15:N18)
+Report!W18:W28 = (Position!$BI18-Position!$BP18)*1000
+Report!X18:X28 = Position!$Y18*1000
+Report!AA18:AA28 = (Position!$R18+Position!$V18-Position!$BM18)*1000
+Report!AB18:AB28 = N(Y18)+AA18
+Report!AC18:AC28 = W18+AB18
+Report!AD18:AD28 = W18+AB18
+Report!AE18 = SUM(AD15:AD18)
+Report!AF18 = SUM(X15:X18,Z15:Z18)
+Report!AG18:AG28 = Position!$C18
+Report!AH18:AH28 = W18*N(AG18)
+Report!AI18:AI28 = 0.5*X18*N(AG18)^2
+Report!AL18:AL28 = Position!$AP18*1000
+Report!AM18:AM28 = Position!$AQ18*1000
+Report!AN18:AN28 = Position!$AR18*1000
+Report!AO18:AO28 = Position!$I18
+Report!AP18:AP28 = Position!$J18
+Report!AQ18:AQ28 = Position!$K18
+Report!AR18:AT28 = AL18*N(AO18)
+Report!O22 = SUM(N19:N22)
+Report!AE22 = SUM(AD19:AD22)
+Report!AF22 = SUM(X19:X22,Z19:Z22)
+Report!O23:O28 = SUM(N23:N23)
+Report!AE23:AE28 = SUM(AD23:AD23)
+Report!AF23:AF28 = SUM(X23:X23,Z23:Z23)
+Report!C29 : "Total"
+Report!D29:H29 = SUM(D4:D28)
+Report!J29:L29 = SUM(J4:J28)
+Report!N29:O29 = SUM(N4:N28)
+Report!Q29:R29 = SUM(Q4:Q28)
+Report!V29 : "Total"
+Report!W29:AB29 = SUM(W4:W28)
+Report!AD29:AF29 = SUM(AD4:AD28)
+Report!AH29:AI29 = SUM(AH4:AH28)
+Report!AK29 : "Total"
+Report!AL29:AN29 = SUM(AL4:AL28)
+Report!AR29:AT29 = SUM(AR4:AR28)
+Report!N30 : "Near expiry (exercise PL less the PL at the close delta)"
+Report!Q30 = (Position!$U$30-SUM(Position!$BL$4:$BL$28*IF(ISNUMBER(Position!$FV$4:$FV$28),Position!$FV$4:$FV$28,0)))*1000
+Report!AE30 : "Near expiry (exercise PL less the PL at the close delta)"
+Report!AH30 = (Position!$V$30-SUM(Position!$BM$4:$BM$28*IF(ISNUMBER(Position!$C$4:$C$28),Position!$C$4:$C$28,0)))*1000
+Report!N31 : "Option theta"
+Report!Q31 = (Position!$B$37+Position!$B$38)*1000
+Report!AE31 : "Option theta"
+Report!AH31 = Position!$B$36*1000
+Report!N32 : "Total PL"
+Report!Q32 = SUM(Q29:R29)+SUM(Q30:Q31)
+Report!AE32 : "Total PL"
+Report!AH32 = SUM(AH29:AI29)+SUM(AH30:AH31)
+Report!C35 : "Vega (swaptions + bond options, thousand JPY / bp vol; option expiry x tail)"
+Report!V35 : "Vega by bucket (total at the bottom-right of each bucket)"
+Report!AK35 : "PL summary (thousand JPY)"
+Report!C36:C53 = Position!$AT3
+Report!D36:N36 = Position!AU3
+Report!V36:V53 = Position!$AT72
+Report!W36:AG36 = Position!AU72
+Report!AK36 : "Bond"
+Report!AN36 = Q32
+Report!D37:N53 = IF(Position!AU4="","",Position!AU4*1000)
+Report!W37:AG53 = IF(Position!AU73="","",Position!AU73*1000)
+Report!AK37 : "Swap"
+Report!AN37 = AH32
+Report!AK38 : "TIBOR DO"
+Report!AN38 = SUM(AR29:AT29)
+Report!AK39 : "Vega"
+Report!AN39 = D76
+Report!AK40 : "Total"
+Report!AN40 = SUM(AN36:AN39)
+Report!AK41 : "Position total"
+Report!AN41 = Position!$B$43*1000
+Report!AK42 : "Difference"
+Report!AN42 = AN40-AN41
+Report!C54 : "Total"
+Report!D54 = Position!$AU$28*1000
+Report!V54 : "Total"
+Report!W54 = SUM(W37:AG53)
+Report!C57 : "Vega PL (thousand JPY, vega x vol change)"
+Report!V57 : "Vega PL by bucket (total at the bottom-right of each bucket)"
+Report!C58:C75 = Position!$AT52
+Report!D58:N58 = Position!AU52
+Report!V58:V75 = Position!$AT92
+Report!W58:AG58 = Position!AU92
+Report!D59:N75 = IF(Position!AU53="","",Position!AU53*1000)
+Report!W59:AG75 = IF(Position!AU93="","",Position!AU93*1000)
+Report!C76 : "Total"
+Report!D76 = Position!$AU$29*1000
+Report!V76 : "Total"
+Report!W76 = SUM(W59:AG75)
+Report!C79 : "Vol change (bp, live - close, calendar-day basis; 1W/2W use 1M, tail 6M uses 1Y)"
+Report!C80:C97 = Position!$AT32
+Report!D80:N80 = Position!AU32
+Report!D81:N97 = IF(Position!AU33="","",Position!AU33)
+Report!AC4:AC28 format dataBar
+Report!AD4:AF29 format cellIs between: -0.4999999 | 0.4999999
+Report!AH4:AI32 format cellIs between: -0.4999999 | 0.4999999
+Report!AL4:AN29 format cellIs between: -0.4999999 | 0.4999999
+Report!AN36:AN42 format cellIs between: -0.4999999 | 0.4999999
+Report!AR4:AT29 format cellIs between: -0.4999999 | 0.4999999
+Report!D37:N53 format cellIs between: -0.4999999 | 0.4999999
+Report!D37:N53 format colorScale
+Report!D4:H29 format cellIs between: -0.4999999 | 0.4999999
+Report!D59:N75 format cellIs between: -0.4999999 | 0.4999999
+Report!D59:N75 format colorScale
+Report!J4:L29 format cellIs between: -0.4999999 | 0.4999999
 Report!M4:M28 format dataBar
-Report!N4:N28 format dataBar
-Report!O4:O28 format dataBar
-Report!P4:P28 format dataBar
-Report!Q4:Q28 format dataBar
-Report!R4:R28 format dataBar
-Report!S4:S28 format dataBar
+Report!N4:O29 format cellIs between: -0.4999999 | 0.4999999
+Report!Q4:R32 format cellIs between: -0.4999999 | 0.4999999
+Report!W37:AG53 format cellIs between: -0.4999999 | 0.4999999
+Report!W37:AG53 format colorScale
+Report!W4:AB29 format cellIs between: -0.4999999 | 0.4999999
+Report!W59:AG75 format cellIs between: -0.4999999 | 0.4999999
+Report!W59:AG75 format colorScale
 # CurveMap
 CurveMap!A1 : "JGB curve at the close of the base date, with each bond's position delta as an arrow (Raw_JGB bonds + bond options on the bond, close of the base date). Down arrow = long (delta < 0), up = short."
 CurveMap!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Close date: "&IFERROR(TEXT(INDEX(ANCHORARRAY($Z$5),2,7),"yyyy-mm-dd"),"?")

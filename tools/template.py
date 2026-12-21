@@ -54,6 +54,7 @@ RECEIVE_AREAS: Dict[str, Dict[str, Area]] = {
     "PositionSheet.xlsm": {
         "Raw_IR": 1, "Raw_IRVOL": 1, "Raw_Swaption": 1, "Raw_BondOption": 1, "Raw_JGB": 1, "Control": "B3",
         "Position": "M81:U130,BO36:BO75",
+        "Report": "J4:J28,Y4:Z28",  # 今日の新しい取引のデルタ・ガンマの手入力
     },
     "LiveScreen.xlsm": {},
     "FutOption.xlsm": {"Control": "B3"},
