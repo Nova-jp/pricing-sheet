@@ -11,8 +11,8 @@ Bondのデルタ・ガンマとセータに足す(ユーザー決定、2026-11-1
                 スワップションのボラ(補間), Vol ratio, T, message]
   greeks_rows : 行ごとの [プレミアム, デルタ, ガンマ, ベガ, セータ, message](額面100円あたり、Black式)
   pillar_risk : 銘柄ごとの「デルタ換算の額面」「価格のガンマ」「セータ」→ ピラーごとの [デルタ, ガンマ, セータ]
-                (満期が近い行はシートが空欄にして渡す = Closeから外す。docs/position.md の「満期が近いオプション」)
-  row_pillars : 行ごとの [載せるピラー, dP](Expiryシートの行使されたときのデルタ・ストライクまでの距離)
+                (満期が近い行はシートが空欄にして渡し、別のグリッド(Near)にする。docs/position.md の「満期が近いオプション」)
+  row_pillars : 行ごとの [載せるピラー, dP](満期が近い行の行使されたときのデルタ・ストライクまでの距離)
 
 ■ 日付・市場データ(すべて基準日 = 会社のリスクの基準日の引け)
   取引日 t0 = 基準日、スポット受渡日 = t0のT+1、行使後の受渡日 se = 約定のEffectiveDate。
@@ -223,7 +223,7 @@ ROW_PILLAR_HEADER = ["Pillar", "dP"]
 
 def row_pillars(curves: CurveSet, store, codes: Sequence) -> List[list]:
     """行ごとの [載せるピラー, dP](額面100円あたりの複利1bpの単価の変化。pillar_risk と同じ値)。
-    満期が近いオプションの一覧(Expiryシート)で、行使されたときのデルタ・ストライクまでの距離(bp)に使う。
+    満期が近いオプションの一覧(Positionシート)で、行使されたときのデルタ・ストライクまでの距離(bp)に使う。
     銘柄が空欄の行は空欄、エラーの行はピラーの列にメッセージ。"""
     pillars = pillar_dates(curves.bump_labels, curves.spot_date)
     cache: Dict[str, list] = {}
