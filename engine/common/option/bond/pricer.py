@@ -40,17 +40,31 @@ class ForwardDuration(NamedTuple):
     compound_yield: float  # 先渡複利(%、小数3桁で切り捨て)
     dollar_duration: float  # DD = −dP/dy(額面100円、利回り1%あたり)
     modified_duration: float  # MD = DD / 先渡dirty × 100
-    dollar_convexity: float  # d²P/dy²(額面100円、利回り1%の2乗あたり。グリークスのガンマを金利に換えるのに使う)
+    dollar_convexity: float  # d²P/dy²(額面100円、利回り1%の2乗あたり)
 
 
 def forward_duration(bond: Jgb, forward_dirty: float, forward_settle: date) -> ForwardDuration:
     """F7・F8: 先渡dirtyに一致する半年複利(うるう日除き/365、受渡日起点)を小数3桁で切り捨て、
     その利回りでの −dP/dy を DD、DD/先渡dirty を MD とする(分母はレポで計算した先渡dirty)。
-    同じ利回りでの d²P/dy² も返す(F12。金利1bpの2乗あたりのガンマの2項目)。"""
+    同じ利回りでの d²P/dy² も返す。"""
     compound_yield = bond_compound_yield(bond, forward_dirty, forward_settle)
     dd = dollar_duration(bond, compound_yield, forward_settle)
     return ForwardDuration(compound_yield, dd, dd / forward_dirty * 100,
                            dollar_convexity(bond, compound_yield, forward_settle))
+
+
+class SpotDuration(NamedTuple):
+    dollar_duration: float  # DD = −dP/dy(額面100円、スポットの複利1%あたり)
+    dollar_convexity: float  # d²P/dy²(額面100円、スポットの複利1%の2乗あたり)
+
+
+def spot_duration(bond: Jgb, spot_dirty: float, spot_settle: date) -> SpotDuration:
+    """F12: グリークスのデルタ・ガンマを金利1bpに換えるのに使う、スポットのDDとd²P/dy²。
+    利回りはスポットの利含み単価に合う半年複利(スポット受渡日起点、切り捨てない)。PositionSheetの現物・現物オプション
+    (engine/position/bonds.py の dP・d2P)と同じ値(dP = −DD/100、d2P = d²P/dy²/10⁴)。"""
+    compound_yield = bond_compound_yield(bond, spot_dirty, spot_settle, truncate=False)
+    return SpotDuration(dollar_duration(bond, compound_yield, spot_settle),
+                        dollar_convexity(bond, compound_yield, spot_settle))
 
 
 def futures_option_duration(bond: Jgb, forward_dirty: float, delivery: date, risk_start: date) -> ForwardDuration:

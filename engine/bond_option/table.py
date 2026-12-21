@@ -10,7 +10,8 @@ Excelの式のまま残す。
 セルを手で上書きすれば、下流の式(とその先の表UDF)はその値で計算される。
 
   term_table        : [期間T](満期までの時間。engine/common/option/term.py。今日なら今の時刻で数える)
-  market_table      : [先渡複利, 先渡DD, 先渡MD, 先渡のd²P/dy², ノーマルvol(補間), message](F7・F8・F12・ボラの補間)
+  market_table      : [先渡複利, スポットDD, 先渡MD, スポットのd²P/dy², ノーマルvol(補間), message](F7・F8・F12・ボラの補間。
+                      スポットの2つはグリークスの換算、先渡MDは価格ボラに使う)
   itm_buy_write_table: [ストライク, message](F11。Strike basisが"ITMBW"の行だけ)
   range_forward_table: [解いた脚のストライク, message](RangeFwdシート。F14)
   premium_table     : [プレミアム(額面100円あたりの円), message](F10)
@@ -88,26 +89,31 @@ def term_table(bonds: Sequence, expiries: Sequence, trade_date: term.When,
 
 
 def market_table(
-    bonds: Sequence, coupons: Sequence, maturities: Sequence, forward_dirty: Sequence,
-    forward_settle: Sequence, expiries: Sequence, vol_rows: Sequence, trade_date: term.When,
+    bonds: Sequence, coupons: Sequence, maturities: Sequence, spot_dirty: Sequence, spot_settle: Sequence,
+    forward_dirty: Sequence, forward_settle: Sequence, expiries: Sequence, vol_rows: Sequence, trade_date: term.When,
     mode: str = term.CONTINUOUS_MODE,
 ) -> List[list]:
-    """行ごとの [先渡複利(%), 先渡DD, 先渡MD, 先渡のd²P/dy², ノーマルvol(bp/年、補間), message]。
+    """行ごとの [先渡複利(%), スポットDD, 先渡MD, スポットのd²P/dy², ノーマルvol(bp/年、補間), message]。
     銘柄が空欄の行は空欄。"""
     grid_errors: List[str] = []
     grid = _try(lambda: vol.build_grid([list(r) for r in (vol_rows or []) if r is not None], trade_date, mode),
                 grid_errors, "Vol")
     out = []
-    for code, coupon, maturity, dirty, settle, expiry in _rows(
-            bonds, coupons, maturities, forward_dirty, forward_settle, expiries):
+    for code, coupon, maturity, s_dirty, s_settle, dirty, settle, expiry in _rows(
+            bonds, coupons, maturities, spot_dirty, spot_settle, forward_dirty, forward_settle, expiries):
         if udf_common._is_blank(code):
             out.append([""] * 6)
             continue
         errors: List[str] = []
-        risk = _try(lambda: pricer.forward_duration(
-            bond.Jgb(as_number(coupon, "利率"), as_date(maturity, "償還日")),
-            as_number(dirty, "先渡dirty"), as_date(settle, "行使後の受渡日"),
-        ), errors, "Fwd risk")
+        jgb = _try(lambda: bond.Jgb(as_number(coupon, "利率"), as_date(maturity, "償還日")), errors, "Bond")
+        fwd = spot = ""
+        if jgb != "":
+            fwd = _try(lambda: pricer.forward_duration(
+                jgb, as_number(dirty, "先渡dirty"), as_date(settle, "行使後の受渡日"),
+            ), errors, "Fwd risk")
+            spot = _try(lambda: pricer.spot_duration(
+                jgb, as_number(s_dirty, "スポットdirty"), as_date(s_settle, "スポット受渡日"),
+            ), errors, "Spot risk")
         if grid_errors:
             normal = ""
             errors.extend(grid_errors)
@@ -115,8 +121,9 @@ def market_table(
             normal = _try(lambda: vol.grid_vol(grid, trade_date, as_date(expiry, "満期"), as_date(maturity, "償還日"),
                                                mode),
                           errors, "Vol")
-        row = list(risk) if risk != "" else ["", "", "", ""]
-        out.append(row + [normal, " / ".join(errors)])
+        out.append([fwd.compound_yield if fwd != "" else "", spot.dollar_duration if spot != "" else "",
+                    fwd.modified_duration if fwd != "" else "", spot.dollar_convexity if spot != "" else "",
+                    normal, " / ".join(errors)])
     return out
 
 

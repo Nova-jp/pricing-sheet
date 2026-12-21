@@ -131,8 +131,8 @@ Option!AH7 : "Strike + premium"
 Option!AI7 : "Quote text"
 Option!AJ7 : "Message"
 Option!AK7 : "Delta (%)"
-Option!AL7 : "Delta (mn JPY/bp)"
-Option!AM7 : "Gamma (mn JPY/bp^2)"
+Option!AL7 : "Delta (mn JPY/spot bp)"
+Option!AM7 : "Gamma (mn JPY/spot bp^2)"
 Option!AN7 : "Vega (mn JPY/normal vol bp)"
 Option!AO7 : "Theta (mn JPY/bd)"
 Option!AP7 : "Coupon (%)"
@@ -148,18 +148,18 @@ Option!AY7 : "Accrued (exercise)"
 Option!AZ7 : "Interim coupons (fwd value)"
 Option!BA7 : "Fwd dirty"
 Option!BB7 : "Fwd yield comp (%)"
-Option!BC7 : "Fwd DD"
+Option!BC7 : "Spot DD"
 Option!BD7 : "Fwd MD"
-Option!BE7 : "Fwd convexity (per 1%^2)"
+Option!BE7 : "Spot convexity (per 1%^2)"
 Option!BF7 : "Normal vol interpolated (bp/yr)"
 Option!BG7 : "Bond HV (bp/day)"
 Option!BH7 : "Swap HV (bp/day)"
 Option!BI7 : "HV from"
 Option!BJ7 : "HV to"
 Option!BL7 : "Fwd yield comp"
-Option!BM7 : "Fwd DD"
+Option!BM7 : "Spot DD"
 Option!BN7 : "Fwd MD"
-Option!BO7 : "Fwd convexity"
+Option!BO7 : "Spot convexity"
 Option!BP7 : "Normal vol"
 Option!BQ7 : "Message"
 Option!BR7 : "ITMBW strike"
@@ -231,7 +231,7 @@ Option!BG8:BG107 = IF($B8="","",IF($CA8="",NA(),$CA8))
 Option!BH8:BH107 = IF($B8="","",IF($CB8="",NA(),$CB8))
 Option!BI8:BI107 = IF($B8="","",IF($CE8="",NA(),$CE8))
 Option!BJ8:BJ107 = IF($B8="","",IF($CF8="",NA(),$CF8))
-Option!BL8 = OptionMarketTable($B$8:$B$107,$AP$8:$AP$107,$AQ$8:$AQ$107,$BA$8:$BA$107,$AV$8:$AV$107,$D$8:$D$107,ANCHORARRAY($CJ$3),TimeDecay,TradeDate)
+Option!BL8 = OptionMarketTable($B$8:$B$107,$AP$8:$AP$107,$AQ$8:$AQ$107,$I$8:$I$107+$AX$8:$AX$107,$AU$8:$AU$107,$BA$8:$BA$107,$AV$8:$AV$107,$D$8:$D$107,ANCHORARRAY($CJ$3),TimeDecay,TradeDate)
 Option!BR8 = ItmBuyWriteTable($T$8:$T$107,$R$8:$R$107,$I$8:$I$107,$AE$8:$AE$107,$AW$8:$AW$107)
 Option!BT8 = PremiumTable($AT$8:$AT$107,$R$8:$R$107,$U$8:$U$107,$AE$8:$AE$107,$AW$8:$AW$107)
 Option!BV8 = GreeksTable($AT$8:$AT$107,$R$8:$R$107,$U$8:$U$107,$AE$8:$AE$107,$AW$8:$AW$107)
@@ -396,8 +396,8 @@ RangeFwd!AR7 : "Net received (JPY)"
 RangeFwd!AS7 : "Quote text"
 RangeFwd!AT7 : "Message"
 RangeFwd!AU7 : "Delta (%)"
-RangeFwd!AV7 : "Delta (mn JPY/bp)"
-RangeFwd!AW7 : "Gamma (mn JPY/bp^2)"
+RangeFwd!AV7 : "Delta (mn JPY/spot bp)"
+RangeFwd!AW7 : "Gamma (mn JPY/spot bp^2)"
 RangeFwd!AX7 : "Vega (mn JPY/normal vol bp)"
 RangeFwd!AY7 : "Theta (mn JPY/bd)"
 RangeFwd!AZ7 : "Coupon (%)"
@@ -412,9 +412,9 @@ RangeFwd!BH7 : "Accrued (exercise)"
 RangeFwd!BI7 : "Interim coupons (fwd value)"
 RangeFwd!BJ7 : "Fwd dirty"
 RangeFwd!BK7 : "Fwd yield comp (%)"
-RangeFwd!BL7 : "Fwd DD"
+RangeFwd!BL7 : "Spot DD"
 RangeFwd!BM7 : "Fwd MD"
-RangeFwd!BN7 : "Fwd convexity (per 1%^2)"
+RangeFwd!BN7 : "Spot convexity (per 1%^2)"
 RangeFwd!BO7 : "Normal vol interpolated (bp/yr)"
 RangeFwd!BP7 : "Bond HV (bp/day)"
 RangeFwd!BQ7 : "Swap HV (bp/day)"
@@ -422,9 +422,9 @@ RangeFwd!BR7 : "HV from"
 RangeFwd!BS7 : "HV to"
 RangeFwd!BT7 : "Fixed-leg strike"
 RangeFwd!BV7 : "Fwd yield comp"
-RangeFwd!BW7 : "Fwd DD"
+RangeFwd!BW7 : "Spot DD"
 RangeFwd!BX7 : "Fwd MD"
-RangeFwd!BY7 : "Fwd convexity"
+RangeFwd!BY7 : "Spot convexity"
 RangeFwd!BZ7 : "Normal vol"
 RangeFwd!CA7 : "Message"
 RangeFwd!CB7 : "Solved strike"
@@ -506,7 +506,7 @@ RangeFwd!BQ8:BQ107 = IF($B8="","",IF($CS8="",NA(),$CS8))
 RangeFwd!BR8:BR107 = IF($B8="","",IF($CV8="",NA(),$CV8))
 RangeFwd!BS8:BS107 = IF($B8="","",IF($CW8="",NA(),$CW8))
 RangeFwd!BT8:BT107 = IF($B8="","",IF(LEFT($U8,5)="Error",NA(),OPT_STRIKE($U8,$M8:$R8,$AZ8,$BA8,$BE8,$H8,$S8,$T8,$G8)))
-RangeFwd!BV8 = OptionMarketTable($B$8:$B$107,$AZ$8:$AZ$107,$BA$8:$BA$107,$BJ$8:$BJ$107,$BE$8:$BE$107,$C$8:$C$107,ANCHORARRAY(Option!$CJ$3),TimeDecay,TradeDate)
+RangeFwd!BV8 = OptionMarketTable($B$8:$B$107,$AZ$8:$AZ$107,$BA$8:$BA$107,$H$8:$H$107+$BG$8:$BG$107,$BD$8:$BD$107,$BJ$8:$BJ$107,$BE$8:$BE$107,$C$8:$C$107,ANCHORARRAY(Option!$CJ$3),TimeDecay,TradeDate)
 RangeFwd!CB8 = RangeForwardTable($B$8:$B$107,$K$8:$K$107,$BT$8:$BT$107,$S$8:$S$107,$AH$8:$AH$107,$AN$8:$AN$107,$BF$8:$BF$107,$L$8:$L$107/100)
 RangeFwd!CD8 = PremiumTable(IF($B$8:$B$107="","","Call"),$S$8:$S$107,$V$8:$V$107,$AH$8:$AH$107,$BF$8:$BF$107)
 RangeFwd!CF8 = PremiumTable(IF($B$8:$B$107="","","Put"),$S$8:$S$107,$X$8:$X$107,$AN$8:$AN$107,$BF$8:$BF$107)
