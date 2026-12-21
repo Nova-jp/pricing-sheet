@@ -180,8 +180,8 @@ def PosBusinessDays(start_date, end_date=None) -> int:
 
 @xw.func
 def PosExpiryCutoff(trade_date, days):
-    """満期が近いとしてCloseから外すオプションの境目の日付 = 取引日の days 営業日後(ql.Japan。0なら取引日)。
-    満期(行使日・取引最終日)がこの日以前で基準日より後のオプションは、CloseのリスクとPLから外してExpiryシートで見る。"""
+    """満期が近いとしてPositionのNearで見るオプションの境目の日付 = 取引日の days 営業日後(ql.Japan。0なら取引日)。
+    満期(行使日・取引最終日)がこの日以前で基準日より後のオプションは、引けの分をResidual・Gammaから引き、Positionの一覧の判定で見る。"""
     d = _to_date(trade_date)
     if d is None:
         raise ValueError("取引日を入れてください(ControlのTradeDate)")
@@ -195,7 +195,7 @@ def PosExpiryCutoff(trade_date, days):
 @xw.arg("dates", ndim=1)
 def PosBusinessDaysTo(trade_date, dates) -> List[list]:
     """取引日から各日付までの営業日数(ql.Japan、取引日 = 0・翌営業日 = 1。日付が取引日より前なら負)。
-    空欄の行は空欄。Expiryシートの満期までの残り日数。"""
+    空欄の行は空欄。Optionsシートの満期までの残り日数。"""
     d = _to_date(trade_date)
     if d is None:
         raise ValueError("取引日を入れてください(ControlのTradeDate)")
@@ -615,7 +615,7 @@ def PosFutContracts(base_date, repo) -> List[list]:
     """
     長期国債先物の限月ごとの1枚あたりのデルタの材料 [Contract, Delivery, Futures, CTD, CF, dP, Message]
     (見出し行 + 2行。基準日の翌営業日の期近とその次、基準日の引け。engine/position/futures.py の contract_rows)。
-    1枚あたりのデルタ(百万円/bp)= dP / CF はシートの式(PositionのA42、先物のMoveのbpへの換算)。
+    1枚あたりのデルタ(百万円/bp)= dP / CF はシートの式(PositionのA47、先物のMoveのbpへの換算)。
     CTDは基準日のネットベーシス最小の銘柄(先物オプションと同じ決め方、日中は選び直さない)。repo: レポ(%、SetupのJ7)。
     """
     d = _base_date(base_date)
@@ -782,7 +782,7 @@ def PosSwaptionPillarDeltas(starts, ends, pillars, real_time_range, base_date) -
 @xw.arg("pillars", ndim=1)
 def PosBondOptPillars(codes, real_time_range, base_date, pillars=None) -> List[list]:
     """現物オプションの行ごとの [Pillar, dP](見出し行つき)。原資産の銘柄を載せるピラーと、額面100円あたりの
-    複利1bpの単価の変化(基準日のDB、PosBondRiskGridと同じ値)。Expiryシートの行使されたときのデルタ・
+    複利1bpの単価の変化(基準日のDB、PosBondRiskGridと同じ値)。満期が近い行の行使されたときのデルタ・
     ストライクまでの距離(bp)に使う。銘柄が空欄の行は空欄、エラーの行はPillarの列にメッセージ。
     pillars: グリッドのピラーの並び(省略可)。渡すと、並びに無いテナー(4M等)を長さがそれ以上で一番短いピラーに
     まとめた名前にする(engine/position/pillars.py)。省略するとカーブのテナーのまま。"""
