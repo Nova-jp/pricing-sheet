@@ -1,14 +1,14 @@
 """
-現物(JGB)のポジションのデルタ・ガンマ(修正デュレーション・コンベクシティ。カーブはバンプしない)。
+現物(JGB)のポジションのデルタ(修正デュレーション。カーブはバンプしない)。
 
 ■ 方法(ユーザーと決定、2026-11-10)
   1. 銘柄の単利(会社の引け値・約定の単利、空欄ならDBの引け値)から、スポット受渡(T+1)の利含み単価 P を出す。
      DBに無い新発債は data/new_issues.toml の銘柄情報を使い、発行日が T+1 より後なら発行日に受け渡す
      (engine/common/new_issues.py)。引け値はDBとファイル(WIの引け等)の新しいほう。
-  2. P に合う半年複利 y(切り捨てない。ASW・現物オプションと同じ複利の規約)での修正デュレーション MD と
-     コンベクシティ C(QuantLibの BondFunctions)を出す。
-  3. 額面100円あたりの複利1bpの単価の変化 dP = −MD × P × 1bp、2階 d2P = C × P × 1bp²。
-     デルタ = dP × 額面 / 100、ガンマ = d2P × 額面 / 100。単価を掛けるのは、MDが「価格の何%動くか」の比率で
+  2. P に合う半年複利 y(切り捨てない。ASW・現物オプションと同じ複利の規約)での修正デュレーション MD
+     (QuantLibの BondFunctions)を出す。
+  3. 額面100円あたりの複利1bpの単価の変化 dP = −MD × P × 1bp。
+     デルタ = dP × 額面 / 100。単価を掛けるのは、MDが「価格の何%動くか」の比率で
      円にするには価格が要るため(額面だけだと単価の低い銘柄で大きくずれる。JX68で約2倍)。
   4. 按分はしない。満期が入る区間の長いほうのピラーに全部載せる(残存2.6年 → 2Yと3Yの間なので3Y)。
      ピラーの日付 = スワップのスポット日 + テナー(休日調整前)、満期がピラーの日付と同じ日ならそのピラー。
@@ -16,8 +16,9 @@
   Moveはスワップのピラーの動き(Positionシート)をそのまま掛ける(JGBのリアルタイムが無いため。ユーザー了承)。
 
 ■ 単位・符号
-  額面は百万円(ロング=プラス)、デルタは百万円/bp、ガンマは百万円/bp²(金利が上がったときのPVの変化。
-  現物のロングはデルタがマイナス、ガンマがプラス)。
+  額面は百万円(ロング=プラス)、デルタは百万円/bp(金利が上がったときのPVの変化。
+  現物のロングはマイナス)。
+  コンベクシティは持たない(ブックのガンマはオプションだけ。2026-12-21、ユーザー指示。スワップ・先物も同じ)。
 """
 
 import re
@@ -54,12 +55,9 @@ class BondRisk(NamedTuple):
     dirty: float
     compound_yield: float  # 半年複利(%、切り捨てない)
     modified_duration: float
-    convexity: float
     dp: float  # 額面100円あたりの複利1bpの単価の変化(円/bp)
-    d2p: float  # 同じく2階(円/bp²)
     face: float  # 百万円
     delta: float  # 百万円/bp
-    gamma: float  # 百万円/bp²
 
 
 def jgb_code(instrument_id) -> str:
@@ -72,18 +70,17 @@ def jgb_code(instrument_id) -> str:
 
 
 def _yield_risk(jgb: bond.Jgb, dirty: float, settle: date):
-    """利含み単価 dirty での (半年複利%, MD, コンベクシティ)。日数はうるう日除き/365(bond.compound_yieldと同じ)。"""
+    """利含み単価 dirty での (半年複利%, MD)。日数はうるう日除き/365(bond.compound_yieldと同じ)。"""
     y = bond.compound_yield(jgb, dirty, settle, truncate=False)
     qb = bond.ql_bond(jgb, "no_leap")
     rate = ql.InterestRate(y / 100, bond.NO_LEAP, ql.Compounded, ql.Semiannual)
     qd = ql.Date.from_date(settle)
     md = ql.BondFunctions.duration(qb, rate, ql.Duration.Modified, qd)
-    cx = ql.BondFunctions.convexity(qb, rate, qd)
-    return y, md, cx
+    return y, md
 
 
 def bond_risk(store, position: BondPosition, valuation_date: date, issues=None) -> BondRisk:
-    """1銘柄のデルタ・ガンマ。store: 銘柄情報・引け値を読むヒストリカルDB(開いたもの)。
+    """1銘柄のデルタ。store: 銘柄情報・引け値を読むヒストリカルDB(開いたもの)。
     issues: new_issues.load() の結果(DBに無い新発債。省略時は読む)。"""
     code = position.code.strip().upper()
     issues = new_issues.load() if issues is None else issues
@@ -103,12 +100,11 @@ def bond_risk(store, position: BondPosition, valuation_date: date, issues=None) 
         raise ValueError(f"{code}は受渡日{settle}までに償還します")
     clean = bond.price_from_simple_yield(jgb, simple_yield, settle)
     dirty = clean + bond.accrued_interest(jgb, settle)
-    y, md, cx = _yield_risk(jgb, dirty, settle)
+    y, md = _yield_risk(jgb, dirty, settle)
     dp = -md * dirty * BP
-    d2p = cx * dirty * BP * BP
     face = position.face
-    return BondRisk(code, info.coupon, info.maturity, simple_yield, close_date, clean, dirty, y, md, cx,
-                    dp, d2p, face, dp * face / 100.0, d2p * face / 100.0)
+    return BondRisk(code, info.coupon, info.maturity, simple_yield, close_date, clean, dirty, y, md,
+                    dp, face, dp * face / 100.0)
 
 
 def pillar_dates(labels: Sequence[str], spot: date) -> List[tuple]:
@@ -155,5 +151,5 @@ def bond_risks(store, positions: Sequence[Optional[BondPosition]], valuation_dat
 
 
 def on_pillar(value: float, label: str) -> Dict[str, float]:
-    """1つのピラーだけに載せたデルタ・ガンマの辞書(キーは小文字のラベル。udf._deltas_rowと同じ)。"""
+    """1つのピラーだけに載せたデルタの辞書(キーは小文字のラベル。udf._deltas_rowと同じ)。"""
     return {label.lower(): value}

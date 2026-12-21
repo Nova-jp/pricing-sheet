@@ -190,7 +190,7 @@ engine/
   fut/             # SwapAnalysis.xlsm固有の長期国債先物(つなぎ足・CTDのベーシスのヒストリカル・限月の重ね合わせ)
   boj/             # SwapAnalysis.xlsm固有のBOJ会合スワップとスポットのずれ(spot_curve.pyは配布用BojSpotCurve.xlsxの参照実装)
   bond_option/     # BondOption.xlsm固有の現物オプションの表UDF(計算の部品は common/option/bond/)
-  position/        # PositionSheet.xlsm固有のポジション・リスク管理(会社のリスクの抽出+日中の取引のデルタ・ガンマ+現物オプションのグリークス+国債先物オプション+Fwdのスポット換算+現物のカーブとデルタの矢印)
+  position/        # PositionSheet.xlsm固有のポジション・リスク管理(会社のリスクの抽出+日中の取引のデルタ+現物オプションのグリークス+国債先物オプション+Fwdのスポット換算+現物のカーブとデルタの矢印)
   live_screen/     # LiveScreen.xlsm固有のリアルタイムの画面(スポットの日付・日数の調整幅・プレミアム→σ√T。自動計算+RtGet)
   fut_option/      # FutOption.xlsm固有の国債先物オプションの板と約定のグリークス(board/udf。自動計算+RtGet、約定はLSEGのティック)
 ```
@@ -229,7 +229,7 @@ engine/
 | `option/term.py` | 満期までの時間(スワップション・現物オプションで共通)。モード`Continuous`(既定、下の数え方)と`Daily`(今日の翌営業日から満期日までの営業日数・時刻を見ない)をブックの`TimeDecay`で選ぶ。Continuous: 満期日の15時に0。日付なら引け時点(取引日から満期日の前日までの営業日数)、時刻(ライブ)なら日中の残りも`option_time.toml`の時間帯(イブニング1:日中2)で数える(理由は[decisions.md](decisions.md))。満期日の当日は T = 0(本源的価値。満期を過ぎたらエラー)。年率の日数252、期間T、セータの1営業日。volの換算・ボラの格子の補間・現物オプションのT(BondOptionの`OptionTermTable`・PositionSheet)が全てここを使う |
 | `option/swaption/convert.py` | スワップションのATMプレミアム(Tradition、ATMストラドルのフォワード・プレミアム bp)→ 営業日ベースのノーマルvol(bp/年)。原資産のフォワード・スワップの年金とフォワードから`ql.bachelierBlackFormulaImpliedVol`でσ√Tを求め、満期までの営業日数(当日を含む)で割って×√252。契約は`underlying`の1か所(満期日=取引日+満期(Following)、起算日=満期日+2営業日=スワップのスポットと同じT+2)。暦日ベースへの掛け目`calendar_factor`(PositionSheetのVol moveだけが使う)。朝バッチの⑦⑧・フィード・`VolFwdLive`が使い、BondOptionの補間も同じ満期日・営業日数を使う |
 | `option/swaption/forward.py` | スワップションの原資産のFwd(DBの`swaption_forwards`)を日次カーブから計算する(朝バッチの⑧)。日付×格子の全銘柄ごとに、契約(`convert.underlying`)の日付・営業日数・Fwd(%)・年金と、同じ契約を前の日付のカーブで評価したFwd(`forward_prev`、日次変化=ロールダウンを含まない)。入力(計算方法・その日と前の日付のカーブの入力ハッシュ・銘柄)が変わった日だけ計算する(全日付で約1分、以後は1日0.1秒程度) |
-| `option/bond/` | 国債店頭オプションの部品(BondOptionとPositionSheetが使う): `pricer.py`(先渡MD・コンベクシティ・期間・Black式とグリークス・ITMバイライトとレンジフォワードのストライク)、`vol.py`(スワップションのボラの格子からの補間)、`hv.py`(現物とスワップのHVの比、Vol ratio)。式は[bond_option.md](bond_option.md) |
+| `option/bond/` | 国債店頭オプションの部品(BondOptionとPositionSheetが使う): `pricer.py`(先渡MD・スポットDD・期間・Black式とグリークス・ITMバイライトとレンジフォワードのストライク)、`vol.py`(スワップションのボラの格子からの補間)、`hv.py`(現物とスワップのHVの比、Vol ratio)。式は[bond_option.md](bond_option.md) |
 | `do_spread_source.py` | LSEG(Python API)からTraditionのDTIBOR vs TONAのスプレッド(`JPYSB{1,3,6}DTO{テナー}S=TRDT`、bp)の日中の履歴(tick)を取り、各日の15:00 JST以前の最後のBID/ASKのミッドを引けの代わりにする(ティックの無い日は前の値を持ち越す。Traditionに15時の確定値が無いため。会社の引けを取り込んだら置き換える)。Positionのピラー→テナーの対応(`tenor_of_pillar`、1年未満は無し)も持つ。朝バッチの⑩が使う |
 | `swaption_source.py` | LSEG(Python API)からTraditionのプレミアムのヒストリカル(`JPY{満期}{原資産}TOATM=TRDT`の`FWPM_OCPHM`・`ATM_STRIKE`、2022-01-12〜)を取得する。格子は満期13本(2M・6Y・8Y・9Yは使わない)×原資産13本(1Y〜10Y・15Y・20Y・30Y。満期+原資産が40年を超える15Yx30Y・20Yx30Yは除く)(`in_grid`、フィードも同じ規則)。DBに無い銘柄(格子に足した銘柄)は最初の日から取る。朝バッチの⑥が使う |
 | `history.py` | DBを日付×銘柄の表で読む。swap=`quotes`(生ミッド、M1〜M8を含む全テナー)+`fixings`(O/N=その日のTONA実績)、vol=`vol_quotes`(満期x原資産)、swap_jgb=swap+`jgb_tenor_yields`(JGB2Y〜JGB40Y)。日本の営業日のみ。DBの更新時刻が変わるまでプロセス内にキャッシュ(PCA用。SwapAnalysisが使う) |

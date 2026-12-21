@@ -64,26 +64,25 @@ class ContractAndVolTest(unittest.TestCase):
         self.assertEqual(futures_options.vol_rows("Call", 128.0, [128.0], [0.4], [0.5], 0), [[None, None]])
 
     def test_risk_from_expiry(self):
-        """CTDのDD等: 利回りは先物の受渡日起点の先渡複利、DD・MD・CXはその利回りのまま取引最終日の翌営業日起点。"""
+        """CTDのDD等: 利回りは先物の受渡日起点の先渡複利、DD・MDはその利回りのまま取引最終日の翌営業日起点。"""
         jgb = pricer.Jgb(COUPON, MATURITY)
         dirty = DIRTY
-        y, dd, md, cx = udf._risk(COUPON, MATURITY, dirty, DELIVERY, RISK_START)
+        y, dd, md = udf._risk(COUPON, MATURITY, dirty, DELIVERY, RISK_START)
         at_delivery = pricer.forward_duration(jgb, dirty, DELIVERY)
         self.assertEqual(y, at_delivery.compound_yield)  # 利回りは受渡日起点のまま
         self.assertAlmostEqual(dd, pricer.dollar_duration(jgb, y, RISK_START), places=12)
         self.assertAlmostEqual(md, dd / pricer.dirty_price(jgb, y, RISK_START) * 100, places=12)
-        self.assertAlmostEqual(cx, pricer.dollar_convexity(jgb, y, RISK_START), places=12)
         self.assertGreater(dd, at_delivery.dollar_duration)  # 起点が早いぶん長い
-        # 起点を受渡日にすれば利回り・DD・CXは現物オプションと同じ forward_duration(MDの分母は切り捨てた利回りでの単価)
+        # 起点を受渡日にすれば利回り・DDは現物オプションと同じ forward_duration(MDの分母は切り捨てた利回りでの単価)
         same = udf._risk(COUPON, MATURITY, dirty, DELIVERY, DELIVERY)
-        self.assertEqual([same[0], same[1], same[3]],
-                         [at_delivery.compound_yield, at_delivery.dollar_duration, at_delivery.dollar_convexity])
+        self.assertEqual([same[0], same[1]],
+                         [at_delivery.compound_yield, at_delivery.dollar_duration])
         self.assertAlmostEqual(same[2], at_delivery.modified_duration, places=3)
         with self.assertRaisesRegex(ValueError, "リスクの起点"):
             udf._risk(COUPON, MATURITY, dirty, DELIVERY, "")
 
     def test_board(self):
-        """板1つを1回で: 行ごとのコール・プットの Bid・Askのボラと、1行目だけの [Bus days, Fwd yield, DD, MD, CX]。
+        """板1つを1回で: 行ごとのコール・プットの Bid・Askのボラと、1行目だけの [Bus days, Fwd yield, DD, MD]。
         今の時刻で残りの期間を数え、取引日は今日だけ。"""
         now = datetime(2026, 12, 14, 10, 0)
         days = term.remaining_days(now, EXPIRY)
@@ -96,14 +95,14 @@ class ContractAndVolTest(unittest.TestCase):
             out = udf.FutOptBoard(128.1, strikes, cb, ["", 0.5, ""], [0.3, "", ""], pa, COUPON, MATURITY, DIRTY,
                                   DELIVERY, RISK_START, EXPIRY, "Continuous", now.date())
             self.assertEqual(len(out), 3)
-            self.assertTrue(all(len(r) == 9 for r in out))
+            self.assertTrue(all(len(r) == 8 for r in out))
             self.assertAlmostEqual(out[0][0], 2.8, places=6)
             self.assertEqual(out[0][1], "")  # Askが無い
             self.assertAlmostEqual(out[1][3], 3.0, places=6)
             self.assertEqual(out[2][:4], ["", "", "", ""])  # ストライクが空欄
             risk = udf._risk(COUPON, MATURITY, DIRTY, DELIVERY, RISK_START)
             self.assertEqual(out[0][4:], [days, *risk])
-            self.assertEqual(out[1][4:], [""] * 5)  # 板で1つの値は1行目だけ
+            self.assertEqual(out[1][4:], [""] * 4)  # 板で1つの値は1行目だけ
             with self.assertRaisesRegex(ValueError, "今日にしてください"):
                 udf.FutOptBoard(128.1, strikes, cb, cb, pa, pa, COUPON, MATURITY, DIRTY, DELIVERY, RISK_START,
                                 EXPIRY, "Continuous", date(2026, 12, 11))
@@ -138,7 +137,7 @@ class ContractAndVolTest(unittest.TestCase):
             row = udf.FutOptBoard(*args, "Daily", on_expiry.date())[0]
             self.assertEqual(row[4], 0)  # 取引最終日は0
             self.assertEqual(row[:4], ["", "", "", ""])  # ボラは逆算できないので空欄(エラーにしない)
-            self.assertEqual(row[5:], outs[0][0][5:])  # 先渡複利・DD・MD・CXはそのまま
+            self.assertEqual(row[5:], outs[0][0][5:])  # 先渡複利・DD・MDはそのまま
             for bad in ("", "Session"):
                 with self.subTest(time_decay=bad), self.assertRaisesRegex(ValueError, "TimeDecay"):
                     udf.FutOptBoard(*args, bad, on_expiry.date())
@@ -151,10 +150,10 @@ class ContractAndVolTest(unittest.TestCase):
                 mock.patch.object(udf_common, "_now", return_value=now):
             out = udf.FutOptTradeRisk(["P"], [127.5], [prem], [128.2], [COUPON], [MATURITY], [DIRTY], [DELIVERY],
                                       [RISK_START], [EXPIRY], "Daily", now.date())
-        self.assertAlmostEqual(out[0][4], 4.0, places=8)  # 同じ日数で作ったプレミアムを同じボラで再現
-        self.assertEqual(out[0][9], 10)
-        ref = pricer.black_greeks("Put", 128.2, 127.5, out[0][4], t)
-        self.assertEqual(out[0][8], ref.theta)  # セータの1営業日も同じ T から
+        self.assertAlmostEqual(out[0][3], 4.0, places=8)  # 同じ日数で作ったプレミアムを同じボラで再現
+        self.assertEqual(out[0][8], 10)
+        ref = pricer.black_greeks("Put", 128.2, 127.5, out[0][3], t)
+        self.assertEqual(out[0][7], ref.theta)  # セータの1営業日も同じ T から
 
     def test_trade_risk_on_the_expiry_day(self):
         """取引最終日の当日(Daily は0日)はエラーにせず、ボラは空欄・グリークスは本源的価値のもの。"""
@@ -165,10 +164,10 @@ class ContractAndVolTest(unittest.TestCase):
                                       [MATURITY] * 2, [DIRTY] * 2, [DELIVERY] * 2, [RISK_START] * 2, [EXPIRY] * 2,
                                       "Daily", on_expiry.date())
         itm_put, otm_call = out
-        self.assertEqual(itm_put[4], "")  # Price vol
-        self.assertEqual(itm_put[5:10], [-1.0, 0.0, 0.0, 0.0, 0])  # デルタ・ガンマ・ベガ・セータ・Bus days
-        self.assertEqual(otm_call[5:9], [0.0, 0.0, 0.0, 0.0])
-        self.assertEqual(itm_put[10], futures_options.EXPIRY_DAY_MESSAGE)
+        self.assertEqual(itm_put[3], "")  # Price vol
+        self.assertEqual(itm_put[4:9], [-1.0, 0.0, 0.0, 0.0, 0])  # デルタ・ガンマ・ベガ・セータ・Bus days
+        self.assertEqual(otm_call[4:8], [0.0, 0.0, 0.0, 0.0])
+        self.assertEqual(itm_put[9], futures_options.EXPIRY_DAY_MESSAGE)
 
 
 class RepoAndCtdTest(unittest.TestCase):
@@ -252,7 +251,7 @@ class RepoAndCtdTest(unittest.TestCase):
 
 class TradeRiskTest(unittest.TestCase):
     def test_trade_rows(self):
-        """約定の行を1回で: [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta, Bus days, Message]。
+        """約定の行を1回で: [Fwd yield, DD, MD, Price vol, Delta, Gamma, Vega, Theta, Bus days, Message]。
         空欄の行は空欄、計算できない行は空欄にして Message に理由。"""
         now = datetime(2026, 12, 14, 10, 0)
         days = term.remaining_days(now, EXPIRY)
@@ -267,16 +266,16 @@ class TradeRiskTest(unittest.TestCase):
         self.assertEqual(len(out), 4)
         self.assertTrue(all(len(r) == futures_options.TRADE_COLUMNS for r in out))
         risk = udf._risk(COUPON, MATURITY, DIRTY, DELIVERY, RISK_START)
-        self.assertEqual(out[0][:4], list(risk))
-        vol = out[0][4]
+        self.assertEqual(out[0][:3], list(risk))
+        vol = out[0][3]
         self.assertAlmostEqual(vol, 4.5, places=6)
         ref = pricer.black_greeks("Put", 128.10, 128.0, vol, t)
-        self.assertEqual(out[0][5:9], [ref.delta, ref.gamma, ref.vega, ref.theta])
-        self.assertEqual(out[0][9:], [days, ""])
-        self.assertEqual(out[1], [""] * 11)  # 入力の無い行
-        self.assertEqual(out[2][:10], [""] * 10)  # 本源的価値 1.1 以下
-        self.assertNotEqual(out[2][10], "")
-        self.assertIsInstance(out[3][4], float)
+        self.assertEqual(out[0][4:8], [ref.delta, ref.gamma, ref.vega, ref.theta])
+        self.assertEqual(out[0][8:], [days, ""])
+        self.assertEqual(out[1], [""] * 10)  # 入力の無い行
+        self.assertEqual(out[2][:9], [""] * 9)  # 本源的価値 1.1 以下
+        self.assertNotEqual(out[2][9], "")
+        self.assertIsInstance(out[3][3], float)
         with mock.patch.object(udf_common, "_today", return_value=now.date()), \
                 self.assertRaisesRegex(ValueError, "行数"):
             udf.FutOptTradeRisk(["C"], [128.0, 129.0], [0.3], [128.1], [COUPON], [MATURITY], [DIRTY], [DELIVERY],

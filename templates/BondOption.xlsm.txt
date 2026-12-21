@@ -16,7 +16,7 @@ name JGB_YEARS = LAMBDA(a,m,LET(y,SEQUENCE(YEAR(m)-YEAR(a)+1,1,YEAR(a)),d,DATE(y
 name JGB_YIELD = LAMBDA(c,p,a,m,LET(n,JGB_YEARS(a,m),ROUNDDOWN(ROUND((c+(100-p)/n)/p*100,9),3)))
 name OPT_BP_VOL = LAMBDA(base,nov,bov,pov,md,IF(pov<>"",pov*100/(SQRT(252)*md),IF(bov<>"",bov,IF(nov<>"",nov,base)/SQRT(VolDays))))
 name OPT_DELTA_MN = LAMBDA(d,dd,n,-d*dd*n/100)
-name OPT_GAMMA_MN = LAMBDA(g,d,dd,cx,n,(g*(dd/100)^2+d*cx/10000)*n)
+name OPT_GAMMA_MN = LAMBDA(g,dd,n,g*(dd/100)^2*n)
 name OPT_NORMAL_VOL = LAMBDA(base,nov,bov,pov,bp,IF(OR(pov<>"",bov<>""),bp*SQRT(VolDays),IF(nov<>"",nov,base)))
 name OPT_PRICE_VOL = LAMBDA(pov,bp,md,IF(pov<>"",pov,bp*SQRT(252)*md/100))
 name OPT_RATIO = LAMBDA(ov,calc,IF(ov<>"",ov,IF(calc="",NA(),calc)))
@@ -150,18 +150,16 @@ Option!BA7 : "Fwd dirty"
 Option!BB7 : "Fwd yield comp (%)"
 Option!BC7 : "Spot DD"
 Option!BD7 : "Fwd MD"
-Option!BE7 : "Spot convexity (per 1%^2)"
-Option!BF7 : "Normal vol interpolated (bp/yr)"
-Option!BG7 : "Bond HV (bp/day)"
-Option!BH7 : "Swap HV (bp/day)"
-Option!BI7 : "HV from"
-Option!BJ7 : "HV to"
+Option!BE7 : "Normal vol interpolated (bp/yr)"
+Option!BF7 : "Bond HV (bp/day)"
+Option!BG7 : "Swap HV (bp/day)"
+Option!BH7 : "HV from"
+Option!BI7 : "HV to"
 Option!BL7 : "Fwd yield comp"
 Option!BM7 : "Spot DD"
 Option!BN7 : "Fwd MD"
-Option!BO7 : "Spot convexity"
-Option!BP7 : "Normal vol"
-Option!BQ7 : "Message"
+Option!BO7 : "Normal vol"
+Option!BP7 : "Message"
 Option!BR7 : "ITMBW strike"
 Option!BS7 : "Message"
 Option!BT7 : "Premium (JPY/100)"
@@ -194,7 +192,7 @@ Option!S8:S107 = IF($B8="","",JGB_YIELD($AP8,$R8,$AV8,$AQ8))
 Option!T8:T107 = IF($B8="","",IF($C8="ITMBW",IF(COUNTA($L8:$Q8)=0,"ITMBW","Error: ITMBW takes no strike input"),OPT_STRIKE_BASIS($L8:$Q8)))
 Option!U8:U107 = IF($B8="","",IF($T8="ITMBW",IF($BR8="",NA(),$BR8),OPT_STRIKE($T8,$L8:$Q8,$AP8,$AQ8,$AV8,$I8,$R8,$S8,$H8)))
 Option!V8:V107 = IF($B8="","",JGB_YIELD($AP8,$U8,$AV8,$AQ8))
-Option!W8:W107 = IF($B8="","",$BF8)
+Option!W8:W107 = IF($B8="","",$BE8)
 Option!Y8:Y107 = IF($B8="","",OPT_RATIO($X8,$CC8))
 Option!AA8:AA107 = IF($B8="","",OPT_NORMAL_VOL($W8*$Y8,$Z8,$AB8,$AD8,$AC8))
 Option!AC8:AC107 = IF($B8="","",OPT_BP_VOL($W8*$Y8,$Z8,$AB8,$AD8,$BD8))
@@ -204,10 +202,10 @@ Option!AF8:AF107 = IF($B8="","",IF($BT8="",NA(),$BT8*100))
 Option!AG8:AG107 = IF(OR($B8="",$F8=""),"",$AF8*$F8*10000)
 Option!AH8:AH107 = IF($B8="","",$U8+$AF8/100)
 Option!AI8:AI107 = IF($B8="","",IFERROR(TEXTJOIN(" ",TRUE,$C8,$B8,TEXT($D8,"yyyy-mm-dd"),TEXT(ROUND(N($G8),1),"+0.0;-0.0;0"),TEXT($AE8,"0.0")&"%",TEXT($AF8,"0.0")&"c"),""))
-Option!AJ8:AJ107 = IF($B8="","",TEXTJOIN(" / ",TRUE,IF(ISTEXT($K8),$K8,""),IF(LEFT($T8,5)="Error",$T8,""),$BQ8,$BS8,$BU8,$CG8,$BZ8))
+Option!AJ8:AJ107 = IF($B8="","",TEXTJOIN(" / ",TRUE,IF(ISTEXT($K8),$K8,""),IF(LEFT($T8,5)="Error",$T8,""),$BP8,$BS8,$BU8,$CG8,$BZ8))
 Option!AK8:AK107 = IF($B8="","",IF($BV8="",NA(),$BV8*100))
 Option!AL8:AL107 = IF(OR($B8="",$F8=""),"",IF($BV8="",NA(),OPT_DELTA_MN($BV8,$BC8,$F8)))
-Option!AM8:AM107 = IF(OR($B8="",$F8=""),"",IF($BW8="",NA(),OPT_GAMMA_MN($BW8,$BV8,$BC8,$BE8,$F8)))
+Option!AM8:AM107 = IF(OR($B8="",$F8=""),"",IF($BW8="",NA(),OPT_GAMMA_MN($BW8,$BC8,$F8)))
 Option!AN8:AN107 = IF(OR($B8="",$F8=""),"",IF($BX8="",NA(),OPT_VEGA_MN($BX8,$BD8,$F8)))
 Option!AO8:AO107 = IF(OR($B8="",$F8=""),"",IF($BY8="",NA(),$BY8*$F8))
 Option!AP8:AP107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,2)))
@@ -226,11 +224,10 @@ Option!BB8:BB107 = IF($B8="","",IF($BL8="",NA(),$BL8))
 Option!BC8:BC107 = IF($B8="","",IF($BM8="",NA(),$BM8))
 Option!BD8:BD107 = IF($B8="","",IF($BN8="",NA(),$BN8))
 Option!BE8:BE107 = IF($B8="","",IF($BO8="",NA(),$BO8))
-Option!BF8:BF107 = IF($B8="","",IF($BP8="",NA(),$BP8))
-Option!BG8:BG107 = IF($B8="","",IF($CA8="",NA(),$CA8))
-Option!BH8:BH107 = IF($B8="","",IF($CB8="",NA(),$CB8))
-Option!BI8:BI107 = IF($B8="","",IF($CE8="",NA(),$CE8))
-Option!BJ8:BJ107 = IF($B8="","",IF($CF8="",NA(),$CF8))
+Option!BF8:BF107 = IF($B8="","",IF($CA8="",NA(),$CA8))
+Option!BG8:BG107 = IF($B8="","",IF($CB8="",NA(),$CB8))
+Option!BH8:BH107 = IF($B8="","",IF($CE8="",NA(),$CE8))
+Option!BI8:BI107 = IF($B8="","",IF($CF8="",NA(),$CF8))
 Option!BL8 = OptionMarketTable($B$8:$B$107,$AP$8:$AP$107,$AQ$8:$AQ$107,$I$8:$I$107+$AX$8:$AX$107,$AU$8:$AU$107,$BA$8:$BA$107,$AV$8:$AV$107,$D$8:$D$107,ANCHORARRAY($CJ$3),TimeDecay,TradeDate)
 Option!BR8 = ItmBuyWriteTable($T$8:$T$107,$R$8:$R$107,$I$8:$I$107,$AE$8:$AE$107,$AW$8:$AW$107)
 Option!BT8 = PremiumTable($AT$8:$AT$107,$R$8:$R$107,$U$8:$U$107,$AE$8:$AE$107,$AW$8:$AW$107)
@@ -414,19 +411,17 @@ RangeFwd!BJ7 : "Fwd dirty"
 RangeFwd!BK7 : "Fwd yield comp (%)"
 RangeFwd!BL7 : "Spot DD"
 RangeFwd!BM7 : "Fwd MD"
-RangeFwd!BN7 : "Spot convexity (per 1%^2)"
-RangeFwd!BO7 : "Normal vol interpolated (bp/yr)"
-RangeFwd!BP7 : "Bond HV (bp/day)"
-RangeFwd!BQ7 : "Swap HV (bp/day)"
-RangeFwd!BR7 : "HV from"
-RangeFwd!BS7 : "HV to"
-RangeFwd!BT7 : "Fixed-leg strike"
+RangeFwd!BN7 : "Normal vol interpolated (bp/yr)"
+RangeFwd!BO7 : "Bond HV (bp/day)"
+RangeFwd!BP7 : "Swap HV (bp/day)"
+RangeFwd!BQ7 : "HV from"
+RangeFwd!BR7 : "HV to"
+RangeFwd!BS7 : "Fixed-leg strike"
 RangeFwd!BV7 : "Fwd yield comp"
 RangeFwd!BW7 : "Spot DD"
 RangeFwd!BX7 : "Fwd MD"
-RangeFwd!BY7 : "Spot convexity"
-RangeFwd!BZ7 : "Normal vol"
-RangeFwd!CA7 : "Message"
+RangeFwd!BY7 : "Normal vol"
+RangeFwd!BZ7 : "Message"
 RangeFwd!CB7 : "Solved strike"
 RangeFwd!CC7 : "Message"
 RangeFwd!CD7 : "Call premium (JPY/100)"
@@ -463,11 +458,11 @@ RangeFwd!Q8 : 5
 RangeFwd!S8:S107 = IF($B8="","",$BJ8-$BH8)
 RangeFwd!T8:T107 = IF($B8="","",JGB_YIELD($AZ8,$S8,$BE8,$BA8))
 RangeFwd!U8:U107 = IF($B8="","",OPT_STRIKE_BASIS($M8:$R8))
-RangeFwd!V8:V107 = IF($B8="","",SWITCH($K8,"Call",IF($CB8="",NA(),$CB8),"Put",$BT8,NA()))
+RangeFwd!V8:V107 = IF($B8="","",SWITCH($K8,"Call",IF($CB8="",NA(),$CB8),"Put",$BS8,NA()))
 RangeFwd!W8:W107 = IF($B8="","",JGB_YIELD($AZ8,$V8,$BE8,$BA8))
-RangeFwd!X8:X107 = IF($B8="","",SWITCH($K8,"Put",IF($CB8="",NA(),$CB8),"Call",$BT8,NA()))
+RangeFwd!X8:X107 = IF($B8="","",SWITCH($K8,"Put",IF($CB8="",NA(),$CB8),"Call",$BS8,NA()))
 RangeFwd!Y8:Y107 = IF($B8="","",JGB_YIELD($AZ8,$X8,$BE8,$BA8))
-RangeFwd!Z8:Z107 = IF($B8="","",$BO8)
+RangeFwd!Z8:Z107 = IF($B8="","",$BN8)
 RangeFwd!AB8:AB107 = IF($B8="","",OPT_RATIO($AA8,$CT8))
 RangeFwd!AD8:AD107 = IF($B8="","",OPT_NORMAL_VOL($Z8*$AB8,$AC8,$AE8,$AG8,$AF8))
 RangeFwd!AF8:AF107 = IF($B8="","",OPT_BP_VOL($Z8*$AB8,$AC8,$AE8,$AG8,$BM8))
@@ -479,10 +474,10 @@ RangeFwd!AO8:AO107 = IF($B8="","",IF($CD8="",NA(),$CD8*100))
 RangeFwd!AP8:AP107 = IF($B8="","",IF($CF8="",NA(),$CF8*100))
 RangeFwd!AQ8:AQ107 = IF($B8="","",$AO8-$AP8)
 RangeFwd!AR8:AR107 = IF(OR($B8="",$E8=""),"",$AQ8*$E8*10000)
-RangeFwd!AT8:AT107 = IF($B8="","",TEXTJOIN(" / ",TRUE,IF(ISTEXT($J8),$J8,""),IF(LEFT($U8,5)="Error",$U8,""),IF(AND(ISNUMBER($V8),ISNUMBER($X8)),IF($X8>=$V8,"Warning: put strike >= call strike",""),""),$CA8,$CC8,$CE8,$CG8,$CX8,$CL8,$CQ8))
+RangeFwd!AT8:AT107 = IF($B8="","",TEXTJOIN(" / ",TRUE,IF(ISTEXT($J8),$J8,""),IF(LEFT($U8,5)="Error",$U8,""),IF(AND(ISNUMBER($V8),ISNUMBER($X8)),IF($X8>=$V8,"Warning: put strike >= call strike",""),""),$BZ8,$CC8,$CE8,$CG8,$CX8,$CL8,$CQ8))
 RangeFwd!AU8:AU107 = IF($B8="","",IF(OR($CH8="",$CM8=""),NA(),($CM8-$CH8)*100))
 RangeFwd!AV8:AV107 = IF(OR($B8="",$E8=""),"",IF(OR($CH8="",$CM8=""),NA(),OPT_DELTA_MN($CM8-$CH8,$BL8,$E8)))
-RangeFwd!AW8:AW107 = IF(OR($B8="",$E8=""),"",IF(OR($CI8="",$CN8=""),NA(),OPT_GAMMA_MN($CN8-$CI8,$CM8-$CH8,$BL8,$BN8,$E8)))
+RangeFwd!AW8:AW107 = IF(OR($B8="",$E8=""),"",IF(OR($CI8="",$CN8=""),NA(),OPT_GAMMA_MN($CN8-$CI8,$BL8,$E8)))
 RangeFwd!AX8:AX107 = IF(OR($B8="",$E8=""),"",IF(OR($CJ8="",$CO8=""),NA(),OPT_VEGA_MN($CO8-$CJ8,$BM8,$E8)))
 RangeFwd!AY8:AY107 = IF(OR($B8="",$E8=""),"",IF(OR($CK8="",$CP8=""),NA(),($CP8-$CK8)*$E8))
 RangeFwd!AZ8:AZ107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,2)))
@@ -500,14 +495,13 @@ RangeFwd!BK8:BK107 = IF($B8="","",IF($BV8="",NA(),$BV8))
 RangeFwd!BL8:BL107 = IF($B8="","",IF($BW8="",NA(),$BW8))
 RangeFwd!BM8:BM107 = IF($B8="","",IF($BX8="",NA(),$BX8))
 RangeFwd!BN8:BN107 = IF($B8="","",IF($BY8="",NA(),$BY8))
-RangeFwd!BO8:BO107 = IF($B8="","",IF($BZ8="",NA(),$BZ8))
-RangeFwd!BP8:BP107 = IF($B8="","",IF($CR8="",NA(),$CR8))
-RangeFwd!BQ8:BQ107 = IF($B8="","",IF($CS8="",NA(),$CS8))
-RangeFwd!BR8:BR107 = IF($B8="","",IF($CV8="",NA(),$CV8))
-RangeFwd!BS8:BS107 = IF($B8="","",IF($CW8="",NA(),$CW8))
-RangeFwd!BT8:BT107 = IF($B8="","",IF(LEFT($U8,5)="Error",NA(),OPT_STRIKE($U8,$M8:$R8,$AZ8,$BA8,$BE8,$H8,$S8,$T8,$G8)))
+RangeFwd!BO8:BO107 = IF($B8="","",IF($CR8="",NA(),$CR8))
+RangeFwd!BP8:BP107 = IF($B8="","",IF($CS8="",NA(),$CS8))
+RangeFwd!BQ8:BQ107 = IF($B8="","",IF($CV8="",NA(),$CV8))
+RangeFwd!BR8:BR107 = IF($B8="","",IF($CW8="",NA(),$CW8))
+RangeFwd!BS8:BS107 = IF($B8="","",IF(LEFT($U8,5)="Error",NA(),OPT_STRIKE($U8,$M8:$R8,$AZ8,$BA8,$BE8,$H8,$S8,$T8,$G8)))
 RangeFwd!BV8 = OptionMarketTable($B$8:$B$107,$AZ$8:$AZ$107,$BA$8:$BA$107,$H$8:$H$107+$BG$8:$BG$107,$BD$8:$BD$107,$BJ$8:$BJ$107,$BE$8:$BE$107,$C$8:$C$107,ANCHORARRAY(Option!$CJ$3),TimeDecay,TradeDate)
-RangeFwd!CB8 = RangeForwardTable($B$8:$B$107,$K$8:$K$107,$BT$8:$BT$107,$S$8:$S$107,$AH$8:$AH$107,$AN$8:$AN$107,$BF$8:$BF$107,$L$8:$L$107/100)
+RangeFwd!CB8 = RangeForwardTable($B$8:$B$107,$K$8:$K$107,$BS$8:$BS$107,$S$8:$S$107,$AH$8:$AH$107,$AN$8:$AN$107,$BF$8:$BF$107,$L$8:$L$107/100)
 RangeFwd!CD8 = PremiumTable(IF($B$8:$B$107="","","Call"),$S$8:$S$107,$V$8:$V$107,$AH$8:$AH$107,$BF$8:$BF$107)
 RangeFwd!CF8 = PremiumTable(IF($B$8:$B$107="","","Put"),$S$8:$S$107,$X$8:$X$107,$AN$8:$AN$107,$BF$8:$BF$107)
 RangeFwd!CH8 = GreeksTable(IF($B$8:$B$107="","","Call"),$S$8:$S$107,$V$8:$V$107,$AH$8:$AH$107,$BF$8:$BF$107)

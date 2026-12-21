@@ -117,7 +117,7 @@ def trade_vol(option_type, forward: float, strike: float, premium: Optional[floa
 
 def board_rows(forward: float, strikes: Sequence, call_bids: Sequence, call_asks: Sequence, put_bids: Sequence,
                put_asks: Sequence, risk: pricer.ForwardDuration, bus_days: float) -> List[list]:
-    """板1つの [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask, Bus days, Fwd yield, DD, MD, CX](行はストライク)。
+    """板1つの [Call vol Bid, Call vol Ask, Put vol Bid, Put vol Ask, Bus days, Fwd yield, DD, MD](行はストライク)。
     Bus days 以降(板で1つの値)は1行目だけに入れ、2行目からは None。ボラが無いセル・ストライクが空欄の行は None。"""
     t = bus_days / TRADING_DAYS
     calls = vol_rows("Call", forward, strikes, call_bids, call_asks, t)
@@ -128,13 +128,13 @@ def board_rows(forward: float, strikes: Sequence, call_bids: Sequence, call_asks
     return [c + p + (head if i == 0 else [None] * len(head)) for i, (c, p) in enumerate(zip(calls, puts))]
 
 
-TRADE_COLUMNS = 11  # trade_row の列数(下の docstring)
+TRADE_COLUMNS = 10  # trade_row の列数(下の docstring)
 EXPIRY_DAY_MESSAGE = "Expiry day: no time value (no vol, intrinsic greeks)"
 
 
 def trade_row(option_type, strike: float, premium: float, forward: float, risk: pricer.ForwardDuration,
               bus_days: float) -> list:
-    """約定1行の [Fwd yield, DD, MD, CX, Price vol, Delta, Gamma, Vega, Theta, Bus days, Message]。
+    """約定1行の [Fwd yield, DD, MD, Price vol, Delta, Gamma, Vega, Theta, Bus days, Message]。
     Messageはふつう空文字。残りが0(満期日の当日)は Price vol を空欄にし、Messageにその旨を出す。"""
     if bus_days < 0:
         raise ValueError("取引最終日を過ぎています")

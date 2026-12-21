@@ -131,32 +131,23 @@ class ForwardTest(unittest.TestCase):
         self.assertAlmostEqual(d.modified_duration, d.dollar_duration / fwd.dirty * 100, places=12)
         self.assertTrue(4.0 < d.modified_duration < 4.5, d)  # 残存約4.3年
 
-    def test_convexity_is_slope_of_dollar_duration(self):
-        """F12: d²P/dy² は同じ利回りでの DD(= −dP/dy)の傾きの符号を変えたもの(どちらもQuantLib)。"""
-        se = date(2026, 11, 18)
-        d = pricer.forward_duration(BOND, pricer.forward_price(BOND, 99.0, self.S0, se, 0.5).dirty, se)
-        h = 0.01
-        slope = (dollar_duration(BOND, d.compound_yield - h, se) - dollar_duration(BOND, d.compound_yield + h, se)) / (2 * h)
-        self.assertGreater(d.dollar_convexity, 0)
-        self.assertAlmostEqual(d.dollar_convexity, slope, delta=abs(slope) * 1e-4)
-
     def test_spot_duration_matches_position_sheet(self):
-        """BondOptionのデルタ・ガンマの換算(スポットの利回り1bp)は、PositionSheetの現物の dP・d2P と同じ値。"""
+        """BondOptionのデルタの換算(スポットの利回り1bp)は、PositionSheetの現物の dP と同じ値。"""
         from engine.position.bonds import _yield_risk
         dirty = 99.0 + accrued_interest(BOND, self.S0)
-        spot = pricer.spot_duration(BOND, dirty, self.S0)
-        _, md, cx = _yield_risk(BOND, dirty, self.S0)
-        self.assertAlmostEqual(-spot.dollar_duration / 100, -md * dirty * 1e-4, places=12)
-        self.assertAlmostEqual(spot.dollar_convexity / 1e4, cx * dirty * 1e-8, places=12)
+        dd = pricer.spot_dollar_duration(BOND, dirty, self.S0)
+        _, md = _yield_risk(BOND, dirty, self.S0)
+        self.assertAlmostEqual(-dd / 100, -md * dirty * 1e-4, places=12)
 
     def test_spot_greeks_match_a_spot_yield_bump(self):
-        """Δ × DD/100・Γ × (DD/100)² + Δ × CX/10⁴ が、スポットの利回りを動かして先渡・プレミアムを計算し直した差分に合う
+        """Δ × DD/100・Γ × (DD/100)² が、スポットの利回りを動かして先渡・プレミアムを計算し直した差分に合う。
+        ガンマはオプションの分だけで、差分に残る先渡の曲がり(Δ × 先渡の2階)は除いて比べる(コンベクシティは持たない)。
         (先渡と現物の単価の比 1 + レポ × 期間 は1とみなすので、その分だけ違う)。"""
         from engine.common.bond import compound_yield, dirty_price
         se, repo, h = date(2027, 4, 20), 1.5, 1.0
         ai = accrued_interest(BOND, self.S0)
         y = compound_yield(BOND, 99.0 + ai, self.S0, truncate=False)
-        spot = pricer.spot_duration(BOND, 99.0 + ai, self.S0)
+        dd = pricer.spot_dollar_duration(BOND, 99.0 + ai, self.S0)
 
         def forward(bp):
             return pricer.forward_price(BOND, dirty_price(BOND, y + bp / 100, self.S0) - ai, self.S0, se, repo).clean
@@ -165,10 +156,11 @@ class ForwardTest(unittest.TestCase):
         for kind in ("CALL", "PUT"):
             g = pricer.black_greeks(kind, forward(0), 99.0, 3.0, 0.5)
             up, mid, down = (pricer.black_premium(kind, forward(b), 99.0, 3.0, 0.5) for b in (h, 0, -h))
-            dp = spot.dollar_duration / 100 * growth
+            dp = dd / 100 * growth
             self.assertAlmostEqual((up - down) / (2 * h), -g.delta * dp, delta=abs(g.delta * dp) * 1e-3)
-            gamma = g.gamma * dp ** 2 + g.delta * spot.dollar_convexity / 1e4 * growth
-            self.assertAlmostEqual((up - 2 * mid + down) / h ** 2, gamma, delta=abs(gamma) * 1e-2)
+            curve = g.delta * (forward(h) - 2 * forward(0) + forward(-h)) / h ** 2
+            gamma = g.gamma * dp ** 2
+            self.assertAlmostEqual((up - 2 * mid + down) / h ** 2 - curve, gamma, delta=abs(gamma) * 1e-2)
 
 
 class OptionTest(unittest.TestCase):
@@ -433,7 +425,7 @@ class TableUdfTest(unittest.TestCase):
                 mock.patch.object(udf_common, "_now", lambda: morning):
             (t,), = bo_udf.OptionTermTable(["JS999"], [expiry], "Continuous", self.T0)
             normal = bo_udf.OptionMarketTable(["JS999"], [2.0], [self.MAT], [100.4], [self.S0], [100.5], [datetime.datetime(2026, 11, 18)],
-                                              [expiry], self.VOLS, "Continuous", self.T0)[0][4]
+                                              [expiry], self.VOLS, "Continuous", self.T0)[0][3]
         self.assertAlmostEqual(t, (business_days(self.T0, date(2026, 11, 16)) + 2 / 3) / 252, places=15)
         self.assertEqual(normal, vol.grid_vol(vol.build_grid(self.VOLS, morning), morning, date(2026, 11, 16), date(2031, 3, 20)))
 
@@ -464,22 +456,22 @@ class TableUdfTest(unittest.TestCase):
         )
         self.assertEqual(len(rows), 3)
         fwd = bo_udf.JgbForwardRisk(2.0, self.MAT, 100.5, se)[0]
-        spot = pricer.spot_duration(BOND, 100.4, self.S0.date())
-        expected = [fwd[0], spot.dollar_duration, fwd[2], spot.dollar_convexity,
+        dd = pricer.spot_dollar_duration(BOND, 100.4, self.S0.date())
+        expected = [fwd[0], dd, fwd[2],
             bo_udf.SwaptionVol(self.VOLS, self.T0, date(2026, 11, 16), self.MAT), ""]
         self.assertEqual(rows[0], expected)
-        self.assertEqual(rows[1], [""] * 6)  # 銘柄が空欄の行
-        self.assertEqual(rows[2][:5], [""] * 5)  # 償還日が日付でない行はその行だけエラー
-        self.assertIn("償還日は日付です", rows[2][5])
+        self.assertEqual(rows[1], [""] * 5)  # 銘柄が空欄の行
+        self.assertEqual(rows[2][:4], [""] * 4)  # 償還日が日付でない行はその行だけエラー
+        self.assertIn("償還日は日付です", rows[2][4])
 
     def test_market_table_without_vols_keeps_risk(self):
         rows = bo_udf.OptionMarketTable(
             ["JS999"], [2.0], [self.MAT], [100.4], [self.S0], [100.5], [datetime.datetime(2026, 11, 18)],
             [datetime.datetime(2026, 11, 16)], [["", "", ""]], "Continuous", self.T0,
         )
-        self.assertNotEqual(rows[0][3], "")  # リスクは計算する
-        self.assertEqual(rows[0][4], "")
-        self.assertIn("Vol", rows[0][5])
+        self.assertNotEqual(rows[0][2], "")  # リスクは計算する
+        self.assertEqual(rows[0][3], "")
+        self.assertIn("Vol", rows[0][4])
 
     def test_daily_mode_term_and_vols_use_the_same_days(self):
         """TimeDecay = Daily: T は今日の翌営業日から満期日までの営業日数/252 で時刻を見ない。フィードの σ√T を同じ日数で
@@ -496,7 +488,7 @@ class TableUdfTest(unittest.TestCase):
                 vols = swaption_vol_udf.SwaptionVolRows(stdev_rows, "Daily", self.T0)
                 normal = bo_udf.OptionMarketTable(["JS999"], [2.0], [self.MAT], [100.4], [self.S0], [100.5],
                                                   [datetime.datetime(2026, 11, 18)], [expiry], vols, "Daily",
-                                                  self.T0)[0][4]
+                                                  self.T0)[0][3]
                 outs.append((t, vols, normal))
         self.assertEqual(outs[0], outs[1])  # 時刻で変わらない
         t, vols, normal = outs[0]

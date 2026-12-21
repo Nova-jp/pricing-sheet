@@ -81,11 +81,15 @@ class FutOptTest(unittest.TestCase):
         self.assertIn(r[COL["CTD"]], ("JB375", "JB380"))
         self.assertEqual(rows[2][COL["CTD"]], r[COL["CTD"]])
         self.assertIn("Expired", rows[3][COL["Message"]])
-        # CTDの dP・d2P は現物のデルタと同じ計算
+        # CTDの dP は現物のデルタと同じ計算
         with self.store:
             ref = bond_risk(self.store, BondPosition(r[COL["CTD"]], 100.0), BASE)
         self.assertAlmostEqual(r[COL["dP"]], ref.dp)
-        self.assertAlmostEqual(r[COL["d2P"]], ref.d2p)
+        # シートのガンマ(価格のガンマだけ)× Move² = 枚数 × 価格のガンマ × 先物の動き²(百万円。二重に足すものが無い)
+        lots, move_yen = 20, 0.5
+        per_lot = r[COL["dP"]] / r[COL["CF"]]
+        gamma = lots * fo.LOT_FACE * r[COL["Gamma"]] / r[COL["CF"]] ** 2 * r[COL["dP"]] ** 2 / 100
+        self.assertAlmostEqual(gamma * (move_yen / per_lot) ** 2, lots * r[COL["Gamma"]] * move_yen ** 2)
         # シートの換算: コールのロングは金利が上がると損(デルタがマイナス)
         e = 20 * fo.LOT_FACE * r[COL["Delta"]] / r[COL["CF"]]
         self.assertLess(e * r[COL["dP"]] / 100, 0)
