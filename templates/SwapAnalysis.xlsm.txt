@@ -364,15 +364,29 @@ name PCG_V9_4 = ANCHORARRAY(PCAGrid!$HA$405)
 name PCG_V9_5 = ANCHORARRAY(PCAGrid!$HB$405)
 name TradeDate = Control!$B$4
 name VHV_ChDate = ANCHORARRAY(VolHV!$BF$4)
-name VHV_ChGap = ANCHORARRAY(VolHV!$BJ$4)
-name VHV_ChGapS = ANCHORARRAY(VolHV!$BK$4)
-name VHV_ChHV = ANCHORARRAY(VolHV!$BH$4)
-name VHV_ChHVs = ANCHORARRAY(VolHV!$BI$4)
-name VHV_ChIV = ANCHORARRAY(VolHV!$BG$4)
-name VHV_Data = ANCHORARRAY(VolHV!$AB$3)
-name VHV_Date = ANCHORARRAY(VolHV!$AL$4)
-name VHV_Days = VolHV!$B$12
-name VHV_From = VolHV!$B$13
+name VHV_ChGap1 = ANCHORARRAY(VolHV!$BM$4)
+name VHV_ChGap2 = ANCHORARRAY(VolHV!$BN$4)
+name VHV_ChGap3 = ANCHORARRAY(VolHV!$BO$4)
+name VHV_ChHV1 = ANCHORARRAY(VolHV!$BJ$4)
+name VHV_ChHV2 = ANCHORARRAY(VolHV!$BK$4)
+name VHV_ChHV3 = ANCHORARRAY(VolHV!$BL$4)
+name VHV_ChIV1 = ANCHORARRAY(VolHV!$BG$4)
+name VHV_ChIV2 = ANCHORARRAY(VolHV!$BH$4)
+name VHV_ChIV3 = ANCHORARRAY(VolHV!$BI$4)
+name VHV_Data = ANCHORARRAY(VolHV!$BQ$3)
+name VHV_Date = ANCHORARRAY(VolHV!$AE$4)
+name VHV_Days = VolHV!$B$14
+name VHV_From = VolHV!$B$15
+name VHV_HV = LAMBDA(o,n,LET(h,TAKE(VHV_Data,1),x,DROP(CHOOSECOLS(VHV_Data,XMATCH(TRIM(o)&" dF",h)),1),cum,SCAN(0,x^2,LAMBDA(p,q,p+q)),i,SEQUENCE(ROWS(cum)),lag,IF(i>n,INDEX(cum,IF(i>n,i-n,1)),IF(i=n,0,NA())),SQRT((cum-lag)/n*IF(VHV_Unit="bp vol",1,VHV_Days))))
+name VHV_IV = LAMBDA(o,LET(h,TAKE(VHV_Data,1),v,DROP(CHOOSECOLS(VHV_Data,XMATCH(TRIM(o)&" IV",h)),1),IF(v="",NA(),v/IF(VHV_Unit="bp vol",SQRT(252),1))))
+name VHV_Live = LAMBDA(o,XLOOKUP(TRIM(o),INDEX(ANCHORARRAY(VolHV!$BB$3),,1),INDEX(ANCHORARRAY(VolHV!$BB$3),,3),NA())/IF(VHV_Unit="bp vol",SQRT(252),1))
+name VHV_MaxWin = VolHV!$B$12
+name VHV_Mix = LAMBDA(s,f,LET(la,INDEX(VolHV!$C$5:$C$7,s),lb,INDEX(VolHV!$D$5:$D$7,s),lc,INDEX(VolHV!$E$5:$E$7,s),IF(lb="",f(la),IF(lc="",f(lb)-f(la),2*f(lb)-f(la)-f(lc)))))
+name VHV_Ser = LAMBDA(s,f,IF(INDEX(VolHV!$H$5:$H$7,s)="",VHV_Date*NA(),VHV_Mix(s,f)))
+name VHV_Short = VolHV!$B$13
+name VHV_Unit = VolHV!$B$16
+name VHV_Win = LAMBDA(o,IF(VHV_WinMode="Match",LET(e,UPPER(TEXTBEFORE(UPPER(TRIM(o)),"X")),MIN(VHV_MaxWin,VALUE(LEFT(e,LEN(e)-1))*IF(RIGHT(e)="Y",12,1)*21)),VHV_WinMode))
+name VHV_WinMode = VolHV!$B$11
 name VLV_Col = LAMBDA(n,sfx,DROP(CHOOSECOLS(VLV_Data,XMATCH(n&" "&sfx,TAKE(VLV_Data,1))),1))
 name VLV_Data = ANCHORARRAY(VolLevel!$AS$3)
 name VLV_Dates = DROP(TAKE(VLV_Data,,1),1)
@@ -1483,154 +1497,153 @@ VolHV!B1 : "Live"
 VolHV!C1 : "Updated"
 VolHV!D1 = LiveInfo("vol",ANCHORARRAY($BB$3))
 VolHV!E1 : "Live: reads the latest vols on every Shift+F9. Fixed: keeps the vols last read on this sheet. Only 'IV (Live)' uses them; history is from the DB (morning batch)."
-VolHV!A2 : "VolHV (implied vs historical normal vol, bp/yr)"
-VolHV!AB2 : "VolHistory (Date / IV / Fwd / dF per leg)"
-VolHV!AV2 : "Combined (weighted)"
+VolHV!A2 = IF(VHV_Unit="bp vol","VolHV (implied vs historical bp vol, bp/day)","VolHV (implied vs historical normal vol, bp/yr)")
+VolHV!AE2 : "Series (IV / HV / HV short / IV - HV / IV - HV short)"
 VolHV!BB2 : "Live vol (Name / RIC / Value)"
 VolHV!BF2 : "Chart data (From onwards)"
-VolHV!A3 : "Legs"
-VolHV!F3 : "Summary"
-VolHV!AB3 = VolHistory($B$5:$B$7,TradeDate)
-VolHV!AL3 : "Date"
-VolHV!AM3 : "Leg1 IV"
-VolHV!AN3 : "Leg1 HV"
-VolHV!AO3 : "Leg1 HV short"
-VolHV!AP3 : "Leg2 IV"
-VolHV!AQ3 : "Leg2 HV"
-VolHV!AR3 : "Leg2 HV short"
-VolHV!AS3 : "Leg3 IV"
-VolHV!AT3 : "Leg3 HV"
-VolHV!AU3 : "Leg3 HV short"
-VolHV!AV3 : "IV"
-VolHV!AW3 : "HV"
-VolHV!AX3 : "HV short"
-VolHV!AY3 : "IV - HV"
-VolHV!AZ3 : "IV - HV short"
+VolHV!BQ2 : "VolHistory (Date / IV / Fwd / dF per option)"
+VolHV!A3:A4 : "Series"
+VolHV!AE3 : "Date"
+VolHV!AF3 : "S1 IV"
+VolHV!AG3 : "S1 HV"
+VolHV!AH3 : "S1 HV short"
+VolHV!AI3 : "S1 IV - HV"
+VolHV!AJ3 : "S1 IV - HV short"
+VolHV!AK3 : "S2 IV"
+VolHV!AL3 : "S2 HV"
+VolHV!AM3 : "S2 HV short"
+VolHV!AN3 : "S2 IV - HV"
+VolHV!AO3 : "S2 IV - HV short"
+VolHV!AP3 : "S3 IV"
+VolHV!AQ3 : "S3 HV"
+VolHV!AR3 : "S3 HV short"
+VolHV!AS3 : "S3 IV - HV"
+VolHV!AT3 : "S3 IV - HV short"
 VolHV!BB3 = IF($B$1="Fixed",LiveSnapshot("vol"),LiveQuotes("vol"))
 VolHV!BF3 : "Date"
-VolHV!BG3 : "IV"
-VolHV!BH3 : "HV"
-VolHV!BI3 : "HV short"
-VolHV!BJ3 : "IV - HV"
-VolHV!BK3 : "IV - HV short"
-VolHV!A4 : "Leg"
-VolHV!B4 : "Option"
-VolHV!C4 : "Weight"
-VolHV!D4 : "Window (bd)"
-VolHV!G4 : "Leg 1"
-VolHV!H4 : "Leg 2"
-VolHV!I4 : "Leg 3"
-VolHV!J4 : "Combined"
-VolHV!AL4 = DROP(TAKE(VHV_Data,,1),1)
-VolHV!AM4 = IF($B$5="",NA(),LET(h,TAKE(VHV_Data,1),v,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$5&" IV",h)),1),IF(v="",NA(),v)))
-VolHV!AN4 = IF($B$5="",NA(),LET(n,$D$5,h,TAKE(VHV_Data,1),x,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$5&" dF",h)),1),c,SCAN(0,x^2,LAMBDA(a,b,a+b)),i,SEQUENCE(ROWS(c)),lag,IF(i>n,INDEX(c,IF(i>n,i-n,1)),IF(i=n,0,NA())),SQRT((c-lag)/n*VHV_Days)))
-VolHV!AO4 = IF($B$5="",NA(),LET(n,$B$11,h,TAKE(VHV_Data,1),x,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$5&" dF",h)),1),c,SCAN(0,x^2,LAMBDA(a,b,a+b)),i,SEQUENCE(ROWS(c)),lag,IF(i>n,INDEX(c,IF(i>n,i-n,1)),IF(i=n,0,NA())),SQRT((c-lag)/n*VHV_Days)))
-VolHV!AP4 = IF($B$6="",NA(),LET(h,TAKE(VHV_Data,1),v,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$6&" IV",h)),1),IF(v="",NA(),v)))
-VolHV!AQ4 = IF($B$6="",NA(),LET(n,$D$6,h,TAKE(VHV_Data,1),x,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$6&" dF",h)),1),c,SCAN(0,x^2,LAMBDA(a,b,a+b)),i,SEQUENCE(ROWS(c)),lag,IF(i>n,INDEX(c,IF(i>n,i-n,1)),IF(i=n,0,NA())),SQRT((c-lag)/n*VHV_Days)))
-VolHV!AR4 = IF($B$6="",NA(),LET(n,$B$11,h,TAKE(VHV_Data,1),x,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$6&" dF",h)),1),c,SCAN(0,x^2,LAMBDA(a,b,a+b)),i,SEQUENCE(ROWS(c)),lag,IF(i>n,INDEX(c,IF(i>n,i-n,1)),IF(i=n,0,NA())),SQRT((c-lag)/n*VHV_Days)))
-VolHV!AS4 = IF($B$7="",NA(),LET(h,TAKE(VHV_Data,1),v,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$7&" IV",h)),1),IF(v="",NA(),v)))
-VolHV!AT4 = IF($B$7="",NA(),LET(n,$D$7,h,TAKE(VHV_Data,1),x,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$7&" dF",h)),1),c,SCAN(0,x^2,LAMBDA(a,b,a+b)),i,SEQUENCE(ROWS(c)),lag,IF(i>n,INDEX(c,IF(i>n,i-n,1)),IF(i=n,0,NA())),SQRT((c-lag)/n*VHV_Days)))
-VolHV!AU4 = IF($B$7="",NA(),LET(n,$B$11,h,TAKE(VHV_Data,1),x,DROP(CHOOSECOLS(VHV_Data,XMATCH($B$7&" dF",h)),1),c,SCAN(0,x^2,LAMBDA(a,b,a+b)),i,SEQUENCE(ROWS(c)),lag,IF(i>n,INDEX(c,IF(i>n,i-n,1)),IF(i=n,0,NA())),SQRT((c-lag)/n*VHV_Days)))
-VolHV!AV4:AX4 = IF($B$5="",0,$C$5*ANCHORARRAY(AM4))+IF($B$6="",0,$C$6*ANCHORARRAY(AP4))+IF($B$7="",0,$C$7*ANCHORARRAY(AS4))
-VolHV!AY4 = ANCHORARRAY(AV4)-ANCHORARRAY(AW4)
-VolHV!AZ4 = ANCHORARRAY(AV4)-ANCHORARRAY(AX4)
-VolHV!BF4 = FILTER(ANCHORARRAY(AL4),ANCHORARRAY(AL4)>=IF(VHV_From="",0,VHV_From))
-VolHV!BG4 = FILTER(ANCHORARRAY(AV4),ANCHORARRAY(AL4)>=IF(VHV_From="",0,VHV_From))
-VolHV!BH4 = FILTER(ANCHORARRAY(AW4),ANCHORARRAY(AL4)>=IF(VHV_From="",0,VHV_From))
-VolHV!BI4 = FILTER(ANCHORARRAY(AX4),ANCHORARRAY(AL4)>=IF(VHV_From="",0,VHV_From))
-VolHV!BJ4 = FILTER(ANCHORARRAY(AY4),ANCHORARRAY(AL4)>=IF(VHV_From="",0,VHV_From))
-VolHV!BK4 = FILTER(ANCHORARRAY(AZ4),ANCHORARRAY(AL4)>=IF(VHV_From="",0,VHV_From))
+VolHV!BG3 = IF($H$5="","",$H$5&" IV")
+VolHV!BH3 = IF($H$6="","",$H$6&" IV")
+VolHV!BI3 = IF($H$7="","",$H$7&" IV")
+VolHV!BJ3 = IF($H$5="","",$H$5&" HV")
+VolHV!BK3 = IF($H$6="","",$H$6&" HV")
+VolHV!BL3 = IF($H$7="","",$H$7&" HV")
+VolHV!BM3 = IF($H$5="","",$H$5)
+VolHV!BN3 = IF($H$6="","",$H$6)
+VolHV!BO3 = IF($H$7="","",$H$7)
+VolHV!BQ3 = VolHistory(UNIQUE(TOCOL(IF(($B$5:$B$7<>"Off")*($C$5:$E$7<>""),UPPER(TRIM($C$5:$E$7)),NA()),3)),TradeDate)
+VolHV!B4 : "Show"
+VolHV!C4 : "Option A"
+VolHV!D4 : "Option B"
+VolHV!E4 : "Option C"
+VolHV!F4 : "Name (optional)"
+VolHV!G4 : "Kind"
+VolHV!H4 : "Legend"
+VolHV!AE4 = DROP(TAKE(VHV_Data,,1),1)
+VolHV!AF4 = VHV_Ser(1,VHV_IV)
+VolHV!AG4 = VHV_Ser(1,LAMBDA(o,VHV_HV(o,VHV_Win(o))))
+VolHV!AH4 = VHV_Ser(1,LAMBDA(o,VHV_HV(o,VHV_Short)))
+VolHV!AI4 = ANCHORARRAY(AF4)-ANCHORARRAY(AG4)
+VolHV!AJ4 = ANCHORARRAY(AF4)-ANCHORARRAY(AH4)
+VolHV!AK4 = VHV_Ser(2,VHV_IV)
+VolHV!AL4 = VHV_Ser(2,LAMBDA(o,VHV_HV(o,VHV_Win(o))))
+VolHV!AM4 = VHV_Ser(2,LAMBDA(o,VHV_HV(o,VHV_Short)))
+VolHV!AN4 = ANCHORARRAY(AK4)-ANCHORARRAY(AL4)
+VolHV!AO4 = ANCHORARRAY(AK4)-ANCHORARRAY(AM4)
+VolHV!AP4 = VHV_Ser(3,VHV_IV)
+VolHV!AQ4 = VHV_Ser(3,LAMBDA(o,VHV_HV(o,VHV_Win(o))))
+VolHV!AR4 = VHV_Ser(3,LAMBDA(o,VHV_HV(o,VHV_Short)))
+VolHV!AS4 = ANCHORARRAY(AP4)-ANCHORARRAY(AQ4)
+VolHV!AT4 = ANCHORARRAY(AP4)-ANCHORARRAY(AR4)
+VolHV!BF4 = FILTER(VHV_Date,VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BG4 = FILTER(ANCHORARRAY(AF4),VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BH4 = FILTER(ANCHORARRAY(AK4),VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BI4 = FILTER(ANCHORARRAY(AP4),VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BJ4 = FILTER(ANCHORARRAY(AG4),VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BK4 = FILTER(ANCHORARRAY(AL4),VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BL4 = FILTER(ANCHORARRAY(AQ4),VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BM4 = FILTER(ANCHORARRAY(AI4),VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BN4 = FILTER(ANCHORARRAY(AN4),VHV_Date>=IF(VHV_From="",0,VHV_From))
+VolHV!BO4 = FILTER(ANCHORARRAY(AS4),VHV_Date>=IF(VHV_From="",0,VHV_From))
 VolHV!A5 : 1
-VolHV!B5 : "1mx10y"
-VolHV!C5 : 1
-VolHV!D5:D7 = IF(B5="","",IF($B$9="Match",LET(e,UPPER(TEXTBEFORE(UPPER(B5),"X")),MIN($B$10,VALUE(LEFT(e,LEN(e)-1))*IF(RIGHT(e)="Y",12,1)*21)),$B$9))
-VolHV!F5 : "Option"
-VolHV!G5 = IF($B$5="","",$B$5)
-VolHV!H5 = IF($B$6="","",$B$6)
-VolHV!I5 = IF($B$7="","",$B$7)
-VolHV!J5 : "Weighted"
+VolHV!B5:B6 : "On"
+VolHV!C5 : "1mx10y"
+VolHV!G5:G7 = IF(C5="",IF(AND(D5="",E5=""),"","Input error"),IF(D5="",IF(E5="","Outright","Input error"),IF(E5="","Curve","Fly")))
+VolHV!H5:H7 = IF(OR(B5="Off",G5="",G5="Input error"),"",IF(F5<>"",F5,IF(G5="Outright",UPPER(C5),IF(G5="Curve",UPPER(D5)&" - "&UPPER(C5),"2x"&UPPER(D5)&" - "&UPPER(C5)&" - "&UPPER(E5)))))
 VolHV!A6 : 2
-VolHV!B6 : "1mx5y"
-VolHV!C6 : -1
-VolHV!F6 : "Latest date (DB)"
-VolHV!G6 = IF($B$5="","",MAX(VHV_Date))
-VolHV!H6 = IF($B$6="","",MAX(VHV_Date))
-VolHV!I6 = IF($B$7="","",MAX(VHV_Date))
-VolHV!J6 = MAX(VHV_Date)
+VolHV!C6 : "1mx5y"
+VolHV!D6 : "1mx10y"
 VolHV!A7 : 3
-VolHV!F7 : "IV (DB)"
-VolHV!G7 = IF($B$5="","",TAKE(ANCHORARRAY(AM4),-1))
-VolHV!H7 = IF($B$6="","",TAKE(ANCHORARRAY(AP4),-1))
-VolHV!I7 = IF($B$7="","",TAKE(ANCHORARRAY(AS4),-1))
-VolHV!J7 = TAKE(ANCHORARRAY(AV4),-1)
-VolHV!F8 : "IV (Live)"
-VolHV!G8 = IF($B$5="","",XLOOKUP($B$5,INDEX(ANCHORARRAY($BB$3),,1),INDEX(ANCHORARRAY($BB$3),,3),NA()))
-VolHV!H8 = IF($B$6="","",XLOOKUP($B$6,INDEX(ANCHORARRAY($BB$3),,1),INDEX(ANCHORARRAY($BB$3),,3),NA()))
-VolHV!I8 = IF($B$7="","",XLOOKUP($B$7,INDEX(ANCHORARRAY($BB$3),,1),INDEX(ANCHORARRAY($BB$3),,3),NA()))
-VolHV!J8 = SUM(IF($B$5:$B$7="",0,$C$5:$C$7*IF($B$5:$B$7="",0,G8:I8)))
-VolHV!A9 : "Window (bd)"
-VolHV!B9 : "Match"
-VolHV!F9 : "HV (window)"
-VolHV!G9 = IF($B$5="","",TAKE(ANCHORARRAY(AN4),-1))
-VolHV!H9 = IF($B$6="","",TAKE(ANCHORARRAY(AQ4),-1))
-VolHV!I9 = IF($B$7="","",TAKE(ANCHORARRAY(AT4),-1))
-VolHV!J9 = TAKE(ANCHORARRAY(AW4),-1)
-VolHV!A10 : "Max window (bd)"
-VolHV!B10 : 126
-VolHV!F10 : "HV (short)"
-VolHV!G10 = IF($B$5="","",TAKE(ANCHORARRAY(AO4),-1))
-VolHV!H10 = IF($B$6="","",TAKE(ANCHORARRAY(AR4),-1))
-VolHV!I10 = IF($B$7="","",TAKE(ANCHORARRAY(AU4),-1))
-VolHV!J10 = TAKE(ANCHORARRAY(AX4),-1)
-VolHV!A11 : "Short window (bd)"
-VolHV!B11 : 20
-VolHV!F11 : "IV - HV"
-VolHV!G11 = IF($B$5="","",G7-G9)
-VolHV!H11 = IF($B$6="","",H7-H9)
-VolHV!I11 = IF($B$7="","",I7-I9)
-VolHV!J11 = J7-J9
-VolHV!A12 : "Days per year"
-VolHV!B12 : 252
-VolHV!F12 : "Live IV - HV"
-VolHV!G12 = IF($B$5="","",G8-G9)
-VolHV!H12 = IF($B$6="","",H8-H9)
-VolHV!I12 = IF($B$7="","",I8-I9)
-VolHV!J12 = J8-J9
-VolHV!A13 : "From"
-VolHV!F13 : "IV - HV short"
-VolHV!G13 = IF($B$5="","",G7-G10)
-VolHV!H13 = IF($B$6="","",H7-H10)
-VolHV!I13 = IF($B$7="","",I7-I10)
-VolHV!J13 = J7-J10
-VolHV!F14 : "Pctl of IV - HV"
-VolHV!G14 = IF($B$5="","",LET(g,ANCHORARRAY(AM4)-ANCHORARRAY(AN4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=G11))/ROWS(s)))
-VolHV!H14 = IF($B$6="","",LET(g,ANCHORARRAY(AP4)-ANCHORARRAY(AQ4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=H11))/ROWS(s)))
-VolHV!I14 = IF($B$7="","",LET(g,ANCHORARRAY(AS4)-ANCHORARRAY(AT4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=I11))/ROWS(s)))
-VolHV!J14 = LET(s,FILTER(VHV_ChGap,ISNUMBER(VHV_ChGap)),SUM(--(s<=J11))/ROWS(s))
-VolHV!A15 : "HV = vol of daily moves of the same forward swap (start = spot + expiry), zero mean."
-VolHV!F15 : "Pctl of IV"
-VolHV!G15 = IF($B$5="","",LET(g,ANCHORARRAY(AM4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=G7))/ROWS(s)))
-VolHV!H15 = IF($B$6="","",LET(g,ANCHORARRAY(AP4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=H7))/ROWS(s)))
-VolHV!I15 = IF($B$7="","",LET(g,ANCHORARRAY(AS4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=I7))/ROWS(s)))
-VolHV!J15 = LET(s,FILTER(VHV_ChIV,ISNUMBER(VHV_ChIV)),SUM(--(s<=J7))/ROWS(s))
-VolHV!A16 : "Combined = weighted sum of the legs (vol spread), e.g. IV(1Yx10Y) - IV(1Yx2Y)."
-VolHV!F16 : "Window (bd)"
-VolHV!G16 = IF($B$5="","",$D$5)
-VolHV!H16 = IF($B$6="","",$D$6)
-VolHV!I16 = IF($B$7="","",$D$7)
+VolHV!B7 : "Off"
+VolHV!C7 : "1mx2y"
+VolHV!D7 : "1mx5y"
+VolHV!E7 : "1mx10y"
+VolHV!A8 : "Curve = B - A, Fly = 2 x B - A - C (same signs as HistChart). Curves and flies are spreads of vols, not the vol of the forward spread."
+VolHV!A10 : "Settings"
+VolHV!E10 : "Summary"
+VolHV!A11 : "Window (bd)"
+VolHV!B11 : "Match"
+VolHV!F11 : "Series 1"
+VolHV!G11 : "Series 2"
+VolHV!H11 : "Series 3"
+VolHV!A12 : "Max window (bd)"
+VolHV!B12 : 126
+VolHV!E12 : "Legend"
+VolHV!F12 = $H$5
+VolHV!G12 = $H$6
+VolHV!H12 = $H$7
+VolHV!A13 : "Short window (bd)"
+VolHV!B13 : 20
+VolHV!E13 : "Latest IV date (DB)"
+VolHV!F13 = IF(F$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AF4)),0,-1),INDEX(VHV_Date,i)))
+VolHV!G13 = IF(G$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AK4)),0,-1),INDEX(VHV_Date,i)))
+VolHV!H13 = IF(H$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AP4)),0,-1),INDEX(VHV_Date,i)))
+VolHV!A14 : "Days per year"
+VolHV!B14 : 252
+VolHV!E14 : "IV (DB)"
+VolHV!F14 = IF(F$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AF4)),0,-1),INDEX(ANCHORARRAY(AF4),i)))
+VolHV!G14 = IF(G$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AK4)),0,-1),INDEX(ANCHORARRAY(AK4),i)))
+VolHV!H14 = IF(H$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AP4)),0,-1),INDEX(ANCHORARRAY(AP4),i)))
+VolHV!A15 : "From"
+VolHV!E15 : "IV (Live)"
+VolHV!F15 = IF(F$12="","",VHV_Mix(1,VHV_Live))
+VolHV!G15 = IF(G$12="","",VHV_Mix(2,VHV_Live))
+VolHV!H15 = IF(H$12="","",VHV_Mix(3,VHV_Live))
+VolHV!A16 : "Unit"
+VolHV!B16 : "Normal vol"
+VolHV!C16 = IF($B$16="bp vol","bp/day","bp/yr")
+VolHV!E16 : "HV (window)"
+VolHV!F16 = IF(F$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AF4)),0,-1),INDEX(ANCHORARRAY(AG4),i)))
+VolHV!G16 = IF(G$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AK4)),0,-1),INDEX(ANCHORARRAY(AL4),i)))
+VolHV!H16 = IF(H$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AP4)),0,-1),INDEX(ANCHORARRAY(AQ4),i)))
+VolHV!E17 : "HV (short)"
+VolHV!F17 = IF(F$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AF4)),0,-1),INDEX(ANCHORARRAY(AH4),i)))
+VolHV!G17 = IF(G$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AK4)),0,-1),INDEX(ANCHORARRAY(AM4),i)))
+VolHV!H17 = IF(H$12="","",LET(i,XMATCH(TRUE,ISNUMBER(ANCHORARRAY(AP4)),0,-1),INDEX(ANCHORARRAY(AR4),i)))
+VolHV!E18 : "IV - HV"
+VolHV!F18:H18 = IF(F$12="","",F14-F16)
+VolHV!E19 : "Live IV - HV"
+VolHV!F19:H19 = IF(F$12="","",F15-F16)
+VolHV!E20 : "IV - HV short"
+VolHV!F20:H20 = IF(F$12="","",F14-F17)
+VolHV!E21 : "Pctl of IV - HV"
+VolHV!F21 = IF(F$12="","",LET(g,ANCHORARRAY(AI4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=F18))/ROWS(s)))
+VolHV!G21 = IF(G$12="","",LET(g,ANCHORARRAY(AN4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=G18))/ROWS(s)))
+VolHV!H21 = IF(H$12="","",LET(g,ANCHORARRAY(AS4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=H18))/ROWS(s)))
+VolHV!E22 : "Pctl of IV"
+VolHV!F22 = IF(F$12="","",LET(g,ANCHORARRAY(AF4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=F14))/ROWS(s)))
+VolHV!G22 = IF(G$12="","",LET(g,ANCHORARRAY(AK4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=G14))/ROWS(s)))
+VolHV!H22 = IF(H$12="","",LET(g,ANCHORARRAY(AP4),s,FILTER(g,ISNUMBER(g)*(VHV_Date>=IF(VHV_From="",0,VHV_From))),SUM(--(s<=H14))/ROWS(s)))
+VolHV!E23 : "Window (bd, A/B/C)"
+VolHV!F23 = IF(F$12="","",TEXTJOIN("/",TRUE,MAP($C$5:$E$5,LAMBDA(o,IF(o="","",VHV_Win(o))))))
+VolHV!G23 = IF(G$12="","",TEXTJOIN("/",TRUE,MAP($C$6:$E$6,LAMBDA(o,IF(o="","",VHV_Win(o))))))
+VolHV!H23 = IF(H$12="","",TEXTJOIN("/",TRUE,MAP($C$7:$E$7,LAMBDA(o,IF(o="","",VHV_Win(o))))))
+VolHV!A25 : "HV = vol of daily moves of the same forward swap (start = spot + expiry), zero mean."
+VolHV!A26 : "bp vol: IV = DB vol / sqrt(252); HV = root mean square of the daily moves (Days per year is not used)."
 VolHV!B1 validation list: "Live,Fixed"
-VolHV!B10 validation any: 
-VolHV!B11 validation any: 
-VolHV!B12 validation any: 
-VolHV!B13 validation any: 
-VolHV!B5:B7 validation any: 
-VolHV!B9 validation any: 
-VolHV!C5:C7 validation any: 
-VolHV!F12 validation any: 
-VolHV!F14 validation any: 
-VolHV!F15 validation any: 
-VolHV chart "Combined: IV vs HV (bp/yr)": [0]!VHV_ChDate | [0]!VHV_ChIV | [0]!VHV_ChDate | [0]!VHV_ChHV | [0]!VHV_ChDate | [0]!VHV_ChHVs
-VolHV chart "Combined: IV - HV (bp/yr)": [0]!VHV_ChDate | [0]!VHV_ChGap | [0]!VHV_ChDate | [0]!VHV_ChGapS
+VolHV!B16 validation list: "Normal vol,bp vol"
+VolHV!B5:B7 validation list: "On,Off"
+VolHV chart "IV vs HV (window)": VolHV!$BG$3 | [0]!VHV_ChDate | [0]!VHV_ChIV1 | VolHV!$BJ$3 | [0]!VHV_ChDate | [0]!VHV_ChHV1 | VolHV!$BH$3 | [0]!VHV_ChDate | [0]!VHV_ChIV2 | VolHV!$BK$3 | [0]!VHV_ChDate | [0]!VHV_ChHV2 | VolHV!$BI$3 | [0]!VHV_ChDate | [0]!VHV_ChIV3 | VolHV!$BL$3 | [0]!VHV_ChDate | [0]!VHV_ChHV3 | VolHV!$C$16
+VolHV chart "IV - HV (window)": VolHV!$BM$3 | [0]!VHV_ChDate | [0]!VHV_ChGap1 | VolHV!$BN$3 | [0]!VHV_ChDate | [0]!VHV_ChGap2 | VolHV!$BO$3 | [0]!VHV_ChDate | [0]!VHV_ChGap3 | VolHV!$C$16
 # VolLevel
 VolLevel!A1 : "Rates"
 VolLevel!B1 : "Live"
