@@ -30,8 +30,8 @@ from engine.common.historical_store import HistoricalStore
 from engine.common.option.swaption import convert as swaption
 from engine.common.option.term import parse_mode
 from engine.common.udf_common import _is_blank, _to_date
-from engine.position import (bond_options, bond_vega, bonds,forwards, futures, futures_options, intraday, jgb_curve, market_view,
-                             pillars as grid_pillars, swaptions, trades, vega)
+from engine.position import (bond_options, bond_vega, bonds, forwards, futures, futures_options, intraday, jgb_curve,
+                             market_view, option_trades, pillars as grid_pillars, swaptions, trades, vega)
 
 
 def _labels(values) -> Tuple[str, ...]:
@@ -893,3 +893,191 @@ def PosForwardRates(labels, real_time_range, valuation_date, terms_date) -> List
     market = udf_common._market(real_time_range, valuation_date).base
     rates = iter(market_view.forward_rates(market, names, start))
     return [[""] if _is_blank(v) else [next(rates)] for v in cells]
+
+
+# ---------------------------------------------------------------------------
+# 今日約定したオプション(先物オプション・現物オプション・スワップション)のボラとグリークス
+# (Positionシートの今日の取引の表。engine/position/option_trades.py)。PLは出さない
+# ---------------------------------------------------------------------------
+
+_option_trade_cache: dict = {}
+
+
+def _option_cached(name: str, key: tuple, compute):
+    full = (name, key, _db_key())
+    if full not in _option_trade_cache:
+        for k in [k for k in _option_trade_cache if k[0] == name]:
+            del _option_trade_cache[k]  # UDFごとに直近1件だけ保持
+        _option_trade_cache[full] = compute()
+    return _option_trade_cache[full]
+
+
+def _same_rows(columns, names) -> List[tuple]:
+    cols = [_column(c) for c in columns]
+    lengths = {len(c) for c in cols}
+    if len(lengths) != 1:
+        raise ValueError(f"{'・'.join(names)}の行数をそろえてください: {[len(c) for c in cols]}")
+    return list(zip(*cols))
+
+
+def _price_or_none(value) -> Optional[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+@xw.func
+@xw.arg("codes", ndim=1)
+@xw.arg("option_types", ndim=1)
+@xw.arg("strikes", ndim=1)
+@xw.arg("lots", ndim=1)
+@xw.arg("premiums", ndim=1)
+@xw.arg("bp_vols", ndim=1)
+@xw.arg("fut_at_trades", ndim=1)
+@xw.arg("contract_labels", ndim=1)
+@xw.arg("cfs", ndim=1)
+@xw.arg("dps", ndim=1)
+@xw.arg("live_prices", ndim=1)
+def PosFutOptTradeRisk(codes, option_types, strikes, lots, premiums, bp_vols, fut_at_trades, contract_labels, cfs,
+                       dps, live_prices, time_decay, trade_date) -> List[list]:
+    """
+    今日約定した国債先物オプションの行ごとの [Underlying, Expiry, T, Price vol (%), bp vol, Delta (lots), Delta (mn/bp),
+    Gamma (mn/bp2), Vega (mn/bp vol), Theta (mn/bd), Message](見出し行つき。engine/position/option_trades.py)。
+    入力の行: Code(JBH7・2703)・C/P・Strike・Lots(買い+)・Premium (sen)・bp vol(bp/営業日)・Fut at trade。
+    PremiumとVolはどちらか一方(Premiumなら約定時の先物が要る)。グリークスはそのボラのまま今の先物で計算する。
+    contract_labels・cfs・dps・live_prices: Positionの先物の限月の表(期近・期先)の 限月("2027-03")・CF・CTDのdP・今の値段。
+    期間は取引日(日付)から数える(time_decay = TimeDecay)。
+    """
+    mode = parse_mode(time_decay)
+    d = udf_common._required_date(trade_date, "取引日(TradeDate)")
+    rows = _same_rows([codes, option_types, strikes, lots, premiums, bp_vols, fut_at_trades],
+                      ["Code", "C/P", "Strike", "Lots", "Premium", "Vol", "Fut at trade"])
+    contracts = {}
+    for label, cf, dp, live in _same_rows([contract_labels, cfs, dps, live_prices], ["限月", "CF", "dP", "Live"]):
+        if _is_blank(label) or _price_or_none(cf) is None or _price_or_none(dp) is None:
+            continue
+        contracts[str(label).strip()] = option_trades.FutContract(float(cf), float(dp), _price_or_none(live))
+    out = option_trades.fut_option_rows(rows, contracts, d, mode)
+    return [list(option_trades.FUT_OPT_HEADER)] + [[option_trades._blank_if_none(v) for v in r] for r in out]
+
+
+@xw.func
+@xw.arg("codes", ndim=1)
+@xw.arg("option_types", ndim=1)
+@xw.arg("strikes", ndim=1)
+@xw.arg("expiries", ndim=1)
+@xw.arg("settles", ndim=1)
+@xw.arg("faces", ndim=1)
+@xw.arg("premiums", ndim=1)
+@xw.arg("bp_vols", ndim=1)
+@xw.arg("slides", ndim=1)
+@xw.arg("grid_years", ndim=1)
+@xw.arg("bond_moves", ndim=1)
+@xw.arg("pillars", ndim=1)
+@xw.arg("close_curve", ndim=2)
+def PosBondOptTradeRisk(codes, option_types, strikes, expiries, settles, faces, premiums, bp_vols, slides, grid_years,
+                        bond_moves, pillars, close_curve, repo, time_decay, base_date, trade_date) -> List[list]:
+    """
+    今日約定した現物オプションの行ごとの [Pillar, Close yield, Trade yield, Now yield, Fwd clean, Fwd MD, T, Price vol (%),
+    bp vol, Delta (mn/bp), Gamma (mn/bp2), Vega (mn/bp vol), Theta (mn/bd), Message](見出し行つき)。
+    入力の行: Bond・C/P・Strike・Expiry・Settle(空欄 = 行使日の翌営業日)・Face (mn、買い+)・Premium (sen)・
+    bp vol(bp/日)・Slide(約定時の、基準日の引けの単利からのbp。空欄 = 0)。PremiumとVolはどちらか一方。
+    今の単利 = 基準日の引け + 今のスライド(bond_moves = PositionのBond move を grid_years で直線補間)。
+    pillars・close_curve: 載せるピラー(グリッド)と、その区間を決める基準日のカーブの範囲(MarketのCloseCurve)。
+    repo: レポ(%)。期間は取引日(日付)から数える(time_decay = TimeDecay)。
+    """
+    mode = parse_mode(time_decay)
+    base = _base_date(base_date)
+    d = udf_common._required_date(trade_date, "取引日(TradeDate)")
+    rate = _number(repo, "Repo")
+    labels = _labels(pillars)
+    rows = _same_rows([codes, option_types, strikes, expiries, settles, faces, premiums, bp_vols, slides],
+                      ["Bond", "C/P", "Strike", "Expiry", "Settle", "Face", "Premium", "Vol", "Slide"])
+    years, moves = _column(grid_years), _column(bond_moves)
+
+    def compute():
+        if all(_is_blank(r[0]) for r in rows):
+            return [[""] * len(option_trades.BOND_OPT_HEADER) for _ in rows]
+        curves = udf_common._market(close_curve, base)
+        dates = bonds.pillar_dates(curves.bump_labels, curves.spot_date)
+        slide_now = option_trades.interpolate(years, moves)
+        with udf_common._historical_store() as store:
+            ctx = option_trades.BondContext(
+                store, d, base, rate, mode, slide_now,
+                lambda m: grid_pillars.display_label(bonds.bucket(m, dates), labels) if labels else bonds.bucket(m, dates))
+            return option_trades.bond_option_rows(rows, ctx)
+
+    out = _option_cached("bondopt", (_freeze(rows), _freeze([years, moves]), labels, _freeze(close_curve), rate, mode,
+                                     base, d), compute)
+    return [list(option_trades.BOND_OPT_HEADER)] + [list(r) for r in out]
+
+
+def _swaption_trades(expiries, tails, option_types, strikes, notionals, premiums, vols, fwd_at_trades, real_time_range,
+                     time_decay, trade_date) -> List[object]:
+    mode = parse_mode(time_decay)
+    d = udf_common._required_date(trade_date, "取引日(TradeDate)")
+    rows = _same_rows([expiries, tails, option_types, strikes, notionals, premiums, vols, fwd_at_trades],
+                      ["Expiry", "Tail", "Type", "Strike", "Notional", "Premium", "Vol", "Fwd at trade"])
+    rows = [tuple(_date_or_period(v) if i < 2 and not _is_blank(v) else v for i, v in enumerate(r)) for r in rows]
+    if all(_is_blank(r[0]) and _is_blank(r[1]) for r in rows):
+        return [None] * len(rows)
+    curves = udf_common._market(real_time_range, d)
+    return _option_cached("swaption", (_freeze(rows), curves.snapshot, mode, d),
+                          lambda: option_trades.swaption_greeks(curves, rows, d, mode))
+
+
+@xw.func
+@xw.arg("expiries", ndim=1)
+@xw.arg("tails", ndim=1)
+@xw.arg("option_types", ndim=1)
+@xw.arg("strikes", ndim=1)
+@xw.arg("notionals", ndim=1)
+@xw.arg("premiums", ndim=1)
+@xw.arg("vols", ndim=1)
+@xw.arg("fwd_at_trades", ndim=1)
+@xw.arg("real_time_range", ndim=2)
+def PosSwaptionTradeRisk(expiries, tails, option_types, strikes, notionals, premiums, vols, fwd_at_trades,
+                         real_time_range, time_decay, trade_date) -> List[list]:
+    """
+    今日約定したスワップションの行ごとの [Expiry date, Start, Fwd now (%), Days, Normal vol, bp vol, Delta (mn/bp),
+    Gamma (mn/bp2), Vega (mn/bp vol), Theta (mn/bd), Message](見出し行つき。engine/position/option_trades.py)。
+    入力の行: Expiry(1Y か日付)・Tail(10Y か終了日)・Type(Payer/Receiver/Straddle)・Strike (%)・Notional (mn、買い+)・
+    Premium(想定元本に対するbp、フォワード・プレミアム)・Vol(営業日ベースのノーマルvol、bp/年)・Fwd at trade (%)。
+    PremiumとVolはどちらか一方(Premiumなら約定時のフォワードが要る)。グリークスはそのvolのまま今のカーブで計算する。
+    real_time_range: Positionのライブのカーブの範囲。期間は取引日(日付)から数える(time_decay = TimeDecay)。
+    """
+    out = _swaption_trades(expiries, tails, option_types, strikes, notionals, premiums, vols, fwd_at_trades,
+                           real_time_range, time_decay, trade_date)
+    return [list(option_trades.SWAPTION_HEADER)] + [option_trades.swaption_row_values(g) for g in out]
+
+
+@xw.func
+@xw.arg("expiries", ndim=1)
+@xw.arg("tails", ndim=1)
+@xw.arg("option_types", ndim=1)
+@xw.arg("strikes", ndim=1)
+@xw.arg("notionals", ndim=1)
+@xw.arg("premiums", ndim=1)
+@xw.arg("vols", ndim=1)
+@xw.arg("fwd_at_trades", ndim=1)
+@xw.arg("real_time_range", ndim=2)
+@xw.arg("pillars", ndim=1)
+def PosSwaptionTradeGrid(expiries, tails, option_types, strikes, notionals, premiums, vols, fwd_at_trades,
+                         real_time_range, time_decay, trade_date, pillars) -> List[list]:
+    """
+    今日約定したスワップションのピラーごとの合計 [Delta, Gamma](見出し行つき、pillarsの並び。百万円/bp、百万円/bp²)。
+    引数は PosSwaptionTradeRisk と同じ(計算も共有する)+ pillars(グリッドのピラー)。原資産のスワップのピラーごとの
+    デルタの形で分ける。エラーの行は足さない(PosSwaptionTradeRiskのMessageで確かめる)。
+    """
+    labels = _labels(pillars)
+    sums: dict = {}
+    for g in _swaption_trades(expiries, tails, option_types, strikes, notionals, premiums, vols, fwd_at_trades,
+                              real_time_range, time_decay, trade_date):
+        if isinstance(g, option_trades.SwaptionGreeks):
+            for label, (dv, gv) in option_trades.split(g).items():
+                acc = sums.setdefault(label, [0.0, 0.0])
+                acc[0] += dv
+                acc[1] += gv
+    deltas = grid_pillars.rebucket({k: v[0] for k, v in sums.items()}, labels)
+    gammas = grid_pillars.rebucket({k: v[1] for k, v in sums.items()}, labels)
+    return [["Delta", "Gamma"]] + [[a, b] for a, b in zip(deltas, gammas)]
