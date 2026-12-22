@@ -249,7 +249,6 @@ def PosVegaGrid(datasets, expiries, tails, vegas, dataset, expiry_labels, tail_l
 
 INTRADAY_HEADER = ["Rate", "PV", "DV01", "Pillar", "Trade move", "Message"]
 GRID_HEADER = ["Delta Swap", "Delta Bond"]
-_STATUS_FILTERS = {"DONE": (intraday.DONE,), "WHATIF": (intraday.WHAT_IF,), "ALL": intraday.STATUSES}
 
 # 直近の計算結果(PosIntradayRiskとPosIntradayGridが同じ入力で1回だけ計算するため)。キーは取引の表・
 # カーブのスナップショット・DBの更新時刻
@@ -257,15 +256,14 @@ _intraday_cache: dict = {}
 
 
 def _intraday_input(row) -> Optional[intraday.IntradayTrade]:
-    """[Status, Product, Start, Tenor/End, Code, Notional, Side, Rate] → IntradayTrade(Productが空の行はNone)。
+    """[Product, Start, Tenor/End, Code, Notional, Side, Rate] → IntradayTrade(Productが空の行はNone)。
     OIS: Start(空欄=スポット)・Tenor/End・Notional・Side(Pay/Rec)・Rate(固定金利%、空欄=パー)。
     Bond: Code・Notional(額面)・Side(Buy/Sell)・Rate(単利%、空欄=DBの引け値)。"""
-    row = row + [None] * (8 - len(row))
-    status, product, start, tenor, code, notional, side, rate = row[:8]
+    row = row + [None] * (7 - len(row))
+    product, start, tenor, code, notional, side, rate = row[:7]
     if _is_blank(product):
         return None
     product = intraday.parse_product(product)
-    status = intraday.parse_status(status)
     if product == intraday.OIS:
         if _is_blank(tenor):
             raise ValueError("Tenor/Endが空欄です")
@@ -274,12 +272,12 @@ def _intraday_input(row) -> Optional[intraday.IntradayTrade]:
             _number(notional, "Notional"), side, _optional_number(rate, "Rate"),
         )
         trades.parse_pay_rec(side)
-        return intraday.IntradayTrade(status, product, swap=swap)
+        return intraday.IntradayTrade(product, swap=swap)
     if _is_blank(code):
         raise ValueError("現物のCodeが空欄です")
     face = abs(_number(notional, "Notional")) * intraday.bond_sign(side)
     return intraday.IntradayTrade(
-        status, product, bond=bonds.BondPosition(str(code), face, _optional_number(rate, "Rate")),
+        product, bond=bonds.BondPosition(str(code), face, _optional_number(rate, "Rate")),
     )
 
 
@@ -320,8 +318,8 @@ def _intraday(trade_table, real_time_range, valuation_date) -> List[object]:
 def PosIntradayRisk(trade_table, pillars, real_time_range, valuation_date=None) -> List[list]:
     """
     日中の取引の行ごとの要約(engine/position/intraday.py)。
-    trade_table: [Status, Product, Start, Tenor/End, Code, Notional(百万円), Side, Rate(%)] の行(見出しなし)。
-      Status: Done(約定済み)/ What-if(検討中)。Product: OIS / Bond。Productが空欄の行は計算しない。
+    trade_table: [Product, Start, Tenor/End, Code, Notional(百万円), Side, Rate(%)] の行(見出しなし)。
+      どの行も約定済みの取引。Product: OIS / Bond。Productが空欄の行は計算しない。
     返り値: 見出し行 [Rate, PV, DV01, Pillar, Trade move, Message] + 入力と同じ行数。
       Rate: 計算に使った金利(OISは固定金利、現物は単利)。PV: OISのPV(百万円、現物は空欄)。
       DV01: pillarsのピラーのデルタの合計(百万円/bp)。
@@ -351,21 +349,17 @@ def PosIntradayRisk(trade_table, pillars, real_time_range, valuation_date=None) 
 @xw.arg("trade_table", ndim=2)
 @xw.arg("pillars", ndim=1)
 @xw.arg("real_time_range", ndim=2)
-def PosIntradayGrid(trade_table, pillars, real_time_range, valuation_date=None, status="Done") -> List[list]:
+def PosIntradayGrid(trade_table, pillars, real_time_range, valuation_date=None) -> List[list]:
     """
     日中の取引のピラーごとの合計(PositionシートのToday の列)。引数はPosIntradayRiskと同じ。
-    status: Done(既定)/ What-if / All のどれの取引を足すか。エラーの行は足さない(PosIntradayRiskのMessageで確かめる)。
+    エラーの行は足さない(PosIntradayRiskのMessageで確かめる)。
     返り値: 見出し行 [Delta Swap, Delta Bond] + pillarsの並びの行。
       Swap = OIS、Bond = 現物。カーブに使っていないピラーは0。
     """
-    key = str(status or "Done").strip().upper().replace("-", "").replace(" ", "")
-    if key not in _STATUS_FILTERS:
-        raise ValueError(f"statusは Done / What-if / All のどれかです: {status!r}")
-    wanted = _STATUS_FILTERS[key]
     labels = _labels(pillars)
     sums = {p: [0.0] * len(labels) for p in ("delta_" + intraday.OIS, "delta_" + intraday.BOND)}
     for r in _intraday(trade_table, real_time_range, valuation_date):
-        if not isinstance(r, intraday.IntradayRisk) or r.status not in wanted:
+        if not isinstance(r, intraday.IntradayRisk):
             continue
         acc = sums["delta_" + r.product]
         for i, v in enumerate(_deltas_row(r.deltas, labels)):

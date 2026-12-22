@@ -49,11 +49,13 @@ RECEIVE_AREAS: Dict[str, Dict[str, Area]] = {
     "SwapAnalysis.xlsm": {"Control": "B3"},
     "BondOption.xlsm": {"Control": "B3"},
     # 会社のリスク・約定・保有銘柄のシートをそのまま貼る生シート(全行)、取引日(Control!B3)、
-    # 日中の取引の入力(PositionシートのM80:U129)と、満期が近いオプションのITM/OTMの選択(BO35:BO74。オプションの名前が入る)。値は消し、数式だけ残す。Setupの列名・
+    # 日中の取引の入力(PositionシートのM80:T129)と、満期が近いオプションのITM/OTMの選択(BO35:BO74。オプションの名前が入る)、
+    # PcaRiskの手で足すデルタ(J58:J81・S58:S81)。値は消し、数式だけ残す。Setupの列名・
     # dataset名・テナーの対応(黄色のセル)は社内データではないので残す(毎回入れ直さずに済むように。ユーザー指示 2026-11-03)
     "PositionSheet.xlsm": {
         "Raw_IR": 1, "Raw_IRVOL": 1, "Raw_Swaption": 1, "Raw_BondOption": 1, "Raw_JGB": 1, "Control": "B3",
-        "Position": "M80:U129,BO35:BO74",
+        "Position": "M80:T129,BO35:BO74",
+        "PcaRisk": "J58:J81,S58:S81",  # 手で足すデルタ(ポジションの値)
         "Report": "J4:J27,Y4:Z27",  # 今日の新しい取引のデルタ・ガンマの手入力
     },
     "LiveScreen.xlsm": {},
