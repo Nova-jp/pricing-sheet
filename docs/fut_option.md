@@ -40,8 +40,8 @@ OTMなら0、ガンマ・ベガ・セータは0。Messageに`Expiry day`)、Bus 
 - **限月の表記**: `Option code` = `JB` + 限月の月コード(F G H J K M N Q U V X Z = 1〜12月)+ 年の下1桁(例 `JBF7` =
   2027年1月限)。表の見出しに`JBF7C (Call)`・`JBF7P (Put)`と限月(Jan 27)、上に取引最終日を出す。
 - **気配とbp volを組にして見る**(ユーザー指示 2026-12-05): コール・プットそれぞれ Bid と Ask を枠で区切った組にし、
-  **BidとAskの境目から外へ bp vol → プレミアム → サイズ**の左右対称に並べる(Bid size・Bid・bp Bid │ bp Ask・Ask・Ask size。
-  ユーザー指示 2026-12-15)。価格ボラ(%/年)は計算の途中の値として右の折りたたむ列に置く。
+  **BidとAskの境目から外へ bp vol → プレミアム → サイズ**の左右対称に並べる(Ask size・Ask・bp Ask │ bp Bid・Bid・Bid size。
+  ユーザー指示 2026-12-15。Askを左・Bidを右にしたのはユーザー指示 2026-12-22)。価格ボラ(%/年)は計算の途中の値として右の折りたたむ列に置く。
 - **bp volの列ごとのヒートマップ**(3色のカラースケール、赤 = 高い・白 = 中央値・青 = 低い): スキューと、どこに良い
   Bid(赤)・Offer(青)が出ているかを見る。4列(コール・プットのbp Bid・bp Ask)は別々に色を付ける。
 - **今日の最後の約定(Last trade today)**: 表の両端に4列、気配の側から Last・bp Last・Futures・Time(コールは左端、プットは
@@ -84,7 +84,7 @@ OTMなら0、ガンマ・ベガ・セータは0。Messageに`Expiry day`)、Bus 
 |---|---|
 | A10:O13(常に出す) | Option month・Center strike(黄色)、Underlying、Status / Futures last・Futures override(黄色)・Futures used・Chg vs settle / Expiry・Bus days・CTD・Fwd yield / ATM bp vol・1bp (sen) |
 | A15:O22(行のグループで折りたたむ) | 原資産・取引最終日・受渡日(`FutOptContract`)・Option code・先物の Bid・Ask・Last・Settle(`RtGet`) / CTDの基準日・清算値・銘柄・利率・償還日・CF(`FutOptCtd`)・ATMのストライク・使う中心 / Fwd clean・受渡日の経過利子・Fwd dirty・先渡の複利・DD・MD(`FutOptBoard`の1行目)・Risk start(取引最終日の翌営業日、DDの起点) / LSEGの答え合わせ(`UNDERLYING`・`EXPIR_DATE`)・レポ(`FutOptRepo`・Override(黄色)・使う値、1つ目の表だけで3つの表に共通) |
-| A:U(24〜57行) | コールの Time・Futures・bp Last・Last / Bid size・Bid・bp Bid / bp Ask・Ask・Ask size / Strike / プットの Bid size・Bid・bp Bid / bp Ask・Ask・Ask size / Last・bp Last・Futures・Time(ATMの行は色付き、bp volはヒートマップ) |
+| A:U(24〜57行) | コールの Time・Futures・bp Last・Last / Ask size・Ask・bp Ask / bp Bid・Bid・Bid size / Strike / プットの Ask size・Ask・bp Ask / bp Bid・Bid・Bid size / Last・bp Last・Futures・Time(ATMの行は色付き、bp volはヒートマップ) |
 | BO:EQ(折りたたみ) | 表ごとに27列: コール・プットのRIC(数式で組み立てる)、`FutOptBoard`(価格ボラのBid・Ask×コール・プットと、1行目に Bus days・Fwd yield・DD・MD)、コール・プットの Volume(`ACVOL_1`)・OI(`OPINT_1`)、コール・プットの今日の最後の約定(`FutOptTrades`の time・price・size・futures・vol・message) |
 | FF:GQ | 約定のグリークスの3行の計算の途中の値(`FutOptTradeRisk`はFZ:GI) |
 

@@ -211,15 +211,15 @@ FutOpt!BC12 = $AY$17
 FutOpt!BE12 : "Fwd yield (%)"
 FutOpt!BG12 = $BC$18
 FutOpt!A13 : "ATM bp vol"
-FutOpt!C13 = IFERROR(LET(r,XMATCH($G$21,$K$27:$K$57),v,HSTACK(INDEX($G$27:$G$57,r),INDEX($H$27:$H$57,r),INDEX($N$27:$N$57,r),INDEX($O$27:$O$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
+FutOpt!C13 = IFERROR(LET(r,XMATCH($G$21,$K$27:$K$57),v,HSTACK(INDEX($H$27:$H$57,r),INDEX($G$27:$G$57,r),INDEX($O$27:$O$57,r),INDEX($N$27:$N$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
 FutOpt!E13 : "1bp (sen)"
 FutOpt!G13 = $K$19/$G$20
 FutOpt!W13 : "ATM bp vol"
-FutOpt!Y13 = IFERROR(LET(r,XMATCH($AC$21,$AG$27:$AG$57),v,HSTACK(INDEX($AC$27:$AC$57,r),INDEX($AD$27:$AD$57,r),INDEX($AJ$27:$AJ$57,r),INDEX($AK$27:$AK$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
+FutOpt!Y13 = IFERROR(LET(r,XMATCH($AC$21,$AG$27:$AG$57),v,HSTACK(INDEX($AD$27:$AD$57,r),INDEX($AC$27:$AC$57,r),INDEX($AK$27:$AK$57,r),INDEX($AJ$27:$AJ$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
 FutOpt!AA13 : "1bp (sen)"
 FutOpt!AC13 = $AG$19/$AC$20
 FutOpt!AS13 : "ATM bp vol"
-FutOpt!AU13 = IFERROR(LET(r,XMATCH($AY$21,$BC$27:$BC$57),v,HSTACK(INDEX($AY$27:$AY$57,r),INDEX($AZ$27:$AZ$57,r),INDEX($BF$27:$BF$57,r),INDEX($BG$27:$BG$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
+FutOpt!AU13 = IFERROR(LET(r,XMATCH($AY$21,$BC$27:$BC$57),v,HSTACK(INDEX($AZ$27:$AZ$57,r),INDEX($AY$27:$AY$57,r),INDEX($BG$27:$BG$57,r),INDEX($BF$27:$BF$57,r)),IF(COUNT(v)=0,"",AVERAGE(v))),"")
 FutOpt!AW13 : "1bp (sen)"
 FutOpt!AY13 = $BC$19/$AY$20
 FutOpt!A14 : "Details (+ to expand): contract, futures quotes, CTD and forward, LSEG check, repo"
@@ -369,22 +369,22 @@ FutOpt!AS24 = $AU$18&"C (Call)"
 FutOpt!BC24 = TEXT($AU$10,"mmm yy")
 FutOpt!BD24 = $AU$18&"P (Put)"
 FutOpt!A25 : "Last trade today"
-FutOpt!E25 : "Bid"
-FutOpt!H25 : "Ask"
-FutOpt!L25 : "Bid"
-FutOpt!O25 : "Ask"
+FutOpt!E25 : "Ask"
+FutOpt!H25 : "Bid"
+FutOpt!L25 : "Ask"
+FutOpt!O25 : "Bid"
 FutOpt!R25 : "Last trade today"
 FutOpt!W25 : "Last trade today"
-FutOpt!AA25 : "Bid"
-FutOpt!AD25 : "Ask"
-FutOpt!AH25 : "Bid"
-FutOpt!AK25 : "Ask"
+FutOpt!AA25 : "Ask"
+FutOpt!AD25 : "Bid"
+FutOpt!AH25 : "Ask"
+FutOpt!AK25 : "Bid"
 FutOpt!AN25 : "Last trade today"
 FutOpt!AS25 : "Last trade today"
-FutOpt!AW25 : "Bid"
-FutOpt!AZ25 : "Ask"
-FutOpt!BD25 : "Bid"
-FutOpt!BG25 : "Ask"
+FutOpt!AW25 : "Ask"
+FutOpt!AZ25 : "Bid"
+FutOpt!BD25 : "Ask"
+FutOpt!BG25 : "Bid"
 FutOpt!BJ25 : "Last trade today"
 FutOpt!BO25 = TEXT($C$10,"mmm yy")&" calc and reference (LSEG)"
 FutOpt!CD25 = TEXT($C$10,"mmm yy")&" last trade today (LSEG ticks, Control Trade ticks)"
@@ -396,19 +396,19 @@ FutOpt!A26 : "Time"
 FutOpt!B26 : "Futures"
 FutOpt!C26 : "bp Last"
 FutOpt!D26 : "Last"
-FutOpt!E26 : "Bid size"
-FutOpt!F26 : "Bid"
-FutOpt!G26 : "bp Bid"
-FutOpt!H26 : "bp Ask"
-FutOpt!I26 : "Ask"
-FutOpt!J26 : "Ask size"
+FutOpt!E26 : "Ask size"
+FutOpt!F26 : "Ask"
+FutOpt!G26 : "bp Ask"
+FutOpt!H26 : "bp Bid"
+FutOpt!I26 : "Bid"
+FutOpt!J26 : "Bid size"
 FutOpt!K26 : "Strike"
-FutOpt!L26 : "Bid size"
-FutOpt!M26 : "Bid"
-FutOpt!N26 : "bp Bid"
-FutOpt!O26 : "bp Ask"
-FutOpt!P26 : "Ask"
-FutOpt!Q26 : "Ask size"
+FutOpt!L26 : "Ask size"
+FutOpt!M26 : "Ask"
+FutOpt!N26 : "bp Ask"
+FutOpt!O26 : "bp Bid"
+FutOpt!P26 : "Bid"
+FutOpt!Q26 : "Bid size"
 FutOpt!R26 : "Last"
 FutOpt!S26 : "bp Last"
 FutOpt!T26 : "Futures"
@@ -417,19 +417,19 @@ FutOpt!W26 : "Time"
 FutOpt!X26 : "Futures"
 FutOpt!Y26 : "bp Last"
 FutOpt!Z26 : "Last"
-FutOpt!AA26 : "Bid size"
-FutOpt!AB26 : "Bid"
-FutOpt!AC26 : "bp Bid"
-FutOpt!AD26 : "bp Ask"
-FutOpt!AE26 : "Ask"
-FutOpt!AF26 : "Ask size"
+FutOpt!AA26 : "Ask size"
+FutOpt!AB26 : "Ask"
+FutOpt!AC26 : "bp Ask"
+FutOpt!AD26 : "bp Bid"
+FutOpt!AE26 : "Bid"
+FutOpt!AF26 : "Bid size"
 FutOpt!AG26 : "Strike"
-FutOpt!AH26 : "Bid size"
-FutOpt!AI26 : "Bid"
-FutOpt!AJ26 : "bp Bid"
-FutOpt!AK26 : "bp Ask"
-FutOpt!AL26 : "Ask"
-FutOpt!AM26 : "Ask size"
+FutOpt!AH26 : "Ask size"
+FutOpt!AI26 : "Ask"
+FutOpt!AJ26 : "bp Ask"
+FutOpt!AK26 : "bp Bid"
+FutOpt!AL26 : "Bid"
+FutOpt!AM26 : "Bid size"
 FutOpt!AN26 : "Last"
 FutOpt!AO26 : "bp Last"
 FutOpt!AP26 : "Futures"
@@ -438,19 +438,19 @@ FutOpt!AS26 : "Time"
 FutOpt!AT26 : "Futures"
 FutOpt!AU26 : "bp Last"
 FutOpt!AV26 : "Last"
-FutOpt!AW26 : "Bid size"
-FutOpt!AX26 : "Bid"
-FutOpt!AY26 : "bp Bid"
-FutOpt!AZ26 : "bp Ask"
-FutOpt!BA26 : "Ask"
-FutOpt!BB26 : "Ask size"
+FutOpt!AW26 : "Ask size"
+FutOpt!AX26 : "Ask"
+FutOpt!AY26 : "bp Ask"
+FutOpt!AZ26 : "bp Bid"
+FutOpt!BA26 : "Bid"
+FutOpt!BB26 : "Bid size"
 FutOpt!BC26 : "Strike"
-FutOpt!BD26 : "Bid size"
-FutOpt!BE26 : "Bid"
-FutOpt!BF26 : "bp Bid"
-FutOpt!BG26 : "bp Ask"
-FutOpt!BH26 : "Ask"
-FutOpt!BI26 : "Ask size"
+FutOpt!BD26 : "Ask size"
+FutOpt!BE26 : "Ask"
+FutOpt!BF26 : "bp Ask"
+FutOpt!BG26 : "bp Bid"
+FutOpt!BH26 : "Bid"
+FutOpt!BI26 : "Bid size"
 FutOpt!BJ26 : "Last"
 FutOpt!BK26 : "bp Last"
 FutOpt!BL26 : "Futures"
@@ -537,17 +537,19 @@ FutOpt!A27:A57 = IF(ISNUMBER(CD27),CD27,"")
 FutOpt!B27:B57 = IF(ISNUMBER(CG27),CG27,"")
 FutOpt!C27:C57 = IF(AND(ISNUMBER(CH27),ISNUMBER(CG27)),CH27*CG27*$G$20/$K$19/SQRT(252),"")
 FutOpt!D27:D57 = IF(ISNUMBER(CE27),CE27,"")
-FutOpt!E27:E57 = _xll.RtGet("IDN",$BO27,"BIDSIZE")
-FutOpt!F27:F57 = _xll.RtGet("IDN",$BO27,"BID")
-FutOpt!G27:H57 = IF(ISNUMBER(BQ27),BQ27*$K$15/$K$19/SQRT(252),"")
-FutOpt!I27:I57 = _xll.RtGet("IDN",$BO27,"ASK")
-FutOpt!J27:J57 = _xll.RtGet("IDN",$BO27,"ASKSIZE")
+FutOpt!E27:E57 = _xll.RtGet("IDN",$BO27,"ASKSIZE")
+FutOpt!F27:F57 = _xll.RtGet("IDN",$BO27,"ASK")
+FutOpt!G27:G57 = IF(ISNUMBER(BR27),BR27*$K$15/$K$19/SQRT(252),"")
+FutOpt!H27:H57 = IF(ISNUMBER(BQ27),BQ27*$K$15/$K$19/SQRT(252),"")
+FutOpt!I27:I57 = _xll.RtGet("IDN",$BO27,"BID")
+FutOpt!J27:J57 = _xll.RtGet("IDN",$BO27,"BIDSIZE")
 FutOpt!K27 = $G$22-15*0.25
-FutOpt!L27:L57 = _xll.RtGet("IDN",$BP27,"BIDSIZE")
-FutOpt!M27:M57 = _xll.RtGet("IDN",$BP27,"BID")
-FutOpt!N27:O57 = IF(ISNUMBER(BS27),BS27*$K$15/$K$19/SQRT(252),"")
-FutOpt!P27:P57 = _xll.RtGet("IDN",$BP27,"ASK")
-FutOpt!Q27:Q57 = _xll.RtGet("IDN",$BP27,"ASKSIZE")
+FutOpt!L27:L57 = _xll.RtGet("IDN",$BP27,"ASKSIZE")
+FutOpt!M27:M57 = _xll.RtGet("IDN",$BP27,"ASK")
+FutOpt!N27:N57 = IF(ISNUMBER(BT27),BT27*$K$15/$K$19/SQRT(252),"")
+FutOpt!O27:O57 = IF(ISNUMBER(BS27),BS27*$K$15/$K$19/SQRT(252),"")
+FutOpt!P27:P57 = _xll.RtGet("IDN",$BP27,"BID")
+FutOpt!Q27:Q57 = _xll.RtGet("IDN",$BP27,"BIDSIZE")
 FutOpt!R27:R57 = IF(ISNUMBER(CK27),CK27,"")
 FutOpt!S27:S57 = IF(AND(ISNUMBER(CN27),ISNUMBER(CM27)),CN27*CM27*$G$20/$K$19/SQRT(252),"")
 FutOpt!T27:T57 = IF(ISNUMBER(CM27),CM27,"")
@@ -556,17 +558,19 @@ FutOpt!W27:W57 = IF(ISNUMBER(DE27),DE27,"")
 FutOpt!X27:X57 = IF(ISNUMBER(DH27),DH27,"")
 FutOpt!Y27:Y57 = IF(AND(ISNUMBER(DI27),ISNUMBER(DH27)),DI27*DH27*$AC$20/$AG$19/SQRT(252),"")
 FutOpt!Z27:Z57 = IF(ISNUMBER(DF27),DF27,"")
-FutOpt!AA27:AA57 = _xll.RtGet("IDN",$CP27,"BIDSIZE")
-FutOpt!AB27:AB57 = _xll.RtGet("IDN",$CP27,"BID")
-FutOpt!AC27:AD57 = IF(ISNUMBER(CR27),CR27*$AG$15/$AG$19/SQRT(252),"")
-FutOpt!AE27:AE57 = _xll.RtGet("IDN",$CP27,"ASK")
-FutOpt!AF27:AF57 = _xll.RtGet("IDN",$CP27,"ASKSIZE")
+FutOpt!AA27:AA57 = _xll.RtGet("IDN",$CP27,"ASKSIZE")
+FutOpt!AB27:AB57 = _xll.RtGet("IDN",$CP27,"ASK")
+FutOpt!AC27:AC57 = IF(ISNUMBER(CS27),CS27*$AG$15/$AG$19/SQRT(252),"")
+FutOpt!AD27:AD57 = IF(ISNUMBER(CR27),CR27*$AG$15/$AG$19/SQRT(252),"")
+FutOpt!AE27:AE57 = _xll.RtGet("IDN",$CP27,"BID")
+FutOpt!AF27:AF57 = _xll.RtGet("IDN",$CP27,"BIDSIZE")
 FutOpt!AG27 = $AC$22-15*0.25
-FutOpt!AH27:AH57 = _xll.RtGet("IDN",$CQ27,"BIDSIZE")
-FutOpt!AI27:AI57 = _xll.RtGet("IDN",$CQ27,"BID")
-FutOpt!AJ27:AK57 = IF(ISNUMBER(CT27),CT27*$AG$15/$AG$19/SQRT(252),"")
-FutOpt!AL27:AL57 = _xll.RtGet("IDN",$CQ27,"ASK")
-FutOpt!AM27:AM57 = _xll.RtGet("IDN",$CQ27,"ASKSIZE")
+FutOpt!AH27:AH57 = _xll.RtGet("IDN",$CQ27,"ASKSIZE")
+FutOpt!AI27:AI57 = _xll.RtGet("IDN",$CQ27,"ASK")
+FutOpt!AJ27:AJ57 = IF(ISNUMBER(CU27),CU27*$AG$15/$AG$19/SQRT(252),"")
+FutOpt!AK27:AK57 = IF(ISNUMBER(CT27),CT27*$AG$15/$AG$19/SQRT(252),"")
+FutOpt!AL27:AL57 = _xll.RtGet("IDN",$CQ27,"BID")
+FutOpt!AM27:AM57 = _xll.RtGet("IDN",$CQ27,"BIDSIZE")
 FutOpt!AN27:AN57 = IF(ISNUMBER(DL27),DL27,"")
 FutOpt!AO27:AO57 = IF(AND(ISNUMBER(DO27),ISNUMBER(DN27)),DO27*DN27*$AC$20/$AG$19/SQRT(252),"")
 FutOpt!AP27:AP57 = IF(ISNUMBER(DN27),DN27,"")
@@ -575,24 +579,26 @@ FutOpt!AS27:AS57 = IF(ISNUMBER(EF27),EF27,"")
 FutOpt!AT27:AT57 = IF(ISNUMBER(EI27),EI27,"")
 FutOpt!AU27:AU57 = IF(AND(ISNUMBER(EJ27),ISNUMBER(EI27)),EJ27*EI27*$AY$20/$BC$19/SQRT(252),"")
 FutOpt!AV27:AV57 = IF(ISNUMBER(EG27),EG27,"")
-FutOpt!AW27:AW57 = _xll.RtGet("IDN",$DQ27,"BIDSIZE")
-FutOpt!AX27:AX57 = _xll.RtGet("IDN",$DQ27,"BID")
-FutOpt!AY27:AZ57 = IF(ISNUMBER(DS27),DS27*$BC$15/$BC$19/SQRT(252),"")
-FutOpt!BA27:BA57 = _xll.RtGet("IDN",$DQ27,"ASK")
-FutOpt!BB27:BB57 = _xll.RtGet("IDN",$DQ27,"ASKSIZE")
+FutOpt!AW27:AW57 = _xll.RtGet("IDN",$DQ27,"ASKSIZE")
+FutOpt!AX27:AX57 = _xll.RtGet("IDN",$DQ27,"ASK")
+FutOpt!AY27:AY57 = IF(ISNUMBER(DT27),DT27*$BC$15/$BC$19/SQRT(252),"")
+FutOpt!AZ27:AZ57 = IF(ISNUMBER(DS27),DS27*$BC$15/$BC$19/SQRT(252),"")
+FutOpt!BA27:BA57 = _xll.RtGet("IDN",$DQ27,"BID")
+FutOpt!BB27:BB57 = _xll.RtGet("IDN",$DQ27,"BIDSIZE")
 FutOpt!BC27 = $AY$22-15*0.25
-FutOpt!BD27:BD57 = _xll.RtGet("IDN",$DR27,"BIDSIZE")
-FutOpt!BE27:BE57 = _xll.RtGet("IDN",$DR27,"BID")
-FutOpt!BF27:BG57 = IF(ISNUMBER(DU27),DU27*$BC$15/$BC$19/SQRT(252),"")
-FutOpt!BH27:BH57 = _xll.RtGet("IDN",$DR27,"ASK")
-FutOpt!BI27:BI57 = _xll.RtGet("IDN",$DR27,"ASKSIZE")
+FutOpt!BD27:BD57 = _xll.RtGet("IDN",$DR27,"ASKSIZE")
+FutOpt!BE27:BE57 = _xll.RtGet("IDN",$DR27,"ASK")
+FutOpt!BF27:BF57 = IF(ISNUMBER(DV27),DV27*$BC$15/$BC$19/SQRT(252),"")
+FutOpt!BG27:BG57 = IF(ISNUMBER(DU27),DU27*$BC$15/$BC$19/SQRT(252),"")
+FutOpt!BH27:BH57 = _xll.RtGet("IDN",$DR27,"BID")
+FutOpt!BI27:BI57 = _xll.RtGet("IDN",$DR27,"BIDSIZE")
 FutOpt!BJ27:BJ57 = IF(ISNUMBER(EM27),EM27,"")
 FutOpt!BK27:BK57 = IF(AND(ISNUMBER(EP27),ISNUMBER(EO27)),EP27*EO27*$AY$20/$BC$19/SQRT(252),"")
 FutOpt!BL27:BL57 = IF(ISNUMBER(EO27),EO27,"")
 FutOpt!BM27:BM57 = IF(ISNUMBER(EL27),EL27,"")
 FutOpt!BO27:BO57 = "JGB"&TEXT(TRUNC($K27*10+0.000001),"0000")&CHAR(64+MONTH($C$10))&RIGHT(YEAR($C$10),1)
 FutOpt!BP27:BP57 = "JGB"&TEXT(TRUNC($K27*10+0.000001),"0000")&CHAR(76+MONTH($C$10))&RIGHT(YEAR($C$10),1)
-FutOpt!BQ27 = FutOptBoard($K$11,$K$27:$K$57,$F$27:$F$57,$I$27:$I$57,$M$27:$M$57,$P$27:$P$57,$G$18,$G$19,$K$17,$C$17,$K$21,$C$16,TimeDecay,TradeDate)
+FutOpt!BQ27 = FutOptBoard($K$11,$K$27:$K$57,$I$27:$I$57,$F$27:$F$57,$P$27:$P$57,$M$27:$M$57,$G$18,$G$19,$K$17,$C$17,$K$21,$C$16,TimeDecay,TradeDate)
 FutOpt!BZ27:BZ57 = _xll.RtGet("IDN",$BO27,"ACVOL_1")
 FutOpt!CA27:CA57 = _xll.RtGet("IDN",$BO27,"OPINT_1")
 FutOpt!CB27:CB57 = _xll.RtGet("IDN",$BP27,"ACVOL_1")
@@ -601,7 +607,7 @@ FutOpt!CD27 = IF(TradeTicks="On",FutOptTrades("Call",$K$27:$K$57,$BO$27:$BO$57,$
 FutOpt!CJ27 = IF(TradeTicks="On",FutOptTrades("Put",$K$27:$K$57,$BP$27:$BP$57,$CB$27:$CB$57,$C$15,$C$16,TimeDecay,TradeDate),"")
 FutOpt!CP27:CP57 = "JGB"&TEXT(TRUNC($AG27*10+0.000001),"0000")&CHAR(64+MONTH($Y$10))&RIGHT(YEAR($Y$10),1)
 FutOpt!CQ27:CQ57 = "JGB"&TEXT(TRUNC($AG27*10+0.000001),"0000")&CHAR(76+MONTH($Y$10))&RIGHT(YEAR($Y$10),1)
-FutOpt!CR27 = FutOptBoard($AG$11,$AG$27:$AG$57,$AB$27:$AB$57,$AE$27:$AE$57,$AI$27:$AI$57,$AL$27:$AL$57,$AC$18,$AC$19,$AG$17,$Y$17,$AG$21,$Y$16,TimeDecay,TradeDate)
+FutOpt!CR27 = FutOptBoard($AG$11,$AG$27:$AG$57,$AE$27:$AE$57,$AB$27:$AB$57,$AL$27:$AL$57,$AI$27:$AI$57,$AC$18,$AC$19,$AG$17,$Y$17,$AG$21,$Y$16,TimeDecay,TradeDate)
 FutOpt!DA27:DA57 = _xll.RtGet("IDN",$CP27,"ACVOL_1")
 FutOpt!DB27:DB57 = _xll.RtGet("IDN",$CP27,"OPINT_1")
 FutOpt!DC27:DC57 = _xll.RtGet("IDN",$CQ27,"ACVOL_1")
@@ -610,7 +616,7 @@ FutOpt!DE27 = IF(TradeTicks="On",FutOptTrades("Call",$AG$27:$AG$57,$CP$27:$CP$57
 FutOpt!DK27 = IF(TradeTicks="On",FutOptTrades("Put",$AG$27:$AG$57,$CQ$27:$CQ$57,$DC$27:$DC$57,$Y$15,$Y$16,TimeDecay,TradeDate),"")
 FutOpt!DQ27:DQ57 = "JGB"&TEXT(TRUNC($BC27*10+0.000001),"0000")&CHAR(64+MONTH($AU$10))&RIGHT(YEAR($AU$10),1)
 FutOpt!DR27:DR57 = "JGB"&TEXT(TRUNC($BC27*10+0.000001),"0000")&CHAR(76+MONTH($AU$10))&RIGHT(YEAR($AU$10),1)
-FutOpt!DS27 = FutOptBoard($BC$11,$BC$27:$BC$57,$AX$27:$AX$57,$BA$27:$BA$57,$BE$27:$BE$57,$BH$27:$BH$57,$AY$18,$AY$19,$BC$17,$AU$17,$BC$21,$AU$16,TimeDecay,TradeDate)
+FutOpt!DS27 = FutOptBoard($BC$11,$BC$27:$BC$57,$BA$27:$BA$57,$AX$27:$AX$57,$BH$27:$BH$57,$BE$27:$BE$57,$AY$18,$AY$19,$BC$17,$AU$17,$BC$21,$AU$16,TimeDecay,TradeDate)
 FutOpt!EB27:EB57 = _xll.RtGet("IDN",$DQ27,"ACVOL_1")
 FutOpt!EC27:EC57 = _xll.RtGet("IDN",$DQ27,"OPINT_1")
 FutOpt!ED27:ED57 = _xll.RtGet("IDN",$DR27,"ACVOL_1")
@@ -624,30 +630,30 @@ FutOpt!B5:B7 validation list: "C,P"
 FutOpt!D5:D7 validation list: "Buy,Sell"
 FutOpt!A27:U57 format expression: $K27=$G$21
 FutOpt!AB27:AB57 format expression: AND(AB27<>"",NOT(ISFORMULA(AB27)))
+FutOpt!AC27:AC57 AJ27:AJ57 AY27:AY57 BF27:BF57 format expression: AND(AB27<>"",NOT(ISFORMULA(AB27)))
 FutOpt!AC27:AC57 format colorScale
-FutOpt!AC27:AC57 format expression: AND(AB27<>"",NOT(ISFORMULA(AB27)))
-FutOpt!AD27:AD57 AK27:AK57 AZ27:AZ57 BG27:BG57 format expression: AND(AE27<>"",NOT(ISFORMULA(AE27)))
 FutOpt!AD27:AD57 format colorScale
+FutOpt!AD27:AD57 format expression: AND(AE27<>"",NOT(ISFORMULA(AE27)))
 FutOpt!AE27:AE57 format expression: AND(AE27<>"",NOT(ISFORMULA(AE27)))
 FutOpt!AG11 format expression: ISNUMBER($AC$11)
 FutOpt!AI27:AI57 format expression: AND(AI27<>"",NOT(ISFORMULA(AI27)))
 FutOpt!AJ27:AJ57 format colorScale
-FutOpt!AJ27:AJ57 format expression: AND(AI27<>"",NOT(ISFORMULA(AI27)))
 FutOpt!AK10:AN10 format cellIs notEqual: "OK"
 FutOpt!AK27:AK57 format colorScale
+FutOpt!AK27:AK57 format expression: AND(AL27<>"",NOT(ISFORMULA(AL27)))
 FutOpt!AL27:AL57 format expression: AND(AL27<>"",NOT(ISFORMULA(AL27)))
 FutOpt!AS27:BM57 format expression: $BC27=$AY$21
 FutOpt!AX27:AX57 format expression: AND(AX27<>"",NOT(ISFORMULA(AX27)))
 FutOpt!AY27:AY57 format colorScale
-FutOpt!AY27:AY57 format expression: AND(AX27<>"",NOT(ISFORMULA(AX27)))
 FutOpt!AZ27:AZ57 format colorScale
+FutOpt!AZ27:AZ57 format expression: AND(BA27<>"",NOT(ISFORMULA(BA27)))
 FutOpt!BA27:BA57 format expression: AND(BA27<>"",NOT(ISFORMULA(BA27)))
 FutOpt!BC11 format expression: ISNUMBER($AY$11)
 FutOpt!BE27:BE57 format expression: AND(BE27<>"",NOT(ISFORMULA(BE27)))
 FutOpt!BF27:BF57 format colorScale
-FutOpt!BF27:BF57 format expression: AND(BE27<>"",NOT(ISFORMULA(BE27)))
 FutOpt!BG10:BJ10 format cellIs notEqual: "OK"
 FutOpt!BG27:BG57 format colorScale
+FutOpt!BG27:BG57 format expression: AND(BH27<>"",NOT(ISFORMULA(BH27)))
 FutOpt!BH27:BH57 format expression: AND(BH27<>"",NOT(ISFORMULA(BH27)))
 FutOpt!F27:F57 format expression: AND(F27<>"",NOT(ISFORMULA(F27)))
 FutOpt!G27:G57 format colorScale
