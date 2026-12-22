@@ -226,10 +226,21 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
 - **PCAの差分のグラフ ×2(M33:S61・U33:AA61、2026-12-18、ユーザー指示)**: 分析ブックのPCAシートの「Residual」のグラフと同じ形
   (差分 = 実績 − k本での復元(bp)の棒と、±1σの灰色の破線)。UDFと復元の数式もPCAシートと同じ(`PcaModel`・`PcaResidStd`・
   `PcaActual`、`engine/common/pca_udf.py`。復元 = 平均 + スケール × V_k V_kᵀ (実績 − 平均)/スケール)。
-  - テナーは6M・12M・18M・24M・36M・4Y〜12Y・15Y・20Y・25Y・30Y・35Y・40Yの20本を全部使う(選ばない)。
-  - 枠ごとに選ぶのは Window(営業日、初期値 250 と 60)・Mode(Level/Change)・k だけ。標準化は No 固定、推定の最終日は
-    基準日、差分のσの日数は Window と同じ。実績は TradeDate(今日ならライブのスワップ、`$BV$4#`)。
-  - 表は出さず、数値は折りたたみの DY:FD(テナー・推定・実績・復元・差分・±σ・窓の情報)。グラフは非表示のセルも描く設定。
+  - テナーは枠ごとの`Tenors`(Q36・Y36、初期値 `Swap + JGB` と `Swap`)で選ぶ(2026-12-22、ユーザー指示)。`Swap` は
+    6M・12M・18M・24M・36M・4Y〜12Y・15Y・20Y・25Y・30Y・35Y・40Yの20本(dataset `"swap"`)。`Swap + JGB` はPcaRiskと同じ
+    26本(スワップ20本+国債の代表年限6本を年数の順、`PcaR_Labels`、dataset `"swap_jgb"`)を1回で回す。現物の差分は
+    「スワップ・国債の共通の主成分で説明できない、国債側のずれ(ASWの動きを含む)」として読む。主成分を26本で作るので、
+    同じWindowでもスワップの差分・σは`Swap`のときと変わる。国債の値が欠ける日はサンプルから外れる(PcaRiskと同じ)。
+  - 現物の今日の実績(FC15:FF22、2つの枠で共有): 代表年限のDBの基準日の引け(`PcaActual(…,"Level",BaseDate,,"swap_jgb")`)+
+    同じ種類のカレントのスライド(bp)をそのまま足す(JGB10Y ← 10年カレント。年数での按分はしない、ユーザー指示)。スライドは
+    カレントのASWの枠と同じ値で、手で直すときはその Slide override(P67:P72)に入れる(ASWの枠とPCAの両方に効く)。
+    単利の差を複利の動きとして使う大体の値(Bond slideと同じ近似)。Changeモードでは現物の実績がスライドそのものになる。
+    スライドが無い(ライブ・引けが無い)種類があると、`PcaActual`が「RealTimeに値がない銘柄」のエラーになる(P34に出る)。
+  - 枠ごとに選ぶのは Tenors・Window(営業日、初期値 250 と 60)・Mode(Level/Change)・k だけ。標準化は No 固定、推定の最終日は
+    基準日、差分のσの日数は Window と同じ。実績は TradeDate(今日ならライブのスワップ`$BV$4#`と上の現物、過去の日ならDB)。
+  - 表は出さず、数値は折りたたみの DY:FD(テナー・推定・実績・復元・差分・±σ・窓の情報)。テナーの数が20本と26本で変わるので、
+    グラフの系列は名前(`PcaM1_Tenor`・`PcaM1_Resid`・`PcaM1_SUp`・`PcaM1_SDn`、2つ目は`PcaM2_…`、スピルの`ANCHORARRAY`)で渡す。
+    `PcaModel`はPC5まで(`TAKE(…,,9)`。kは1〜5)。グラフは非表示のセルも描く設定。
 - **カレントのASW(M64:U73)**: 2Y〜40Yの6行。銘柄コードはフィード(`"jgb"`)から自動で出す。現物は「何bp甘い・強い」で入れる
   (2026-12-18、ユーザー指示):
   - Slide live = 単利のライブ − 基準日の引け(bp、+ = 甘い。Bond slideの表 CK:CP と同じ値)。Slide override(黄色)に入れればそちらを使う。
@@ -636,7 +647,7 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
 | `PosJgbCurve` | 基準日の引けの全銘柄の [Code, Kind, Maturity, Years, Simple, Compound, Close date, Current](CurveMapのカーブの点、PositionのBond slideのカレントの引け。Currentは年限ごとに回号が一番大きい銘柄 = カレントの補助線。`engine/position/jgb_curve.py`。DBの基準日以前の最新の引けの日の銘柄だけ、複利・残存年数はスポット受渡(T+1)起点で現物のリスクと同じ) |
 | `PosAswRates` / `PosCloseAsw` | カレント等の行ごとの [Compound (%), MMS (%), ASW (bp), Message](今) / 基準日のDBのASW(bp)(上の「マーケットの枠」、`engine/position/market_view.py`) |
 | `PosForwardRates` | Fwd(NyMy)ごとの、取引日の取引を指定した日のカーブで評価したFwdスワップレート(%) |
-| `PcaModel` / `PcaEigen` / `PcaWindow` / `PcaResidStd` / `PcaActual` / `PcaActualInfo` | 分析ブックのPCAシートと共通(`engine/common/pca_udf.py`)。PcaRiskは dataset `"swap_jgb"` |
+| `PcaModel` / `PcaEigen` / `PcaWindow` / `PcaResidStd` / `PcaActual` / `PcaActualInfo` | 分析ブックのPCAシートと共通(`engine/common/pca_udf.py`)。PcaRisk・下段のPCAの枠の`Swap + JGB`は dataset `"swap_jgb"` |
 
 ## 前提・未確認
 
