@@ -111,10 +111,24 @@ pricingとは切り分けた分析用のブック(ユーザー指示)。スワ�
 - **IV > HVをすぐ割高とは読まず、IV−HVがそれ自身の履歴でどの位置にいるか(パーセンタイル)を見る**。スワップションのIVは
   平均的にRVより高い(ボラのリスクプレミアム)と報告されている(BIS WP 1068)。会合を挟む満期ではIVが会合を織り込むが、
   過去の窓に会合が無ければHVには入らない。
-- **カーブ・フライはボラの差**(ユーザー決定)。足は最大3本、重みはシートで指定し、合成はExcelの数式。Fwdのスプレッドそのものの
-  ボラ(相関が要る)は扱わない。
-- シート: 設定(B5:B7足・C5:C7重み・D列窓、B9 `Window`、B10 `Max window`、B11 `Short window`、B12 `Days per year`、B13 `From`)、
-  結果(F〜J列の表とグラフ2枚)、計算領域AA:BK(AB3 `VolHistory`=`VHV_Data`、AM:AU 足ごとのIV・HV、AV:AZ 合成、BF:BK グラフ用)。
+- **系列はHistChartと同じ「最大3系列 × Option A/B/C」**(ユーザー指示)。種類は入れたOptionの数で決まる(1つ = アウトライト、
+  2つ = カーブ`B − A`、3つ = フライ`2B − A − C`。HistChartと同じ符号)。カーブ・フライは**ボラの差**(ユーザー決定)で、
+  Fwdのスプレッドそのもののボラ(相関が要る)は扱わない。脚ごとの窓は脚のOptionの満期で決め(`Match`)、HVの差をとる。
+  組み方は名前付きLAMBDA(`VHV_IV`・`VHV_HV`・`VHV_Win`・`VHV_Live`を`VHV_Mix`/`VHV_Ser`で系列に組む)。Show = Offや
+  入力エラーの系列は全行`#N/A`で線を出さない(凡例の空の項目はVBAなしでは消せない。HistChartと同じ)。
+- **グラフは2枚**(ユーザー指示): 1枚目は系列ごとのIV(実線)とHV(窓、同じ色の点線)で最大6本、2枚目はIV − HV(窓)で最大3本。
+  HV shortは表だけ。
+- **表は系列ごとの3列**。DBの値(IV・HV・IV − HV)は**IVのある最後の日**の値(朝バッチがプレミアムを取れなかった日は
+  `vol_quotes`が無く、カーブ・Fwdだけが進むため)。
+- **単位はB16 `Unit`で選ぶ: `Normal vol`(bp/年)か`bp vol`(bp/営業日)**(ユーザー指示)。表とグラフ2枚の両方が切り替わる
+  (パーセンタイルは単位に依らない)。bp volはIV = DBのvol ÷ √252(DBのvolの年率の日数。`Days per year`ではない)、
+  HV = 日次変化の二乗平均平方根そのもの(`Days per year`を使わない)。
+- **グラフはPricingSheetのASWのグラフと同じ見た目**(ユーザー指示): 表の右(J2・J28)に707×484pt、Noto Sans JP、線2.25pt、
+  系列の色(青・赤・緑)、日付`yyyy/mm`、縦軸の題名=単位(C16にリンク)。IV − HVのグラフは負の値になるので、日付の目盛りは下端に置く。
+- シート: 系列(A4:H7。B Show・C:E Option・F 系列名(任意)が入力、G 種類・H 凡例名は数式)、設定(B11 `Window`、B12 `Max window`、
+  B13 `Short window`、B14 `Days per year`、B15 `From`、B16 `Unit`)、結果(E10:H23の表とグラフ2枚)、計算領域(AE:AT 系列ごとの
+  IV・HV・HV short・IV − HV・IV − HV short、BB3 ライブのvol、BF:BO グラフ用、BQ3 `VolHistory`=`VHV_Data`(系列の全Optionを
+  重複を除いて渡す。Optionが増えると右に広がるので最後に置く))。
 
 ### ボラの水準とFwdの水準(VolLevel)
 
