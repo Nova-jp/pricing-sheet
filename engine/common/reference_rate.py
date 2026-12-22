@@ -10,6 +10,10 @@ ASWPricerの銘柄の表(償還日)と、インボイススプレッドの欄(CT
     (12M/24M/36M は 1Y/2Y/3Y、15M・18M・21M も含む)。O/N・週物・月物(1年未満)・会合スワップは使わない。
   - 各テナーの満期日 = スポット日 + 期間(日本のカレンダー、Modified Following)。償還日との日数の差が
     一番小さいテナー。同じ差なら短いほう。
+
+■ 引け(close_rate): 同じテナーの、評価日以前で直近のDBの生レート(朝バッチが保存したその日の引け)。
+  インボイススプレッドの欄で ref rate の前日引けからの差(bp、シートの式)を見るため(ユーザー指示 2026-12-20)。
+  テナーは今の ref tenor のまま(引けの日の一番近い年限を選び直さない)。
 """
 
 from datetime import date
@@ -61,3 +65,13 @@ def for_curves(curves, maturity: date) -> Optional[ReferenceRate]:
     used = set(curves.base_curve.used_tenors)
     quotes = {label: rate for label, rate in curves.snapshot.quotes if normalize_tenor(label) in used}
     return nearest(curves.spot_date, quotes, maturity)
+
+
+def close_rate(tenor: str, close_quotes: Mapping[str, float]) -> Optional[float]:
+    """close_quotes(引けの日の {テナーのラベル: レート%}、DBの表記 12M 等)から、tenor(ref tenor の表記)と
+    同じテナーのレート。無ければ None。"""
+    key = normalize_tenor(tenor)
+    for label, rate in close_quotes.items():
+        if normalize_tenor(label) == key:
+            return rate
+    return None

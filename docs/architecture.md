@@ -223,7 +223,7 @@ engine/
 | `jgb_futures.py` | 長期国債先物の規約と計算(LSEGに依存しない): 限月・受渡適格銘柄・交換係数・ベーシス・CTD(ネットベーシス最小)・レポの階段・つなぎ足・先物オプションの原資産と取引最終日。規則はモジュールのdocstring、判断の理由は[analysis.md](analysis.md)の「長期国債先物のベーシス」 |
 | `futures_ctd.py` | 長期国債先物のCTD(基準日の引けでネットベーシス最小)とCTDを決めるレポの推定(TONA実績の段)をDBから決める。PositionSheetのFutOptとBondOptionのFutOptが共用 |
 | `invoice_spread.py` | 長期国債先物のインボイススプレッド = CTDの先物インプライド複利(受渡日に先物×CFで受け渡す複利)− フォワードMMS(受渡日起算・CTD償還日満期、ASWのMMSと同じ規約)。ASWPricerの上の欄と、朝バッチの日次の値(`fut_invoice`、FutInvoiceシートが読む)が使う。定義の理由は[analysis.md](analysis.md)の「インボイススプレッド」 |
-| `reference_rate.py` | ASWのリファレンス: 償還日に一番近い1Y以上の年限のスポットのスワップと、カーブに使ったそのレート(ASWPricerの銘柄の表・インボイススプレッドの欄のref tenor・ref rate)。選び方は[pricing.md](pricing.md)の「ASWPricerシート」 |
+| `reference_rate.py` | ASWのリファレンス: 償還日に一番近い1Y以上の年限のスポットのスワップと、カーブに使ったそのレート(ASWPricerの銘柄の表・インボイススプレッドの欄のref tenor・ref rate)と、同じテナーのDBの引け(インボイススプレッドの欄のref close)。選び方は[pricing.md](pricing.md)の「ASWPricerシート」 |
 | `futures_source.py` | LSEGから長期国債先物の限月ごとの清算値を取得する(朝バッチの⑤) |
 | `option/` | オプションの部品。スワップション(`swaption/`、原資産=フォワード・スワップレート、バシュリエ=レートが正規分布)と国債店頭オプション(`bond/`、原資産=債券の先渡clean単価、Black=単価が対数正規分布)。LSEGからのプレミアムの取得(`swaption_source.py`)はデータの取得の層なので`common/`の直下に置く |
 | `option/term.py` | 満期までの時間(スワップション・現物オプションで共通)。モード`Continuous`(既定、下の数え方)と`Daily`(今日の翌営業日から満期日までの営業日数・時刻を見ない)をブックの`TimeDecay`で選ぶ。Continuous: 満期日の15時に0。日付なら引け時点(取引日から満期日の前日までの営業日数)、時刻(ライブ)なら日中の残りも`option_time.toml`の時間帯(イブニング1:日中2)で数える(理由は[decisions.md](decisions.md))。満期日の当日は T = 0(本源的価値。満期を過ぎたらエラー)。年率の日数252、期間T、セータの1営業日。volの換算・ボラの格子の補間・現物オプションのT(BondOptionの`OptionTermTable`・PositionSheet)が全てここを使う |

@@ -168,8 +168,9 @@ def AswInvoiceTable(invoice_table, real_time_range, valuation_date=None) -> List
       implied yield(CTDの先物インプライド複利、%)・swap start・swap end・mms pa・mms sa(フォワードMMS、%)・
       repo(CTDの選択に使ったレポ、%)・net basis(CTDのネットベーシス、円)・
       close date・close settle・close ctd・close implied yield・close mms pa・close mms sa(朝バッチのDBの引け)・
-      ref tenor・ref rate(CTDの償還日に一番近い1Y以上の年限のスポットのスワップとそのレート、%)・message
-    インボイススプレッド(bp)= (implied yield − mms)×100 と引けとの差はシートの式で計算する。
+      ref tenor・ref rate(CTDの償還日に一番近い1Y以上の年限のスポットのスワップとそのレート、%)・
+      ref close(同じテナーの評価日以前で直近のDBの引け、%)・message
+    インボイススプレッド(bp)= (implied yield − mms)×100 と引けとの差、ref rate の引けからの差はシートの式で計算する。
 
     invoice_table: 見出し行から最終行まで、入力の列だけ(出力の列を含めると循環参照になる)。列は見出し名で探す
         (contract, futures price, lseg delivery, ctd override, repo override)。contract は C1・C2(評価日の期近・期先)

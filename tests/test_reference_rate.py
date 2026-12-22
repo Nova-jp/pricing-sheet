@@ -54,6 +54,17 @@ class NearestTest(unittest.TestCase):
         self.assertIsNone(self._near(date(2027, 3, 20), {"O/N": 0.48, "6M": 0.6, "M1": 0.75}))
 
 
+class CloseRateTest(unittest.TestCase):
+    def test_matches_db_labels(self):
+        db = {"12M": 0.8, "24M": 0.9, "15M": 0.85, "10Y": 1.6, "M1": 0.75}
+        self.assertEqual(reference_rate.close_rate("1Y", db), 0.8)
+        self.assertEqual(reference_rate.close_rate("2Y", db), 0.9)
+        self.assertEqual(reference_rate.close_rate("15M", db), 0.85)
+        self.assertEqual(reference_rate.close_rate("10Y", db), 1.6)
+        self.assertIsNone(reference_rate.close_rate("5Y", db))
+        self.assertIsNone(reference_rate.close_rate("10Y", {}))
+
+
 class ForCurvesTest(unittest.TestCase):
     def test_uses_only_tenors_in_curve(self):
         market._cache.clear()
