@@ -615,7 +615,7 @@ def PosFutContracts(base_date, repo) -> List[list]:
     """
     長期国債先物の限月ごとの1枚あたりのデルタの材料 [Contract, Delivery, Futures, CTD, CF, dP, Message]
     (見出し行 + 2行。基準日の翌営業日の期近とその次、基準日の引け。engine/position/futures.py の contract_rows)。
-    1枚あたりのデルタ(百万円/bp)= dP / CF はシートの式(PositionのA47、先物のMoveのbpへの換算)。
+    1枚あたりのデルタ(百万円/bp)= dP / CF はシートの式(Positionの先物の表A46。PLは 枚数 × 銭)。
     CTDは基準日のネットベーシス最小の銘柄(先物オプションと同じ決め方、日中は選び直さない)。repo: レポ(%、SetupのJ7)。
     """
     d = _base_date(base_date)
