@@ -1489,7 +1489,7 @@ Position!Z66:Z75 format dataBar
 Position chart "PCA residual 1 (bp)": [0]!PcaM1_Tenor | [0]!PcaM1_Resid | [0]!PcaM1_Tenor | [0]!PcaM1_SUp | [0]!PcaM1_Tenor | [0]!PcaM1_SDn
 Position chart "PCA residual 2 (bp)": [0]!PcaM2_Tenor | [0]!PcaM2_Resid | [0]!PcaM2_Tenor | [0]!PcaM2_SUp | [0]!PcaM2_Tenor | [0]!PcaM2_SDn
 # Report
-Report!C1 = "Report ("&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&" close / "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&" now)   Unit: thousand JPY (delta per bp, gamma per bp2, vega per bp vol). PL = since the base-date close, today's trades not included. Yellow = input"
+Report!C1 = "Report ("&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&" close / "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&" now)   Unit: thousand JPY (delta per bp, gamma per bp2, vega per bp vol). PL = since the base-date close, today's trades not included. Near-expiry options are left out of the pillar tables (list at AK46). Yellow = input"
 Report!C2 : "Bond"
 Report!D2 : "Close"
 Report!J2 : "Intraday"
@@ -1506,10 +1506,10 @@ Report!AO2 : "Move (bp)"
 Report!AR2 : "PL"
 Report!AV2 = "PCA risk (PcaRisk, delta: "&PcaRisk!$B$5&", window "&PcaRisk!$B$4&" days; PL of a +1 sigma move, thousand JPY)"
 Report!C3 : "Pillar"
-Report!D3 : "Delta"
+Report!D3 : "Delta (ex near)"
 Report!E3 : "ASW"
 Report!F3 : "Total"
-Report!G3 : "o/w option delta"
+Report!G3 : "o/w option delta (ex near)"
 Report!H3 : "Option gamma"
 Report!J3 : "New JGB delta"
 Report!K3 : "Gamma delta"
@@ -1521,7 +1521,7 @@ Report!P3 : "Move (bp, fut in sen)"
 Report!Q3 : "Delta PL"
 Report!R3 : "Gamma PL"
 Report!V3 : "Pillar"
-Report!W3 : "Delta (less ASW)"
+Report!W3 : "Delta (less ASW, ex near)"
 Report!X3 : "Swaption gamma"
 Report!Y3 : "New swap delta"
 Report!Z3 : "New gamma"
@@ -1547,12 +1547,12 @@ Report!AT3 : "6M"
 Report!AV3:AV9 = PcaRisk!D4
 Report!AW3:BB3 = PcaRisk!E4
 Report!C4:C27 = Position!$A4
-Report!D4:D27 = Position!$BH4*1000
+Report!D4:D27 = (Position!$BH4-Position!$BL4)*1000
 Report!E4:E27 = Position!$BP4*1000
 Report!F4:F27 = D4+E4
-Report!G4:G15 = (N(BondOpt!$CB4)+N(BondOpt!$CE4))*1000
+Report!G4:G15 = N(BondOpt!$CB4)*1000
 Report!H4:H27 = Position!$X4*1000
-Report!K4:K27 = (Position!$Q4+Position!$U4-Position!$BL4)*1000
+Report!K4:K27 = Position!$Q4*1000
 Report!L4:L27 = N(J4)+K4
 Report!M4:M27 = F4+L4
 Report!N4:N27 = F4+L4
@@ -1560,9 +1560,9 @@ Report!P4:P27 = Position!$B4
 Report!Q4:Q15 = F4*N(Position!$FV4)
 Report!R4:R15 = 0.5*H4*N(Position!$FV4)^2
 Report!V4:V27 = Position!$A4
-Report!W4:W27 = (Position!$BI4-Position!$BP4)*1000
+Report!W4:W27 = (Position!$BI4-Position!$BM4-Position!$BP4)*1000
 Report!X4:X27 = Position!$Y4*1000
-Report!AA4:AA27 = (Position!$R4+Position!$V4-Position!$BM4)*1000
+Report!AA4:AA27 = Position!$R4*1000
 Report!AB4:AB27 = N(Y4)+AA4
 Report!AC4:AC27 = W4+AB4
 Report!AD4:AD27 = W4+AB4
@@ -1589,10 +1589,10 @@ Report!AF11 = SUM(X9:X11,Z9:Z11)
 Report!O14 = SUM(N12:N14)
 Report!AE14 = SUM(AD12:AD14)
 Report!AF14 = SUM(X12:X14,Z12:Z14)
-Report!G16 = (N(BondOpt!$CB16)+N(BondOpt!$CE16)+N(FutOpt!$CB$4)+N(FutOpt!$CE$4))*1000
-Report!Q16 = F16*N(Position!$FV16)+(-N(Risk!$B$29)*N(Position!$FV16)+SUM(Position!$B$56:$C$56)+SUMPRODUCT(Position!$B$60:$C$60,Position!$B$52:$C$52)*0.01)*1000
+Report!G16 = (N(BondOpt!$CB16)+N(FutOpt!$CB$4))*1000
+Report!Q16 = F16*N(Position!$FV16)+(-(N(Risk!$B$29)-N(Risk!$D$29))*N(Position!$FV16)+SUM(Position!$B$56:$C$56))*1000
 Report!R16 = 0.5*H16*N(Position!$FV16)^2+(-0.5*(N(Risk!$C$29)-N(Risk!$E$29))*N(Position!$FV16)^2+SUM(Position!$B$59:$C$59))*1000
-Report!G17:G27 = (N(BondOpt!$CB17)+N(BondOpt!$CE17))*1000
+Report!G17:G27 = N(BondOpt!$CB17)*1000
 Report!O17 = SUM(N15:N17)
 Report!Q17:Q27 = F17*N(Position!$FV17)
 Report!R17:R27 = 0.5*H17*N(Position!$FV17)^2
@@ -1616,41 +1616,79 @@ Report!AH28:AI28 = SUM(AH4:AH27)
 Report!AK28 : "Total"
 Report!AL28:AN28 = SUM(AL4:AL27)
 Report!AR28:AT28 = SUM(AR4:AR27)
-Report!N29 : "Near expiry (exercise PL less the PL at the close delta)"
-Report!Q29 = (Position!$U$29-SUM(Position!$BL$4:$BL$27*IF(ISNUMBER(Position!$FV$4:$FV$27),Position!$FV$4:$FV$27,0))+N(Risk!$D$29)*N(Position!$FV$16)-SUMPRODUCT(Position!$B$60:$C$60,Position!$B$52:$C$52)*0.01)*1000
-Report!AE29 : "Near expiry (exercise PL less the PL at the close delta)"
-Report!AH29 = (Position!$V$29-SUM(Position!$BM$4:$BM$27*IF(ISNUMBER(Position!$C$4:$C$27),Position!$C$4:$C$27,0)))*1000
-Report!N30 : "Option theta"
-Report!Q30 = (Position!$B$36+Position!$B$37)*1000
-Report!AE30 : "Option theta"
-Report!AH30 = Position!$B$35*1000
-Report!N31 : "Total PL"
-Report!Q31 = SUM(Q28:R28)+SUM(Q29:Q30)
-Report!AE31 : "Total PL"
-Report!AH31 = SUM(AH28:AI28)+SUM(AH29:AH30)
+Report!C29 : "Near expiry (close, list at AK46)"
+Report!D29 = SUM(Position!$BL$4:$BL$27)*1000
+Report!H29 = SUM(Position!$BN$4:$BN$27)*1000
+Report!V29 : "Near expiry (close, list at AK46)"
+Report!W29 = SUM(Position!$BM$4:$BM$27)*1000
+Report!X29 = SUM(Position!$BO$4:$BO$27)*1000
+Report!C30 : "Close incl. near"
+Report!D30 = D28+D29
+Report!H30 = H28+H29
+Report!V30 : "Close incl. near"
+Report!W30:X30 = W28+W29
 Report!C34 : "Vega (swaptions + bond options, thousand JPY / bp vol; option expiry x tail)"
 Report!V34 : "Vega by bucket (total at the bottom-right of each bucket)"
-Report!AK34 : "PL summary (thousand JPY)"
+Report!AK34 : "PL summary (thousand JPY, since the base-date close)"
 Report!C35:C52 = Position!$AT3
 Report!D35:N35 = Position!AU3
 Report!V35:V52 = Position!$AT72
 Report!W35:AG35 = Position!AU72
-Report!AK35 : "Bond"
-Report!AN35 = Q31
+Report!AL35 : "Bond"
+Report!AM35 : "Swap"
+Report!AN35 : "Total"
 Report!D36:N52 = IF(Position!AU4="","",Position!AU4*1000)
 Report!W36:AG52 = IF(Position!AU73="","",Position!AU73*1000)
-Report!AK36 : "Swap"
-Report!AN36 = AH31
-Report!AK37 : "TIBOR DO"
-Report!AN37 = SUM(AR28:AT28)
+Report!AK36 : "Delta"
+Report!AL36 = Q28
+Report!AM36 = AH28
+Report!AN36:AN40 = AL36+AM36
+Report!AK37 : "Gamma"
+Report!AL37 = R28
+Report!AM37 = AI28
 Report!AK38 : "Vega"
-Report!AN38 = D75
-Report!AK39 : "Total"
-Report!AN39 = SUM(AN35:AN38)
-Report!AK40 : "Position total"
-Report!AN40 = Position!$B$42*1000
-Report!AK41 : "Difference"
-Report!AN41 = AN39-AN40
+Report!AL38 = LET(v,ANCHORARRAY(Risk!$AA$33),m,Position!$AU$33:$BE$49,SUM(IF(ISNUMBER(v)*ISNUMBER(m),v*m,0)))*1000
+Report!AM38 = LET(v,ANCHORARRAY(Risk!$O$33),m,Position!$AU$33:$BE$49,SUM(IF(ISNUMBER(v)*ISNUMBER(m),v*m,0)))*1000
+Report!AK39 : "Theta (ex near)"
+Report!AL39 = (Position!$B$36+Position!$B$37)*1000-AT89
+Report!AM39 = Position!$B$35*1000-AT90
+Report!AK40 : "Near expiry"
+Report!AL40 = Position!$U$29*1000+AT89
+Report!AM40 = Position!$V$29*1000+AT90
+Report!AK41 : "TIBOR DO"
+Report!AN41 = SUM(AR28:AT28)
+Report!AK42 : "Total"
+Report!AL42:AM42 = SUM(AL36:AL40)
+Report!AN42 = SUM(AN36:AN41)
+Report!AK43 : "Position total"
+Report!AN43 = Position!$B$42*1000
+Report!AK44 : "Difference"
+Report!AN44 = AN42-AN43
+Report!AK45 : "Not included: carry / roll-down of bonds and swaps, today's trades. Near expiry = intrinsic change + theta of the options in the list below."
+Report!AK46 : "Near-expiry options (left out of the tables above; expiry within Setup I4 business days). Thousand JPY, ITM in bp (+ = in the money). ITM/OTM choice is on the Position sheet."
+Report!AK47 = Position!$BG$33
+Report!AK48 : "Option"
+Report!AL48 : "Kind"
+Report!AM48 : "Ex. delta"
+Report!AN48 : "ITM close"
+Report!AO48 : "ITM move"
+Report!AP48 : "ITM now"
+Report!AQ48 : "Used"
+Report!AR48 : "Delta"
+Report!AS48 : "PL (intrinsic)"
+Report!AT48 : "Theta"
+Report!AU48 : "PL total"
+Report!AK49:AK88 = IF(Position!$BG35="","",Position!$BG35)
+Report!AL49:AL88 = IF($AK49="","",Position!$GD35)
+Report!AM49:AM88 = IF($AK49="","",Position!$BJ35*1000)
+Report!AN49:AN88 = IF($AK49="","",Position!$BK35)
+Report!AO49:AO88 = IF($AK49="","",Position!$BL35)
+Report!AP49:AP88 = IF($AK49="","",Position!$BM35)
+Report!AQ49:AQ88 = IF($AK49="","",Position!$BQ35)
+Report!AR49:AR88 = IF($AK49="","",Position!$BR35*1000)
+Report!AS49:AS88 = IF($AK49="","",Position!$BS35*1000)
+Report!AT49:AT88 = IF($AK49="","",N(INDEX(ANCHORARRAY(Risk!$A$54),ROW()-48,16))*N(Position!$DR$4)*1000)
+Report!AU49:AU88 = IF($AK49="","",AS49+AT49)
 Report!C53 : "Total"
 Report!D53 = Position!$AU$28*1000
 Report!V53 : "Total"
@@ -1667,18 +1705,38 @@ Report!C75 : "Total"
 Report!D75 = Position!$AU$29*1000
 Report!V75 : "Total"
 Report!W75 = SUM(W58:AG74)
-Report!C78 : "Vol change (bp, live - close, calendar-day basis; 1W/2W use 1M, tail 6M uses 1Y)"
+Report!C78 : "Vol change (normal vol, bp/yr, calendar-day basis = the basis of the vega; live - close; 1W/2W use 1M, tail 6M uses 1Y)"
+Report!V78 : "Vol change (bp vol, bp/yr, business-day basis (252 days) = as quoted; live - close; 1W/2W use 1M, tail 6M uses 1Y)"
 Report!C79:C96 = Position!$AT32
 Report!D79:N79 = Position!AU32
+Report!V79:V96 = Position!$AT32
+Report!W79:AG79 = Position!AU32
 Report!D80:N96 = IF(Position!AU33="","",Position!AU33)
+Report!W80:AG96 = LET(ri,MAX(ROW()-79,3),ci,MAX(COLUMN()-22,2),e,INDEX(Position!$AT$33:$AT$49,ri),t,INDEX(Position!$AU$32:$BE$32,ci),l,XLOOKUP(e&"x"&t,INDEX(ANCHORARRAY(Position!$DJ$4),,1),INDEX(ANCHORARRAY(Position!$DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),ri,ci),IF(OR(l="",cl=""),"",l-cl))
+Report!AK89 : "Bond total"
+Report!AR89 = SUMIFS(AR49:AR88,AL49:AL88,"Bond")
+Report!AS89 = SUMIFS(AS49:AS88,AL49:AL88,"Bond")
+Report!AT89 = LET(t,ANCHORARRAY(Risk!$A$54),IF(INDEX(t,1,1)="(none)",0,SUM(IF((INDEX(t,,9)<>"Swap")*ISNUMBER(INDEX(t,,16)),INDEX(t,,16),0))))*N(Position!$DR$4)*1000
+Report!AU89:AU90 = AS89+AT89
+Report!AK90 : "Swap total"
+Report!AR90 = SUMIFS(AR49:AR88,AL49:AL88,"Swap")
+Report!AS90 = SUMIFS(AS49:AS88,AL49:AL88,"Swap")
+Report!AT90 = LET(t,ANCHORARRAY(Risk!$A$54),IF(INDEX(t,1,1)="(none)",0,SUM(IF((INDEX(t,,9)="Swap")*ISNUMBER(INDEX(t,,16)),INDEX(t,,16),0))))*N(Position!$DR$4)*1000
 Report!AC4:AC27 format dataBar
-Report!AD4:AF28 AH4:AI31 AL4:AN28 AR4:AT28 D4:H28 J4:L28 N4:O28 Q4:R31 W4:AB28 format cellIs between: -0.4999999 | 0.4999999
-Report!AN35:AN41 format cellIs between: -0.4999999 | 0.4999999
+Report!AD4:AF28 AH4:AI28 AL4:AN28 AR4:AT28 D4:H28 J4:L28 N4:O28 Q4:R28 W4:AB28 format cellIs between: -0.4999999 | 0.4999999
+Report!AL36:AN44 format cellIs between: -0.4999999 | 0.4999999
+Report!AM49:AM90 format cellIs between: -0.4999999 | 0.4999999
+Report!AR49:AR90 format cellIs between: -0.4999999 | 0.4999999
+Report!AS49:AS90 format cellIs between: -0.4999999 | 0.4999999
+Report!AT49:AT90 format cellIs between: -0.4999999 | 0.4999999
+Report!AU49:AU90 format cellIs between: -0.4999999 | 0.4999999
+Report!D29:H30 format cellIs between: -0.4999999 | 0.4999999
 Report!D36:N52 format cellIs between: -0.4999999 | 0.4999999
 Report!D36:N52 format colorScale
 Report!D58:N74 format cellIs between: -0.4999999 | 0.4999999
 Report!D58:N74 format colorScale
 Report!M4:M27 format dataBar
+Report!W29:X30 format cellIs between: -0.4999999 | 0.4999999
 Report!W36:AG52 format cellIs between: -0.4999999 | 0.4999999
 Report!W36:AG52 format colorScale
 Report!W58:AG74 format cellIs between: -0.4999999 | 0.4999999
