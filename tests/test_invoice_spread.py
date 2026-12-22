@@ -226,6 +226,24 @@ class AswInvoiceTableTest(_StoreTest):
         self.assertEqual(self._get(out[2], "ref tenor"), "")
         self.assertEqual(self._get(self._table(["C1", 125.2, None, None, None])[1], "ref tenor"), "")  # 渡さなければ空
 
+    def test_reference_close_is_same_tenor_on_last_db_date(self):
+        # 評価日以前で直近の生レートの日(9/14)の、同じテナー(DBの表記 84M ではなく 7Y、24M → 2Y)
+        self.store.save_quotes({
+            date(2026, 9, 11): {"7Y": 1.10, "24M": 0.70},
+            date(2026, 9, 14): {"7Y": 1.20, "24M": 0.80},
+            date(2026, 9, 16): {"7Y": 9.99},  # 評価日より後は使わない
+        })
+        ref = lambda tenor: (lambda maturity: reference_rate.ReferenceRate(tenor, 1.23, maturity))  # noqa: E731
+        self.assertEqual(self._get(self._table(["C1", 125.2, None, None, None], reference=ref("7Y"))[1], "ref close"), 1.20)
+        self.assertEqual(self._get(self._table(["C1", 125.2, None, None, None], reference=ref("2Y"))[1], "ref close"), 0.80)
+        self.assertEqual(self._get(self._table(["C1", 125.2, None, None, None], reference=ref("5Y"))[1], "ref close"), "")
+
+    def test_reference_close_blank_without_db_quotes(self):
+        out = self._table(["C1", 125.2, None, None, None],
+                          reference=lambda m: reference_rate.ReferenceRate("7Y", 1.23, m))
+        self.assertEqual((self._get(out[1], "ref rate"), self._get(out[1], "ref close")), (1.23, ""))
+        self.assertEqual(self._get(out[1], "message"), "")
+
     def test_overrides(self):
         out = self._table(["2026-12", 125.2, None, "jb380", 0.5])
         row = out[1]

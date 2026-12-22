@@ -436,7 +436,7 @@ ASWPricer!Q5 : "Invoice spread"
 ASWPricer!S5 : "Close (morning batch)"
 ASWPricer!X5 : "Change"
 ASWPricer!Z5 : "Reference"
-ASWPricer!AB5 : "Status"
+ASWPricer!AC5 : "Status"
 ASWPricer!AQ5 : "Futures live (Ticker / Bid / Ask / Last / Delivery)"
 ASWPricer!BB5 : "Invoice spread (AswInvoiceTable)"
 ASWPricer!A6 : "contract"
@@ -466,9 +466,10 @@ ASWPricer!X6 : "chg PA (bp)"
 ASWPricer!Y6 : "chg SA (bp)"
 ASWPricer!Z6 : "ref tenor"
 ASWPricer!AA6 : "ref rate"
-ASWPricer!AB6 : "net basis (sen)"
-ASWPricer!AC6 : "repo used"
-ASWPricer!AD6 : "message"
+ASWPricer!AB6 : "ref chg (bp)"
+ASWPricer!AC6 : "net basis (sen)"
+ASWPricer!AD6 : "repo used"
+ASWPricer!AE6 : "message"
 ASWPricer!AQ6 = IF($B$1="Fixed",LiveSnapshot("fut"),LiveQuotes("fut"))
 ASWPricer!BB6 = AswInvoiceTable(HSTACK($A$6:$A$8,$G$6:$G$8,$E$6:$E$8,$H$6:$I$8),TAKE(ANCHORARRAY($AV$13),,3),TradeDate)
 ASWPricer!A7 : "C1"
@@ -488,11 +489,12 @@ ASWPricer!V7:V8 = IF(ISNUMBER(BS7)*ISNUMBER(BT7),(BS7-BT7)*100,"")
 ASWPricer!W7:W8 = IF(ISNUMBER(BS7)*ISNUMBER(BU7),(BS7-BU7)*100,"")
 ASWPricer!X7:Y8 = IF(ISNUMBER(Q7)*ISNUMBER(V7),Q7-V7,"")
 ASWPricer!Z7:AA8 = BV7
-ASWPricer!AB7:AB8 = IF(ISNUMBER(BO7),BO7*100,"")
-ASWPricer!AC7:AC8 = BN7
-ASWPricer!AD7:AD8 = BX7
+ASWPricer!AB7:AB8 = IF(ISNUMBER(AA7)*ISNUMBER(BX7),(AA7-BX7)*100,"")
+ASWPricer!AC7:AC8 = IF(ISNUMBER(BO7),BO7*100,"")
+ASWPricer!AD7:AD8 = BN7
+ASWPricer!AE7:AE8 = BY7
 ASWPricer!A8 : "C2"
-ASWPricer!A9 : "Invoice spread = CTD futures-implied compound yield (delivered at futures x CF) - forward MMS (delivery date to CTD maturity, BWD, Act/365). Futures: feed "fut" (C1/C2 = JGBc1/JGBc2); price = override, else mid, else last. CTD = smallest net basis with the DB closes (last close) and repo (override, else last TONA). Close = morning batch (fut_invoice). History: SwapAnalysis FutInvoice. Ref: nearest tenor to the CTD maturity (spot, 1Y+) and its quoted rate."
+ASWPricer!A9 : "Invoice spread = CTD futures-implied compound yield (delivered at futures x CF) - forward MMS (delivery date to CTD maturity, BWD, Act/365). Futures: feed "fut" (C1/C2 = JGBc1/JGBc2); price = override, else mid, else last. CTD = smallest net basis with the DB closes (last close) and repo (override, else last TONA). Close = morning batch (fut_invoice). History: SwapAnalysis FutInvoice. Ref: nearest tenor to the CTD maturity (spot, 1Y+) and its quoted rate; ref chg = ref rate - the same tenor's last DB close (bp)."
 ASWPricer!A11 : "Bond input"
 ASWPricer!E11 : "MMS terms"
 ASWPricer!L11 : "Bond (spot T+1)"

@@ -9,7 +9,8 @@ ASWPricerシートの上の欄の、長期国債先物のインボイススプ�
     空欄は評価日以前で直近のTONA実績)・先物価格でネットベーシス最小の銘柄
   → 先物インプライド複利、フォワードMMS(PA/SA)。カーブはASW表と同じ(TAKE(カーブ用の範囲#,,3))
   → リファレンス: CTDの償還日に一番近い年限(1Y以上)のスポットのスワップとそのレート(ref tenor・ref rate。
-    engine/common/reference_rate.py。フォワードではなく今のスポット)
+    engine/common/reference_rate.py。フォワードではなく今のスポット)と、同じテナーの評価日以前で直近のDBの引け
+    (ref close。前日引けからの差(bp)はシートの式)
   → 引け(close): 朝バッチがDBの fut_invoice に置いた、評価日以前で直近のその限月の値(CTDはその日のもの)
   インボイススプレッド(bp)= (implied yield − mms)×100、引けとの差はシートの式で計算する。
 """
@@ -27,7 +28,7 @@ OUTPUT_HEADER = (
     "contract month", "delivery", "ctd", "coupon", "maturity", "cf", "invoice price", "implied yield",
     "swap start", "swap end", "mms pa", "mms sa", "repo", "net basis",
     "close date", "close settle", "close ctd", "close implied yield", "close mms pa", "close mms sa",
-    "ref tenor", "ref rate", "message",
+    "ref tenor", "ref rate", "ref close", "message",
 )
 _OUT = {name: i for i, name in enumerate(OUTPUT_HEADER)}
 
@@ -55,7 +56,7 @@ def _deliverables(master, contract) -> List[BondQuote]:
     ]
 
 
-def price_row(row: Sequence, col, market, master, fixings, closes, reference=None) -> list:
+def price_row(row: Sequence, col, market, master, fixings, closes, reference=None, close_quotes=None) -> list:
     get = lambda name: row[col[name]]  # noqa: E731
     result = [""] * len(OUTPUT_HEADER)
     put = lambda name, value: result.__setitem__(_OUT[name], value)  # noqa: E731
@@ -107,6 +108,9 @@ def price_row(row: Sequence, col, market, master, fixings, closes, reference=Non
     if ref is not None:
         put("ref tenor", ref.tenor)
         put("ref rate", ref.rate)
+        ref_close = reference_rate.close_rate(ref.tenor, close_quotes or {})
+        if ref_close is not None:
+            put("ref close", ref_close)
     return result
 
 
@@ -124,7 +128,7 @@ def _put_close(put, points: Optional[Dict[date, tuple]]) -> None:
 
 def price_table(table: Sequence[Sequence], market, store, reference=None) -> List[list]:
     """table: 見出し行+限月の行。見出し行+行ごとの結果(行の並びは入力と同じ)を返す。
-    market: 評価日のカーブ(CurveSet.base)。reference: 償還日 → reference_rate.ReferenceRate(None なら出さない)。store: 銘柄情報・引け値・TONA実績・fut_invoice を読むDB(開いたもの)。"""
+    market: 評価日のカーブ(CurveSet.base)。reference: 償還日 → reference_rate.ReferenceRate(None なら出さない)。store: 銘柄情報・引け値・TONA実績・fut_invoice・ref closeの生レートを読むDB(開いたもの)。"""
     rows = [list(r) if r is not None else [] for r in (table or [])]
     if not rows:
         raise ValueError("インボイススプレッドの表が空です")
@@ -133,6 +137,9 @@ def price_table(table: Sequence[Sequence], market, store, reference=None) -> Lis
     fixings = store.fixings()
     closes = store.fut_invoice(market.valuation_date)
     master = store.jgb_master(market.valuation_date)
+    close_date = store.quotes_last_date(market.valuation_date) if reference is not None else None
+    close_quotes = store.quotes_on(close_date) if close_date is not None else {}
     return [list(OUTPUT_HEADER)] + [
-        price_row(r + [None] * (width - len(r)), col, market, master, fixings, closes, reference) for r in rows[1:]
+        price_row(r + [None] * (width - len(r)), col, market, master, fixings, closes, reference, close_quotes)
+        for r in rows[1:]
     ]

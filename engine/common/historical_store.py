@@ -753,6 +753,14 @@ class HistoricalStore:
             ).fetchall()
         return dict(rows)
 
+    def quotes_last_date(self, on_or_before: date) -> Optional[date]:
+        """生レート(quotes)がある、その日以前で最後の日付。無ければ None。"""
+        with self._connect() as conn:
+            (d,) = conn.execute(
+                "SELECT MAX(as_of_date) FROM quotes WHERE as_of_date <= ?", (_iso(on_or_before),),
+            ).fetchone()
+        return date.fromisoformat(d) if d else None
+
     def vol_quotes(self) -> Dict[date, Dict[str, float]]:
         result: Dict[date, Dict[str, float]] = {}
         with self._connect() as conn:
