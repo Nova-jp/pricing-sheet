@@ -892,24 +892,24 @@ Position!B53 = SUMPRODUCT((Fut!$F$6:$F$205=$FN$4)*ISNUMBER(Fut!$Q$6:$Q$205),Fut!
 Position!C53 = SUMPRODUCT((Fut!$F$6:$F$205=$FN$5)*ISNUMBER(Fut!$Q$6:$Q$205),Fut!$C$6:$C$205)
 Position!AT53:AT69 = $AT4
 Position!AU53:BE69 = IF(OR(AU4="",AU33=""),"",AU4*AU33)
-Position!A54 : "Opt delta (lots)"
+Position!A54 : "Opt fut equiv. lots"
 Position!B54 = SUMIFS(FutOpt!$AH$6:$AH$205,FutOpt!$F$6:$F$205,$FN$4,FutOpt!$AD$6:$AD$205,"")
 Position!C54 = SUMIFS(FutOpt!$AH$6:$AH$205,FutOpt!$F$6:$F$205,$FN$5,FutOpt!$AD$6:$AD$205,"")
 Position!A55 : "Lots"
 Position!B55:C55 = B53+B54
 Position!A56 : "Delta PL (mn)"
 Position!B56:C56 = B55*B52*0.01
-Position!A57 : "Opt gamma (lots/yen)"
+Position!A57 : "Opt fut lots per 1 yen"
 Position!B57 = SUMIFS(FutOpt!$AI$6:$AI$205,FutOpt!$F$6:$F$205,$FN$4,FutOpt!$AD$6:$AD$205,"")
 Position!C57 = SUMIFS(FutOpt!$AI$6:$AI$205,FutOpt!$F$6:$F$205,$FN$5,FutOpt!$AD$6:$AD$205,"")
 Position!A58 : "Gamma x move (lots)"
 Position!B58:C58 = B57*B52/100
 Position!A59 : "Gamma PL (mn)"
 Position!B59:C59 = 0.5*B57*(B52/100)^2
-Position!A60 : "Near opt delta (lots)"
+Position!A60 : "Near opt fut equiv. lots"
 Position!B60 = SUMIFS(FutOpt!$AH$6:$AH$205,FutOpt!$F$6:$F$205,$FN$4,FutOpt!$AD$6:$AD$205,"Near")
 Position!C60 = SUMIFS(FutOpt!$AH$6:$AH$205,FutOpt!$F$6:$F$205,$FN$5,FutOpt!$AD$6:$AD$205,"Near")
-Position!A61 : "Near opt gamma (lots/yen)"
+Position!A61 : "Near opt fut lots per 1 yen"
 Position!B61 = SUMIFS(FutOpt!$AI$6:$AI$205,FutOpt!$F$6:$F$205,$FN$4,FutOpt!$AD$6:$AD$205,"Near")
 Position!C61 = SUMIFS(FutOpt!$AI$6:$AI$205,FutOpt!$F$6:$F$205,$FN$5,FutOpt!$AD$6:$AD$205,"Near")
 Position!A62 : "Check (mn/bp)"
@@ -1773,7 +1773,7 @@ CurveMap!AW5 : "Current y"
 CurveMap!A6 = "Largest arrow = "&TEXT($B$4,"0.0")&" mn/bp   (down = long, up = short; dashed line = current issues)"
 CurveMap!AI6 = ROUND(DROP(CHOOSECOLS(ANCHORARRAY($Z$5),4),1),2)
 CurveMap!AJ6 = SUMIFS(JGB!$M$6:$M$505,JGB!$F$6:$F$505,DROP(TAKE(ANCHORARRAY($Z$5),,1),1))
-CurveMap!AK6 = MAP(DROP(TAKE(ANCHORARRAY($Z$5),,1),1),LAMBDA(c,SUM(IFERROR((BondOpt!$B$6:$B$205=c)*BondOpt!$AB$6:$AB$205*BondOpt!$DZ$6:$DZ$205/100,0))))
+CurveMap!AK6 = MAP(DROP(TAKE(ANCHORARRAY($Z$5),,1),1),LAMBDA(c,SUM(IFERROR((BondOpt!$B$6:$B$205=c)*BondOpt!$Z$6:$Z$205*BondOpt!$DZ$6:$DZ$205/100,0))))
 CurveMap!AL6 = ANCHORARRAY(AJ6)+ANCHORARRAY(AK6)
 CurveMap!AM6 = IF($B$4=0,0,ANCHORARRAY(AL6)/$B$4*$B$3/100)
 CurveMap!AN6 = IF(ANCHORARRAY(AL6)<>0,ROUND(DROP(CHOOSECOLS(ANCHORARRAY($Z$5),6),1),3),NA())
@@ -2285,12 +2285,12 @@ Options!AX5 : "Moneyness"
 Options!AY5 : "PV"
 Options!AZ5 : "Delta"
 Options!BA5 : "Gamma"
-Options!BB5 : "Vega (1% vol)"
+Options!BB5 : "Vega (bp vol)"
 Options!BC5 : "Theta"
 Options!BD5 : "Exercise delta"
 Options!A6 = LET(m,(Swaption!$D$6:$D$205<>"")*(Swaption!$P$6:$P$205<>"Expired"),IF(SUM(m)=0,"",LET(ex,Swaption!$D$6:$D$205,ty,Swaption!$B$6:$B$205,k,Swaption!$G$6:$G$205,f,StrikeMap!$BP$6:$BP$205,tl,Swaption!$I$6:$I$205,ok,ISNUMBER(f)*ISNUMBER(k),t,HSTACK(ex,Swaption!$P$6:$P$205,Swaption!$A$6:$A$205,IFERROR(ROUND(tl,2)&"Y",""),ty,Swaption!$C$6:$C$205,Swaption!$J$6:$J$205,k,IF(ISNUMBER(f),f,""),IFERROR(StrikeMap!$BU$6:$BU$205+0,""),IF(ok,IF(f=k,"ATM",IF((UPPER(LEFT(ty,1))="P")=(f>k),"ITM","OTM")),""),Swaption!$K$6:$K$205,Swaption!$L$6:$L$205,StrikeMap!$BY$6:$BY$205,Swaption!$O$6:$O$205,Swaption!$N$6:$N$205,StrikeMap!$BW$6:$BW$205),s,SORTBY(FILTER(t,m),FILTER(ex,m),1,FILTER(tl,m),1,FILTER(k,m),1),HSTACK(TAKE(s,,1),IFERROR(PosBusinessDaysTo(TradeDate,TAKE(s,,1)),""),DROP(s,,1)))))
-Options!T6 = LET(m,(BondOpt!$B$6:$B$205<>"")*(BondOpt!$AG$6:$AG$205<>"Expired"),IF(SUM(m)=0,"",LET(ex,BondOpt!$E$6:$E$205,ty,BondOpt!$C$6:$C$205,k,BondOpt!$G$6:$G$205,f,BondOpt!$O$6:$O$205,bd,BondOpt!$B$6:$B$205,ok,ISNUMBER(f)*ISNUMBER(k),t,HSTACK(ex,BondOpt!$AG$6:$AG$205,BondOpt!$A$6:$A$205,bd,ty,BondOpt!$D$6:$D$205,BondOpt!$H$6:$H$205,k,IF(ISNUMBER(f),f,""),IFERROR(StrikeMap!$CB$6:$CB$205+0,""),IF(ok,IF(f=k,"ATM",IF((UPPER(LEFT(ty,1))="C")=(f>k),"ITM","OTM")),""),BondOpt!$AA$6:$AA$205,IFERROR(BondOpt!$AB$6:$AB$205*BondOpt!$DZ$6:$DZ$205/100,""),StrikeMap!$CF$6:$CF$205,BondOpt!$AD$6:$AD$205,BondOpt!$AE$6:$AE$205,StrikeMap!$CD$6:$CD$205),s,SORTBY(FILTER(t,m),FILTER(ex,m),1,FILTER(bd,m),1,FILTER(k,m),1),HSTACK(TAKE(s,,1),IFERROR(PosBusinessDaysTo(TradeDate,TAKE(s,,1)),""),DROP(s,,1)))))
-Options!AM6 = LET(m,(FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired"),IF(SUM(m)=0,"",LET(ex,FutOpt!$D$6:$D$205,ty,FutOpt!$G$6:$G$205,k,FutOpt!$H$6:$H$205,f,FutOpt!$I$6:$I$205,lots,FutOpt!$C$6:$C$205,ct,FutOpt!$F$6:$F$205,ok,ISNUMBER(f)*ISNUMBER(k),t,HSTACK(ex,FutOpt!$AD$6:$AD$205,FutOpt!$A$6:$A$205,ct,ty,IF(ISNUMBER(lots),IF(lots>0,"B",IF(lots<0,"S","")),""),lots,k,IF(ISNUMBER(f),f,""),IFERROR((k-f)*FutOpt!$R$6:$R$205/FutOpt!$S$6:$S$205,""),IF(ok,IF(f=k,"ATM",IF((UPPER(LEFT(ty,1))="C")=(f>k),"ITM","OTM")),""),FutOpt!$AC$6:$AC$205,FutOpt!$Y$6:$Y$205,StrikeMap!$CP$6:$CP$205,FutOpt!$AB$6:$AB$205,FutOpt!$AA$6:$AA$205,StrikeMap!$CI$6:$CI$205),s,SORTBY(FILTER(t,m),FILTER(ex,m),1,FILTER(ct,m),1,FILTER(k,m),1),HSTACK(TAKE(s,,1),IFERROR(PosBusinessDaysTo(TradeDate,TAKE(s,,1)),""),DROP(s,,1)))))
+Options!T6 = LET(m,(BondOpt!$B$6:$B$205<>"")*(BondOpt!$AG$6:$AG$205<>"Expired"),IF(SUM(m)=0,"",LET(ex,BondOpt!$E$6:$E$205,ty,BondOpt!$C$6:$C$205,k,BondOpt!$G$6:$G$205,f,BondOpt!$O$6:$O$205,bd,BondOpt!$B$6:$B$205,ok,ISNUMBER(f)*ISNUMBER(k),t,HSTACK(ex,BondOpt!$AG$6:$AG$205,BondOpt!$A$6:$A$205,bd,ty,BondOpt!$D$6:$D$205,BondOpt!$H$6:$H$205,k,IF(ISNUMBER(f),f,""),IFERROR(StrikeMap!$CB$6:$CB$205+0,""),IF(ok,IF(f=k,"ATM",IF((UPPER(LEFT(ty,1))="C")=(f>k),"ITM","OTM")),""),BondOpt!$Y$6:$Y$205,IFERROR(BondOpt!$Z$6:$Z$205*BondOpt!$DZ$6:$DZ$205/100,""),StrikeMap!$CF$6:$CF$205,BondOpt!$AD$6:$AD$205,BondOpt!$AE$6:$AE$205,StrikeMap!$CD$6:$CD$205),s,SORTBY(FILTER(t,m),FILTER(ex,m),1,FILTER(bd,m),1,FILTER(k,m),1),HSTACK(TAKE(s,,1),IFERROR(PosBusinessDaysTo(TradeDate,TAKE(s,,1)),""),DROP(s,,1)))))
+Options!AM6 = LET(m,(FutOpt!$A$6:$A$205<>"")*(FutOpt!$AD$6:$AD$205<>"Expired"),IF(SUM(m)=0,"",LET(ex,FutOpt!$D$6:$D$205,ty,FutOpt!$G$6:$G$205,k,FutOpt!$H$6:$H$205,f,FutOpt!$I$6:$I$205,lots,FutOpt!$C$6:$C$205,ct,FutOpt!$F$6:$F$205,ok,ISNUMBER(f)*ISNUMBER(k),t,HSTACK(ex,FutOpt!$AD$6:$AD$205,FutOpt!$A$6:$A$205,ct,ty,IF(ISNUMBER(lots),IF(lots>0,"B",IF(lots<0,"S","")),""),lots,k,IF(ISNUMBER(f),f,""),IFERROR((k-f)*FutOpt!$R$6:$R$205/FutOpt!$S$6:$S$205,""),IF(ok,IF(f=k,"ATM",IF((UPPER(LEFT(ty,1))="C")=(f>k),"ITM","OTM")),""),FutOpt!$AC$6:$AC$205,FutOpt!$Y$6:$Y$205,StrikeMap!$CP$6:$CP$205,FutOpt!$AG$6:$AG$205,FutOpt!$AA$6:$AA$205,StrikeMap!$CI$6:$CI$205),s,SORTBY(FILTER(t,m),FILTER(ex,m),1,FILTER(ct,m),1,FILTER(k,m),1),HSTACK(TAKE(s,,1),IFERROR(PosBusinessDaysTo(TradeDate,TAKE(s,,1)),""),DROP(s,,1)))))
 Options!A6:C205 format expression: $C6="Near"
 Options!AD6:AD205 format dataBar
 Options!AE6:AE205 format expression: $AE6="ITM"
@@ -2781,17 +2781,17 @@ BondOpt!EC1 : "Bond vega on the vega grid (PosBondVegaGrid: per-trade vega split
 BondOpt!A2 = "Base date: "&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&"   Repo: "&IF(Setup!$J$7="","?",TEXT(Setup!$J$7,"0.000")&"% ("&IF(Setup!$I$7="","O/N close","override")&")")&"   HV window: "&Setup!$I$8
 BondOpt!CA2 : "Total"
 BondOpt!CB2:CG2 = SUM(CB4:CB27)
-BondOpt!Z3 : "Total ex near"
-BondOpt!AA3:AE3 = SUMIFS(AA6:AA205,$AG$6:$AG$205,"")
+BondOpt!X3 : "Total ex near"
+BondOpt!Y3:AE3 = SUMIFS(Y6:Y205,$AG$6:$AG$205,"")
 BondOpt!CA3 : "Pillar"
-BondOpt!CB3 = PosBondRiskGrid($B$6:$B$205,IF($AG$6:$AG$205="",$AB$6:$AB$205,""),IF($AG$6:$AG$205="",$AC$6:$AC$205,""),GridPillars,CloseCurve,BaseDate,IF($AG$6:$AG$205="",$AE$6:$AE$205,""))
-BondOpt!CE3 = PosBondRiskGrid($B$6:$B$205,IF($AG$6:$AG$205="Near",$AB$6:$AB$205,""),IF($AG$6:$AG$205="Near",$AC$6:$AC$205,""),GridPillars,CloseCurve,BaseDate,IF($AG$6:$AG$205="Near",$AE$6:$AE$205,""))
+BondOpt!CB3 = PosBondRiskGrid($B$6:$B$205,IF($AG$6:$AG$205="",$Z$6:$Z$205,""),IF($AG$6:$AG$205="",$AC$6:$AC$205,""),GridPillars,CloseCurve,BaseDate,IF($AG$6:$AG$205="",$AE$6:$AE$205,""))
+BondOpt!CE3 = PosBondRiskGrid($B$6:$B$205,IF($AG$6:$AG$205="Near",$Z$6:$Z$205,""),IF($AG$6:$AG$205="Near",$AC$6:$AC$205,""),GridPillars,CloseCurve,BaseDate,IF($AG$6:$AG$205="Near",$AE$6:$AE$205,""))
 BondOpt!EC3 : "Expiry \ Tail"
 BondOpt!ED3 = TRANSPOSE(Setup!$J$27:$J$37)
 BondOpt!A4 : "Trade"
 BondOpt!J4 : "Market (close)"
 BondOpt!V4 : "Per 100 face"
-BondOpt!AA4 : "Position (mn JPY)"
+BondOpt!Y4 : "Position (mn JPY)"
 BondOpt!AF4:AF5 : "Message"
 BondOpt!AH4 : "Calc: PosBondOptMarket"
 BondOpt!AU4 : "Calc: PosBondOptGreeks"
@@ -2823,13 +2823,13 @@ BondOpt!S5 : "Normal vol"
 BondOpt!T5 : "Price vol (%)"
 BondOpt!U5 : "T"
 BondOpt!V5 : "Premium"
-BondOpt!W5 : "Delta"
-BondOpt!X5 : "Gamma"
-BondOpt!Y5 : "Vega (1% price vol)"
-BondOpt!Z5 : "Theta (1 day)"
-BondOpt!AA5 : "PV"
-BondOpt!AB5 : "Delta face"
-BondOpt!AC5 : "Price gamma"
+BondOpt!W5 : "Vega (1% price vol)"
+BondOpt!X5 : "Theta (1 day)"
+BondOpt!Y5 : "PV"
+BondOpt!Z5 : "Bond equiv. face (mn)"
+BondOpt!AA5 : "Delta (mn/bp)"
+BondOpt!AB5 : "Gamma (mn/bp2)"
+BondOpt!AC5 : "Price gamma x face"
 BondOpt!AD5 : "Vega (bp vol)"
 BondOpt!AE5 : "Theta (day)"
 BondOpt!AG5 : "Near expiry"
@@ -2846,10 +2846,10 @@ BondOpt!AQ5 : "Vol ratio"
 BondOpt!AR5 : "T"
 BondOpt!AS5 : "Message"
 BondOpt!AU5 : "Premium"
-BondOpt!AV5 : "Delta"
-BondOpt!AW5 : "Gamma"
-BondOpt!AX5 : "Vega"
-BondOpt!AY5 : "Theta"
+BondOpt!AV5 : "Price delta"
+BondOpt!AW5 : "Price gamma"
+BondOpt!AX5 : "Vega (1% price vol)"
+BondOpt!AY5 : "Theta (1bd)"
 BondOpt!AZ5 : "Message"
 BondOpt!BF5 = PosBondOptPillars($B$6:$B$205,CloseCurve,BaseDate)
 BondOpt!CI5 : "Product"
@@ -2885,17 +2885,20 @@ BondOpt!Q6:R205 = AP6
 BondOpt!S6:S205 = IF(OR(Q6="",R6=""),"",Q6*R6)
 BondOpt!T6:T205 = IF(OR(S6="",P6=""),"",S6*P6/100)
 BondOpt!U6:U205 = AR6
-BondOpt!V6:Z205 = AU6
-BondOpt!AA6:AA205 = IF(V6="","",I6*V6/100*H6)
-BondOpt!AB6:AB205 = IF(W6="","",I6*W6*H6)
-BondOpt!AC6:AC205 = IF(X6="","",I6*X6*H6)
-BondOpt!AD6:AD205 = IF(OR(Y6="",R6=""),"",I6*Y6*P6/100*R6*H6/100)
-BondOpt!AE6:AE205 = IF(Z6="","",I6*Z6/100*H6)
+BondOpt!V6:V205 = AU6
+BondOpt!W6:X205 = AX6
+BondOpt!Y6:Y205 = IF(V6="","",I6*V6/100*H6)
+BondOpt!Z6:Z205 = IF(AV6="","",I6*AV6*H6)
+BondOpt!AA6:AA205 = IF(OR(Z6="",NOT(ISNUMBER(DZ6))),"",Z6*DZ6/100)
+BondOpt!AB6:AB205 = IF(OR(AC6="",NOT(ISNUMBER(DZ6))),"",AC6*DZ6^2/100)
+BondOpt!AC6:AC205 = IF(AW6="","",I6*AW6*H6)
+BondOpt!AD6:AD205 = IF(OR(W6="",R6=""),"",I6*W6*P6/100*R6*H6/100)
+BondOpt!AE6:AE205 = IF(X6="","",I6*X6/100*H6)
 BondOpt!AF6:AF205 = AS6&IF(AND(AS6<>"",AZ6<>"")," / ","")&AZ6
 BondOpt!AG6:AG205 = IF(OR($B6="",$E6=""),"",IF(ISNUMBER(ExpiryCutoff),IF(NOT(ISNUMBER($E6)),"",IF($E6<TradeDate,"Expired",IF($E6<=ExpiryCutoff,"Near",""))),NA()))
 BondOpt!AH6 = PosBondOptMarket($B$6:$B$205,$E$6:$E$205,$F$6:$F$205,TimeDecay,BaseDate,Setup!$J$7,Setup!$I$8)
 BondOpt!AU6 = PosBondOptGreeks($C$6:$C$205,$O$6:$O$205,$G$6:$G$205,$T$6:$T$205,$U$6:$U$205)
-BondOpt!CI6 = LET(m,$AG$6:$AG$205="Near",IF(SUM(--m)=0,EXPAND("",1,17+ROWS(GridPillars),""),LET(id,FILTER($A$6:$A$205,m),bd,FILTER($B$6:$B$205,m),ex,FILTER($E$6:$E$205,m),ty,FILTER($C$6:$C$205,m),sd,FILTER($D$6:$D$205,m),k,FILTER($G$6:$G$205,m),h,FILTER($H$6:$H$205,m),sg,FILTER($I$6:$I$205,m),f,FILTER($O$6:$O$205,m),e,FILTER($AB$6:$AB$205,m),g,FILTER($AC$6:$AC$205,m),th,FILTER($AE$6:$AE$205,m),pil,FILTER($DY$6:$DY$205,m),dp,FILTER($DZ$6:$DZ$205,m),cp,IF(UPPER(LEFT(ty,1))="C",1,-1),dist,(k-f)/dp,x,sg*cp*h*dp/100,HSTACK(IF(sg,"Bond opt"),IF(id="",bd,id),bd,ex,ty,sd,k,h,IF(sg,"Bond"),pil,cp,dist,x,e*dp/100,g*dp^2/100,th,IF(cp*dist>0,-x*dist,0),x*(pil=TRANSPOSE(GridPillars))))))
+BondOpt!CI6 = LET(m,$AG$6:$AG$205="Near",IF(SUM(--m)=0,EXPAND("",1,17+ROWS(GridPillars),""),LET(id,FILTER($A$6:$A$205,m),bd,FILTER($B$6:$B$205,m),ex,FILTER($E$6:$E$205,m),ty,FILTER($C$6:$C$205,m),sd,FILTER($D$6:$D$205,m),k,FILTER($G$6:$G$205,m),h,FILTER($H$6:$H$205,m),sg,FILTER($I$6:$I$205,m),f,FILTER($O$6:$O$205,m),e,FILTER($Z$6:$Z$205,m),g,FILTER($AC$6:$AC$205,m),th,FILTER($AE$6:$AE$205,m),pil,FILTER($DY$6:$DY$205,m),dp,FILTER($DZ$6:$DZ$205,m),cp,IF(UPPER(LEFT(ty,1))="C",1,-1),dist,(k-f)/dp,x,sg*cp*h*dp/100,HSTACK(IF(sg,"Bond opt"),IF(id="",bd,id),bd,ex,ty,sd,k,h,IF(sg,"Bond"),pil,cp,dist,x,e*dp/100,g*dp^2/100,th,IF(cp*dist>0,-x*dist,0),x*(pil=TRANSPOSE(GridPillars))))))
 BondOpt!EC22 : "Total"
 BondOpt!ED22 = SUM(IF(ISNUMBER(ANCHORARRAY(ED4)),ANCHORARRAY(ED4),0))
 BondOpt!CA30 : "(CB3 / CE3 header from the UDF: Delta, Gamma, Theta = ex near / near)"
@@ -2954,7 +2957,7 @@ FutOpt!F4 : "Calc: PosFutOptRisk (futures settle from the DB, vol implied from t
 FutOpt!W4 : "Risk: CTD face = lots x 100 x delta / CF, delta = CTD face x dP / 100, gamma = lots x 100 x gamma / CF^2 x dP^2 / 100 (option gamma only, no CTD convexity)"
 FutOpt!AE4 : "Mark date check: Raw_JGB Term To Maturity = (Maturity - file date) / 365"
 FutOpt!AG4 : "Vega in CTD yield bp vol = vega (1% price vol) x 100 x |dP| / (CF x futures)"
-FutOpt!AH4 : "Lots (futures): delta lots = lots x delta, gamma = lots x gamma (lots per 1 yen of the futures). Position JGB fut table (A46)"
+FutOpt!AH4 : "Futures lots: fut equiv. lots = lots x price delta, fut lots per 1 yen = lots x price gamma (change in the equivalent lots when the futures move 1 yen). Position JGB fut table (A46)"
 FutOpt!CA4 : "JGB fut"
 FutOpt!CB4 = SUMIFS($Y$6:$Y$205,$AD$6:$AD$205,"")
 FutOpt!CC4 = SUMIFS($Z$6:$Z$205,$AD$6:$AD$205,"")
@@ -2976,14 +2979,14 @@ FutOpt!X5 : "Price gamma x face"
 FutOpt!Y5 : "Delta (mn/bp)"
 FutOpt!Z5 : "Gamma (mn/bp2)"
 FutOpt!AA5 : "Theta (mn/day)"
-FutOpt!AB5 : "Vega (mn / 1% vol)"
+FutOpt!AB5 : "Vega (mn / 1% price vol)"
 FutOpt!AC5 : "PV (mn)"
 FutOpt!AD5 : "Near expiry"
 FutOpt!AE5 : "Mark date"
 FutOpt!AF5 : "Date check"
 FutOpt!AG5 : "Vega (mn / bp vol)"
-FutOpt!AH5 : "Delta (lots)"
-FutOpt!AI5 : "Gamma (lots / yen)"
+FutOpt!AH5 : "Fut equiv. lots"
+FutOpt!AI5 : "Fut lots per 1 yen"
 FutOpt!CI5 : "Product"
 FutOpt!CJ5 : "ID"
 FutOpt!CK5 : "Underlying"

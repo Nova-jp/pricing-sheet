@@ -36,8 +36,10 @@ from engine.position.futures import LOT_FACE, Ctd, ctd_for  # noqa: F401(LOT_FAC
 
 _NAME = re.compile(r"^債先\s*(\d{2})(\d{2})\s*([CP])\s*(\d+(?:\.\d+)?)$")
 
-HEADER = ["Contract", "Type", "Strike", "Futures", "T", "Vol (%)", "Premium", "Delta", "Gamma", "Vega", "Theta",
-          "CTD", "CF", "dP", "Message"]
+# Delta・Gamma・Vega は額面100円あたりの単価の微分(Black式の途中の値)。デルタ・グリークスとして見せるのは金利1bpあたり
+# (docs/decisions.md の「デルタ・グリークスは金利1bpあたり」)なので、見出しで単価あたりと分かるようにする
+HEADER = ["Contract", "Type", "Strike", "Futures", "T", "Price vol (%)", "Premium", "Price delta", "Price gamma",
+          "Vega (1% price vol)", "Theta (1bd)", "CTD", "CF", "dP", "Message"]
 
 
 class FutOption(NamedTuple):

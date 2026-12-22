@@ -582,8 +582,8 @@ def PosBondOptMarket(codes, expiries, settles, time_decay, base_date, repo, wind
 @xw.arg("marks", ndim=1)
 def PosFutOptRisk(names, expiries, marks, time_decay, base_date, repo) -> List[list]:
     """
-    長期国債先物オプション(Raw_JGBのNameが`債先`の行)の行ごとの [Contract, Type, Strike, Futures, T, Vol (%), Premium,
-    Delta, Gamma, Vega, Theta, CTD, CF, dP, Message](基準日の引け、額面100円あたり。engine/position/futures_options.py)。
+    長期国債先物オプション(Raw_JGBのNameが`債先`の行)の行ごとの [Contract, Type, Strike, Futures, T, Price vol (%), Premium,
+    Price delta, Price gamma, Vega (1% price vol), Theta (1bd), CTD, CF, dP, Message](基準日の引け、額面100円あたりの単価の微分。engine/position/futures_options.py)。
     names・expiries・marks: Raw_JGBの Name・Maturity(取引最終日)・Closing Mark Pr の列(同じ行数。FutOptシートが
     Holding Typeが`OPT`の行だけを渡す)。repo: レポ(%)。Nameが空欄の行は空欄。枚数・符号・百万円への換算、ピラーへの合計はシートの数式。
     time_decay: ControlのTime decay(T の数え方)。

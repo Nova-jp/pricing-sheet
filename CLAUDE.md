@@ -75,6 +75,8 @@ Python/QuantLib + LSEG Workspace(データの供給元、詳細は`docs/decision
     例外: PositionSheetのデータの取得・計算の開始のボタンはVBAで作ってよい(ユーザー了承。書き込み先は専用の領域)。
   - `PricingSheet.py`等のワークブックと同名の.pyは再エクスポート専用(xlwings(Windows)の制約)。
     配列を返すUDFに`@xw.ret(expand="table")`を使わない。
+- **デルタ・グリークスはすべて金利1bpあたり**(デルタ = 1bp上がったときのPVの変化)。単価あたりのBlackのデルタは
+  計算の途中の値で、デルタとして見せない・比べない(`docs/decisions.md`の「デルタ・グリークスは金利1bpあたり」)。
 - 価格計算の値はQuantLibを正とし、手計算の再実装による検証ロジックは作らない。カーブは`engine/common/market.py`で全UDFが共有し、
   UDFごと・行ごとにブートストラップしない。
 - データの供給元はLSEG Workspace(`historical_data.xlsx`と、Python APIのデスクトップセッション。リアルタイムは常駐の
