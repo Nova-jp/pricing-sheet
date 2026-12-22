@@ -72,6 +72,9 @@ OTMなら0、ガンマ・ベガ・セータは0。Messageに`Expiry day`)、Bus 
 
 - **先物の価格 = 最後の出合い**(`CF_LAST`、小数2桁。千円単位で約定するのでMidより出合いを使う、ユーザー決定)。
   Futures override(黄色)に入れるとその値を使い(Futures used、上書き中は紫)、ATM・価格ボラ・bp vol・Fwdはすべてそれで計算する。
+- **オプションのプレミアムは銭**(ユーザー指示 2026-12-22): 板のBid・Ask・Last、約定の行のPremium・Premium override(入力も銭)・
+  Last trade priceを銭(円 × 100)で出す。LSEGの気配は円なので`RtGet`の値をシートで × 100 し、UDF(`FutOptBoard`・
+  `FutOptTradeRisk`)へは ÷ 100 して円で渡す(UDFと`FutOptTrades`の中は円のまま)。先物の価格は円のまま。
 - **プレミアムの上書き**: Bid・Askのセル(`RtGet`の式)に直接値を打ち込むと、そのbp volはその値で計算される。上書きした
   プレミアムとそのbp volは紫の太字・点線の枠(条件付き書式、式でないセル)。戻すときは上下の行の式をコピーする(Ctrl+Dなど)。
   中心のストライクが動くと上書きした値は別のストライクに残るが、警告は出さない(見ればわかるので、簡単さを優先。ユーザー決定)。
@@ -107,16 +110,18 @@ OTMなら0、ガンマ・ベガ・セータは0。Messageに`Expiry day`)、Bus 
 - **単位・符号はBondOption・PositionSheetと同じ**: n = 枚数(Buyは+、Sellは−。1枚 = 先物の額面1億円なので、BondOptionの
   Notional(億円)と同じ数)。デルタ・ガンマは先物の価格について(Δ・Γ)、CTDの利回りへは DD / CF で直す(先物 = CTD / CF。
   CTDのコンベクシティは入れない)。
+- **グリークスは百万円単位のデルタ・ガンマ・ベガ・セータ、枚数はデルタ(Hedge)だけ**(ユーザー指示 2026-12-22。
+  Gamma (lots/bp)はやめた。オプション1枚あたりのDelta (%)は残す)。列は I Delta (%)・J Hedge・K〜N グリークス・P PV
+  (8行目が合計。Delta (%)は合計しない)。
   | 列 | 式 |
   |---|---|
   | Delta (%) | Δ × 100(オプション1枚あたり。符号はコール+・プット−) |
   | Hedge (lots) | −Δ × n(デルタを消すのに売買する先物の枚数。+ = 買い) |
   | Delta (mn JPY/bp) | −Δ × DD / CF × n / 100(BondOptionの`OPT_DELTA_MN`のDDを DD / CF にしたもの) |
   | Gamma (mn JPY/bp^2) | Γ × (DD / CF / 100)² × n(`OPT_GAMMA_MN`と同じ形) |
-  | Gamma (lots/bp) | Γ × DD / CF / 100 × n(金利が1bp下がったときのデルタの枚数の増え方) |
   | Vega (mn JPY/normal vol bp) | ν × DD / (F × CF) × n(ν は価格ボラ1%あたり。年率のノーマルvol 1bp = 価格ボラ DD / (F × CF) %) |
   | Theta (mn JPY/bd) | θ × n(1営業日) |
-  | PV (mn JPY) | プレミアム × n |
+  | PV (mn JPY) | プレミアム(円)× n(シートは銭 ÷ 100) |
   | bp vol | 価格ボラ × F × CF / DD / √252(板と同じ、bp/営業日) |
 - Message: どこで計算できないか(Codeの形・気配が無い・CTD・プレミアムが本源的価値以下 等)と、約定の読み出しのメッセージ。
 - 計算の途中の値は右の FF:GQ(限月・原資産・RIC・気配・CTD・Fwd・DD・Black式のグリークス・約定)。
