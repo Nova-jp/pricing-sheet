@@ -38,6 +38,7 @@ name PcaR_Delta = PcaRisk!$B$5
 name PcaR_Labels = PcaRisk!$M$4:$M$29
 name PcaR_Lambda = DROP(INDEX(ANCHORARRAY(PcaRisk!$AV$3),,2),1)
 name PcaR_Mapping = PcaRisk!$B$6
+name PcaR_Risk = LAMBDA(b,s,MMULT(TRANSPOSE(PcaR_V),MMULT(TRANSPOSE(ANCHORARRAY(PcaRisk!$BE$4)),b)+MMULT(TRANSPOSE(ANCHORARRAY(PcaRisk!$CG$4)),s))*ANCHORARRAY(PcaRisk!$DN$4))
 name PcaR_Types = PcaRisk!$N$4:$N$29
 name PcaR_V = DROP(ANCHORARRAY(PcaRisk!$Q$3),1,4)
 name PcaR_Weight = LAMBDA(y,t,ts,method,LET(lo,MIN(ts),hi,MAX(ts),IF(method="Longer",LET(g,IF(y>=hi,hi,MIN(FILTER(ts,ts>=y))),--(t=g)),IF(method<>"Linear",NA(),IF(y<=lo,--(t=lo),IF(y>=hi,--(t=hi),LET(a,MAX(FILTER(ts,ts<=y)),b,MIN(FILTER(ts,ts>=y)),IF(a=b,--(t=a),IF(t=a,(b-y)/(b-a),IF(t=b,(y-a)/(b-a),0))))))))))
@@ -230,7 +231,7 @@ Position!DE3 : "Live do_6m"
 Position!DJ3 : "Live vol"
 Position!DP3 : "Cal. factor (live)"
 Position!DR3 : "Bd since base"
-Position!DT3 = PosIntradayGrid($M$80:$T$129,GridPillars,$CA$4:$CC$37,TradeDate,"Done")
+Position!DT3 = PosIntradayGrid($M$80:$S$129,GridPillars,$CA$4:$CC$37,TradeDate)
 Position!FG3 = PosAswRates($N$66:$N$71,$FE$4:$FE$9,$FF$4:$FF$9,$FL$4:$FL$9,$CA$4:$CC$37,$N$64,TradeDate)
 Position!FK3 : "Close ASW"
 Position!FL3 : "Bond used"
@@ -1049,17 +1050,16 @@ Position!BB78 = IF(OR(Setup!$H$32=Setup!$H$33,Setup!$K$34=Setup!$K$35),"",SUM((S
 Position!BC78 = IF(OR(Setup!$H$32=Setup!$H$33,Setup!$K$35=Setup!$K$36),"",SUM((Setup!$H$27:$H$43=Setup!$H$32)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$35)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
 Position!BD78 = IF(OR(Setup!$H$32=Setup!$H$33,Setup!$K$36=Setup!$K$37),"",SUM((Setup!$H$27:$H$43=Setup!$H$32)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$36)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
 Position!BE78 = IF(OR(Setup!$H$32=Setup!$H$33,Setup!$K$37=Setup!$K$38),"",SUM((Setup!$H$27:$H$43=Setup!$H$32)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$37)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
-Position!M79 : "Status"
-Position!N79 : "Product"
-Position!O79 : "Start"
-Position!P79 : "Tenor/End"
-Position!Q79 : "Code"
-Position!R79 : "Notional (mn)"
-Position!S79 : "Side"
-Position!T79 : "Rate (%)"
-Position!U79 : "Note"
-Position!V79 = PosIntradayRisk($M$80:$T$129,GridPillars,$CA$4:$CC$37,TradeDate)
-Position!AC79 : "PL (mn)"
+Position!M79 : "Product"
+Position!N79 : "Start"
+Position!O79 : "Tenor/End"
+Position!P79 : "Code"
+Position!Q79 : "Notional (mn)"
+Position!R79 : "Side"
+Position!S79 : "Rate (%)"
+Position!T79 : "Note"
+Position!U79 = PosIntradayRisk($M$80:$S$129,GridPillars,$CA$4:$CC$37,TradeDate)
+Position!AB79 : "PL (mn)"
 Position!AU79 = IF(OR(Setup!$H$33=Setup!$H$34,Setup!$K$27=Setup!$K$28),"",SUM((Setup!$H$27:$H$43=Setup!$H$33)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$27)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
 Position!AV79 = IF(OR(Setup!$H$33=Setup!$H$34,Setup!$K$28=Setup!$K$29),"",SUM((Setup!$H$27:$H$43=Setup!$H$33)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$28)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
 Position!AW79 = IF(OR(Setup!$H$33=Setup!$H$34,Setup!$K$29=Setup!$K$30),"",SUM((Setup!$H$27:$H$43=Setup!$H$33)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$29)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
@@ -1071,7 +1071,7 @@ Position!BB79 = IF(OR(Setup!$H$33=Setup!$H$34,Setup!$K$34=Setup!$K$35),"",SUM((S
 Position!BC79 = IF(OR(Setup!$H$33=Setup!$H$34,Setup!$K$35=Setup!$K$36),"",SUM((Setup!$H$27:$H$43=Setup!$H$33)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$35)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
 Position!BD79 = IF(OR(Setup!$H$33=Setup!$H$34,Setup!$K$36=Setup!$K$37),"",SUM((Setup!$H$27:$H$43=Setup!$H$33)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$36)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
 Position!BE79 = IF(OR(Setup!$H$33=Setup!$H$34,Setup!$K$37=Setup!$K$38),"",SUM((Setup!$H$27:$H$43=Setup!$H$33)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$37)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
-Position!AC80:AC129 = IF($N80="","",IF(UPPER(TRIM($N80))="OIS",N(W80),IF(Z80="","",LET(m,N(XLOOKUP(Y80,$A$4:$A$27,$B$4:$B$27,0))-Z80,N(X80)*m))))
+Position!AB80:AB129 = IF($M80="","",IF(UPPER(TRIM($M80))="OIS",N(V80),IF(Y80="","",LET(m,N(XLOOKUP(X80,$A$4:$A$27,$B$4:$B$27,0))-Y80,N(W80)*m))))
 Position!AU80 = IF(OR(Setup!$H$34=Setup!$H$35,Setup!$K$27=Setup!$K$28),"",SUM((Setup!$H$27:$H$43=Setup!$H$34)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$27)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
 Position!AV80 = IF(OR(Setup!$H$34=Setup!$H$35,Setup!$K$28=Setup!$K$29),"",SUM((Setup!$H$27:$H$43=Setup!$H$34)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$28)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
 Position!AW80 = IF(OR(Setup!$H$34=Setup!$H$35,Setup!$K$29=Setup!$K$30),"",SUM((Setup!$H$27:$H$43=Setup!$H$34)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$29)*IF($AU$4:$BE$20="",0,$AU$4:$BE$20)))
@@ -1428,13 +1428,12 @@ Position!BO71 validation list: $GF$71:$GG$71
 Position!BO72 validation list: $GF$72:$GG$72
 Position!BO73 validation list: $GF$73:$GG$73
 Position!BO74 validation list: $GF$74:$GG$74
-Position!M80:M129 validation list: "Done,What-if"
+Position!M80:M129 validation list: "OIS,Bond"
 Position!N34 V34 validation list: "Level,Change"
 Position!N35 V35 validation list: "1,2,3,4,5"
 Position!N64 validation list: "PA,SA"
-Position!N80:N129 validation list: "OIS,Bond"
 Position!Q35 Y35 validation list: "Swap,Swap + JGB"
-Position!S80:S129 validation list: "Pay,Rec,Buy,Sell"
+Position!R80:R129 validation list: "Pay,Rec,Buy,Sell"
 Position!A30 format expression: OR(LEFT($A$30,8)<>"Live: OK",ISNUMBER(SEARCH("missing",$A$30)),ISNUMBER(SEARCH("no live",$A$30)),ISNUMBER(SEARCH("also holding",$A$30)),ISNUMBER(SEARCH("not in the list",$A$30)),ISNUMBER(SEARCH("only the first",$A$30)),ISNUMBER(SEARCH("Near: error",$A$30)))
 Position!AA4:AA27 format dataBar
 Position!AC4:AC27 format dataBar
@@ -1783,8 +1782,8 @@ PcaRisk!N4:N6 : "Swap"
 PcaRisk!O4 : 0.5
 PcaRisk!AY4 = Position!$A$4:$A$27
 PcaRisk!AZ4 = XLOOKUP(ANCHORARRAY($AY$4),GridPillars,GridYears)
-PcaRisk!BA4 = IF(PcaR_Delta="Close",Position!$BH$4:$BH$27+Position!$BP$4:$BP$27,IF(PcaR_Delta="Current",Position!$M$4:$M$27+Position!$AC$4:$AC$27,NA()))
-PcaRisk!BB4 = IF(PcaR_Delta="Close",Position!$BI$4:$BI$27-Position!$BP$4:$BP$27,IF(PcaR_Delta="Current",Position!$N$4:$N$27+Position!$AD$4:$AD$27,NA()))
+PcaRisk!BA4 = ANCHORARRAY($K$58)
+PcaRisk!BB4 = ANCHORARRAY($T$58)
 PcaRisk!BD4 = ANCHORARRAY($AY$4)
 PcaRisk!BE4 = MAKEARRAY(ROWS(ANCHORARRAY($AZ$4)),ROWS(PcaR_Labels),LAMBDA(r,c,IF(INDEX(PcaR_Types,c)="JGB",PcaR_Weight(INDEX(ANCHORARRAY($AZ$4),r),INDEX(PcaR_Years,c),FILTER(PcaR_Years,PcaR_Types="JGB"),PcaR_Mapping),0)))
 PcaRisk!CF4 = ANCHORARRAY($AY$4)
@@ -1804,7 +1803,7 @@ PcaRisk!DU4 = FILTER(HSTACK(PcaR_Years,TAKE(PcaR_V,,4)*TAKE(TRANSPOSE(ANCHORARRA
 PcaRisk!EA4 = FILTER(HSTACK(PcaR_Years,TAKE(PcaR_V,,4)*TAKE(TRANSPOSE(ANCHORARRAY($DN$4)),,4)),PcaR_Types="JGB")
 PcaRisk!A5 : "Delta"
 PcaRisk!B5 : "Current"
-PcaRisk!C5 : "Current = Current + Fixed (ASW, Custom, Fly), Close = Close + ASW held legs"
+PcaRisk!C5 : "Current = Residual + Gamma x move + Trades + Near + Fixed, Close = Close + ASW held legs. Manual (row 58-) is not included here (row 51)."
 PcaRisk!D5 : "PC1"
 PcaRisk!E5 = INDEX(ANCHORARRAY($DO$4),1)
 PcaRisk!F5 = INDEX(ANCHORARRAY($DP$4),1)
@@ -1911,9 +1910,118 @@ PcaRisk!O28 : 37.5
 PcaRisk!M29 : "40Y"
 PcaRisk!N29 : "Swap"
 PcaRisk!O29 : 40
+PcaRisk!A42 : "Risk by source (PL of a +1σ daily move, mn JPY)"
+PcaRisk!A43 : "Source"
+PcaRisk!B43 : "Data from"
+PcaRisk!D43 : "PC1"
+PcaRisk!E43 : "PC2"
+PcaRisk!F43 : "PC3"
+PcaRisk!G43 : "PC4"
+PcaRisk!H43 : "PC5+"
+PcaRisk!I43 : "σ alone"
+PcaRisk!J43 : "σ contrib"
+PcaRisk!A44 : "Residual"
+PcaRisk!B44 : "Position O:P"
+PcaRisk!D44 = IF(PcaR_Delta="Close","",LET(r,PcaR_Risk(ANCHORARRAY(D58),ANCHORARRAY(M58)),t,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),HSTACK(TAKE(TRANSPOSE(r),,4),SQRT(SUMSQ(DROP(r,4))),SQRT(SUMSQ(r)),IF(SUMSQ(t)=0,0,SUM(r*t)/SQRT(SUMSQ(t))))))
+PcaRisk!A45 : "Gamma x move"
+PcaRisk!B45 : "Position Q:R"
+PcaRisk!D45 = IF(PcaR_Delta="Close","",LET(r,PcaR_Risk(ANCHORARRAY(E58),ANCHORARRAY(N58)),t,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),HSTACK(TAKE(TRANSPOSE(r),,4),SQRT(SUMSQ(DROP(r,4))),SQRT(SUMSQ(r)),IF(SUMSQ(t)=0,0,SUM(r*t)/SQRT(SUMSQ(t))))))
+PcaRisk!A46 : "Trades (today)"
+PcaRisk!B46 : "Position S:T"
+PcaRisk!D46 = IF(PcaR_Delta="Close","",LET(r,PcaR_Risk(ANCHORARRAY(F58),ANCHORARRAY(O58)),t,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),HSTACK(TAKE(TRANSPOSE(r),,4),SQRT(SUMSQ(DROP(r,4))),SQRT(SUMSQ(r)),IF(SUMSQ(t)=0,0,SUM(r*t)/SQRT(SUMSQ(t))))))
+PcaRisk!A47 : "Near expiry"
+PcaRisk!B47 : "Position U:V"
+PcaRisk!D47 = IF(PcaR_Delta="Close","",LET(r,PcaR_Risk(ANCHORARRAY(G58),ANCHORARRAY(P58)),t,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),HSTACK(TAKE(TRANSPOSE(r),,4),SQRT(SUMSQ(DROP(r,4))),SQRT(SUMSQ(r)),IF(SUMSQ(t)=0,0,SUM(r*t)/SQRT(SUMSQ(t))))))
+PcaRisk!A48 : "Fixed (ASW, Custom, Fly)"
+PcaRisk!B48 : "Position AC:AD"
+PcaRisk!D48 = IF(PcaR_Delta="Close","",LET(r,PcaR_Risk(ANCHORARRAY(H58),ANCHORARRAY(Q58)),t,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),HSTACK(TAKE(TRANSPOSE(r),,4),SQRT(SUMSQ(DROP(r,4))),SQRT(SUMSQ(r)),IF(SUMSQ(t)=0,0,SUM(r*t)/SQRT(SUMSQ(t))))))
+PcaRisk!A49 : "Close"
+PcaRisk!B49 : "Position BH:BI, BP"
+PcaRisk!D49 = IF(PcaR_Delta<>"Close","",LET(r,PcaR_Risk(ANCHORARRAY(I58),ANCHORARRAY(R58)),t,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),HSTACK(TAKE(TRANSPOSE(r),,4),SQRT(SUMSQ(DROP(r,4))),SQRT(SUMSQ(r)),IF(SUMSQ(t)=0,0,SUM(r*t)/SQRT(SUMSQ(t))))))
+PcaRisk!A50 : "Manual"
+PcaRisk!B50 : "PcaRisk J58, S58"
+PcaRisk!D50 = LET(r,PcaR_Risk($J$58:$J$81,$S$58:$S$81),t,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),HSTACK(TAKE(TRANSPOSE(r),,4),SQRT(SUMSQ(DROP(r,4))),SQRT(SUMSQ(r)),IF(SUMSQ(t)=0,0,SUM(r*t)/SQRT(SUMSQ(t)))))
+PcaRisk!A51 : "Total with manual"
+PcaRisk!B51 : "K, T + Manual"
+PcaRisk!D51 = LET(r,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),t,PcaR_Risk(ANCHORARRAY(K58)+$J$58:$J$81,ANCHORARRAY(T58)+$S$58:$S$81),HSTACK(TAKE(TRANSPOSE(r),,4),SQRT(SUMSQ(DROP(r,4))),SQRT(SUMSQ(r)),IF(SUMSQ(t)=0,0,SUM(r*t)/SQRT(SUMSQ(t)))))
+PcaRisk!A52 : "PC1-PC4: signed, add up to Total. PC5+ and σ alone: size only. σ contrib: share of Total σ with manual (Euler), adds up to it. Rows not in Delta (B5) are blank. The table above and Report do not include Manual."
+PcaRisk!A54 : "Delta by source (mn JPY / bp). Position (B5) goes to the table above and Report. Manual (yellow) is a what-if on this sheet only (row 51)."
+PcaRisk!D55 : "Bond"
+PcaRisk!M55 : "Swap"
+PcaRisk!A56 : "Pillar"
+PcaRisk!D56 : "Residual"
+PcaRisk!E56 : "Gamma x move"
+PcaRisk!F56 : "Trades"
+PcaRisk!G56 : "Near"
+PcaRisk!H56 : "Fixed"
+PcaRisk!I56 : "Close"
+PcaRisk!J56 : "Manual"
+PcaRisk!K56 : "Position (B5)"
+PcaRisk!M56 : "Residual"
+PcaRisk!N56 : "Gamma x move"
+PcaRisk!O56 : "Trades"
+PcaRisk!P56 : "Near"
+PcaRisk!Q56 : "Fixed"
+PcaRisk!R56 : "Close"
+PcaRisk!S56 : "Manual"
+PcaRisk!T56 : "Position (B5)"
+PcaRisk!D57 : "Position O"
+PcaRisk!E57 : "Position Q"
+PcaRisk!F57 : "Position S"
+PcaRisk!G57 : "Position U"
+PcaRisk!H57 : "Position AC"
+PcaRisk!I57 : "Position BH+BP"
+PcaRisk!J57 : "input"
+PcaRisk!K57 : "B5, no manual"
+PcaRisk!M57 : "Position P"
+PcaRisk!N57 : "Position R"
+PcaRisk!O57 : "Position T"
+PcaRisk!P57 : "Position V"
+PcaRisk!Q57 : "Position AD"
+PcaRisk!R57 : "Position BI-BP"
+PcaRisk!S57 : "input"
+PcaRisk!T57 : "B5, no manual"
+PcaRisk!A58 = Position!$A$4:$A$27
+PcaRisk!D58 = Position!$O$4:$O$27
+PcaRisk!E58 = Position!$Q$4:$Q$27
+PcaRisk!F58 = Position!$S$4:$S$27
+PcaRisk!G58 = Position!$U$4:$U$27
+PcaRisk!H58 = Position!$AC$4:$AC$27
+PcaRisk!I58 = Position!$BH$4:$BH$27+Position!$BP$4:$BP$27
+PcaRisk!K58 = IF(PcaR_Delta="Close",ANCHORARRAY(I58),IF(PcaR_Delta="Current",ANCHORARRAY(D58)+ANCHORARRAY(E58)+ANCHORARRAY(F58)+ANCHORARRAY(G58)+ANCHORARRAY(H58),NA()))
+PcaRisk!M58 = Position!$P$4:$P$27
+PcaRisk!N58 = Position!$R$4:$R$27
+PcaRisk!O58 = Position!$T$4:$T$27
+PcaRisk!P58 = Position!$V$4:$V$27
+PcaRisk!Q58 = Position!$AD$4:$AD$27
+PcaRisk!R58 = Position!$BI$4:$BI$27-Position!$BP$4:$BP$27
+PcaRisk!T58 = IF(PcaR_Delta="Close",ANCHORARRAY(R58),IF(PcaR_Delta="Current",ANCHORARRAY(M58)+ANCHORARRAY(N58)+ANCHORARRAY(O58)+ANCHORARRAY(P58)+ANCHORARRAY(Q58),NA()))
+PcaRisk!A82 : "Total"
+PcaRisk!D82:I82 = SUM(ANCHORARRAY(D58))
+PcaRisk!J82 = SUM($J$58:$J$81)
+PcaRisk!K82 = SUM(ANCHORARRAY(K58))
+PcaRisk!M82:R82 = SUM(ANCHORARRAY(M58))
+PcaRisk!S82 = SUM($S$58:$S$81)
+PcaRisk!T82 = SUM(ANCHORARRAY(T58))
 PcaRisk!B4 validation list: "60,100,150,200,250"
 PcaRisk!B5 validation list: "Current,Close"
 PcaRisk!B6 validation list: "Linear,Longer"
+PcaRisk!D58:D81 format dataBar
+PcaRisk!E58:E81 format dataBar
+PcaRisk!F58:F81 format dataBar
+PcaRisk!G58:G81 format dataBar
+PcaRisk!H58:H81 format dataBar
+PcaRisk!I58:I81 format dataBar
+PcaRisk!J58:J81 format dataBar
+PcaRisk!K58:K81 format dataBar
+PcaRisk!M58:M81 format dataBar
+PcaRisk!N58:N81 format dataBar
+PcaRisk!O58:O81 format dataBar
+PcaRisk!P58:P81 format dataBar
+PcaRisk!Q58:Q81 format dataBar
+PcaRisk!R58:R81 format dataBar
+PcaRisk!S58:S81 format dataBar
+PcaRisk!T58:T81 format dataBar
 PcaRisk chart "PC1: 1σ daily move (bp)": PcaRisk!$DU$4:$DU$23 | PcaRisk!$DV$4:$DV$23 | PcaRisk!$EA$4:$EA$9 | PcaRisk!$EB$4:$EB$9
 PcaRisk chart "PC2: 1σ daily move (bp)": PcaRisk!$DU$4:$DU$23 | PcaRisk!$DW$4:$DW$23 | PcaRisk!$EA$4:$EA$9 | PcaRisk!$EC$4:$EC$9
 PcaRisk chart "PC3: 1σ daily move (bp)": PcaRisk!$DU$4:$DU$23 | PcaRisk!$DX$4:$DX$23 | PcaRisk!$EA$4:$EA$9 | PcaRisk!$ED$4:$ED$9

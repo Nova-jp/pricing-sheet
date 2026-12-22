@@ -398,8 +398,8 @@ class IntradayTest(unittest.TestCase):
         bond_pos = bonds.BondPosition("JB999", 100.0, yield_override=1.8)
         with self.store:
             out = intraday.intraday_risks(self.curves, self.store, [
-                intraday.IntradayTrade(intraday.DONE, intraday.OIS, swap=swap),
-                intraday.IntradayTrade(intraday.DONE, intraday.BOND, bond=bond_pos),
+                intraday.IntradayTrade(intraday.OIS, swap=swap),
+                intraday.IntradayTrade(intraday.BOND, bond=bond_pos),
             ])
             ref_bond = bonds.bond_risk(self.store, bond_pos, FRIDAY)
         ref_swap = trades.trade_risks(self.curves, [swap])[0]
@@ -424,13 +424,13 @@ class IntradayTest(unittest.TestCase):
 
     def test_udf_rows_and_grid(self):
         table = [
-            ["Done", "OIS", None, "10Y", None, 10_000, "Pay", None],
-            ["What-if", "ois", None, "5Y", None, 10_000, "Rec", 2.0],
-            ["Done", "Bond", None, None, "JB999", 100, "Sell", None],
-            [None] * 8,
-            ["Maybe", "OIS", None, "2Y", None, 1, "Pay", None],
-            ["Done", "Bond", None, None, None, 1, "Buy", None],
-            ["Done", "Bond", None, None, "JB999", 1, "Pay", None],
+            ["OIS", None, "10Y", None, 10_000, "Pay", None],
+            ["ois", None, "5Y", None, 10_000, "Rec", 2.0],
+            ["Bond", None, None, "JB999", 100, "Sell", None],
+            [None] * 7,
+            ["Swap", None, "2Y", None, 1, "Pay", None],
+            ["Bond", None, None, None, 1, "Buy", None],
+            ["Bond", None, None, "JB999", 1, "Pay", None],
         ]
         rows = self._udf(udf.PosIntradayRisk, table)
         self.assertEqual(rows[0], udf.INTRADAY_HEADER)
@@ -438,6 +438,7 @@ class IntradayTest(unittest.TestCase):
         msg = udf.INTRADAY_HEADER.index("Message")
         dv01 = udf.INTRADAY_HEADER.index("DV01")
         self.assertGreater(rows[1][dv01], 0)
+        self.assertLess(rows[2][dv01], 0)  # レシーブはマイナス
         self.assertGreater(rows[3][dv01], 0)  # 現物の売り(ショート)はプラス
         self.assertEqual(rows[3][udf.INTRADAY_HEADER.index("PV")], "")
         self.assertEqual(rows[3][udf.INTRADAY_HEADER.index("Pillar")], "9Y")
@@ -445,23 +446,15 @@ class IntradayTest(unittest.TestCase):
         self.assertEqual(rows[1][udf.INTRADAY_HEADER.index("Trade move")], "")  # OIS
         self.assertEqual(rows[1][msg], "")
         self.assertEqual(rows[4], [""] * len(udf.INTRADAY_HEADER))
-        for n, word in ((5, "Status"), (6, "Code"), (7, "Buy")):
+        for n, word in ((5, "Product"), (6, "Code"), (7, "Buy")):
             self.assertIn(word, rows[n][msg])
-        done = self._udf(udf.PosIntradayGrid, table)
-        whatif = self._udf(udf.PosIntradayGrid, table, "What-if")
-        both = self._udf(udf.PosIntradayGrid, table, "All")
-        self.assertEqual(done[0], udf.GRID_HEADER)
-        self.assertEqual(len(done), len(PILLARS) + 1)
+        grid = self._udf(udf.PosIntradayGrid, table)
+        self.assertEqual(grid[0], udf.GRID_HEADER)
+        self.assertEqual(len(grid), len(PILLARS) + 1)
         col = {name: i for i, name in enumerate(udf.GRID_HEADER)}
-        swap_done = sum(r[col["Delta Swap"]] for r in done[1:])
-        self.assertAlmostEqual(swap_done, rows[1][dv01], places=6)
-        self.assertAlmostEqual(sum(r[col["Delta Bond"]] for r in done[1:]), rows[3][dv01], places=6)
-        self.assertEqual(sum(abs(r[col["Delta Bond"]]) for r in whatif[1:]), 0.0)
-        for a, b, c in zip(done[1:], whatif[1:], both[1:]):
-            for i in range(len(udf.GRID_HEADER)):
-                self.assertAlmostEqual(a[i] + b[i], c[i], places=6)
-        with self.assertRaises(ValueError):
-            self._udf(udf.PosIntradayGrid, table, "Pending")
+        # どの行も約定済み: スワップの列 = 2本のOISのDV01の和、現物の列 = 現物の行(エラーの行は足さない)
+        self.assertAlmostEqual(sum(r[col["Delta Swap"]] for r in grid[1:]), rows[1][dv01] + rows[2][dv01], places=6)
+        self.assertAlmostEqual(sum(r[col["Delta Bond"]] for r in grid[1:]), rows[3][dv01], places=6)
 
 
 if __name__ == "__main__":

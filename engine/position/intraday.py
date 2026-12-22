@@ -8,6 +8,7 @@
     単利は約定の単利(空欄=DBの引け値)。満期が入る区間の長いほうのピラーに全部載せる。
   - OISのデルタ: ピラーを1本ずつ +BUMP_BP(0.1bp)動かしたPVの差を1bpあたりに(スワップのRiskGridと同じ)。
   - ガンマは出さない(ブックのガンマはオプションだけ。スワップ・現物のコンベクシティは持たない。2026-12-21、ユーザー指示)。
+  入力の行はどれも約定済みの取引(検討中の取引を分ける状態は持たない。2026-12-22、ユーザー指示)。
   ピラーごとにカーブを1回だけ動かし、その間に全OISを評価し直す(取引の数だけカーブを作り直さない)。
 
 ■ 単位・符号
@@ -25,37 +26,22 @@ OIS = "OIS"
 BOND = "Bond"
 PRODUCTS = (OIS, BOND)
 
-DONE = "Done"
-WHAT_IF = "What-if"
-STATUSES = (DONE, WHAT_IF)
-
 _BUY_SELL = {"BUY": 1.0, "B": 1.0, "SELL": -1.0, "S": -1.0}
 
 
 class IntradayTrade(NamedTuple):
-    status: str  # DONE / WHAT_IF
     product: str  # OIS / BOND
     swap: Optional[trades.Trade] = None  # product が OIS のとき
     bond: Optional[bonds.BondPosition] = None  # product が BOND のとき(額面はロング=プラス)
 
 
 class IntradayRisk(NamedTuple):
-    status: str
     product: str
     rate: float  # 計算に使った金利(%)。OISは固定金利、現物は単利
     pv: Optional[float]  # 百万円(OISのPV。現物は約定の価格で評価するのでNone)
     deltas: Dict[str, float]  # ピラーのラベル → 百万円/bp
     pillar: Optional[str] = None  # 現物: 載せたピラーのラベル(OISはNone)
     trade_move: Optional[float] = None  # 現物: 約定の複利 − DBの引けの複利(bp)。PL = デルタ × (今のMove − これ)
-
-
-def parse_status(value) -> str:
-    key = str(value or "").strip().upper().replace(" ", "").replace("-", "").replace("_", "")
-    if key == "DONE":
-        return DONE
-    if key == "WHATIF":
-        return WHAT_IF
-    raise ValueError(f"Statusは {' / '.join(STATUSES)} のどちらかです: {value!r}")
 
 
 def parse_product(value) -> str:
@@ -97,7 +83,7 @@ def _bond_risk(curves: CurveSet, store, trade: IntradayTrade, pillars) -> Intrad
             move = (r.compound_yield - close.compound_yield) * 100.0
         except ValueError:  # 引け値がDBに無い(デルタは約定の利回りで出せる)
             move = None
-    return IntradayRisk(trade.status, trade.product, r.simple_yield, None,
+    return IntradayRisk(trade.product, r.simple_yield, None,
                         bonds.on_pillar(r.delta, label), label.upper(), move)
 
 
@@ -127,7 +113,7 @@ def intraday_risks(curves: CurveSet, store, trades_: Sequence[Optional[IntradayT
     k = 0
     for r in results:
         if isinstance(r, _Priced):
-            out.append(IntradayRisk(r.trade.status, r.trade.product, r.rate, r.pv, deltas[k]))
+            out.append(IntradayRisk(r.trade.product, r.rate, r.pv, deltas[k]))
             k += 1
         else:
             out.append(r)
