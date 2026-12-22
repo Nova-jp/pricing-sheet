@@ -67,7 +67,7 @@
 
 | シート | 中身 |
 |---|---|
-| Position | 管理の1枚(下の「Positionシート」)。左からMove、Current(Residual・Gamma x move・Trades・Near)、Gamma・Carved out、Fixed(ASW・Custom 1/2・Fly・TIBOR DO)、Vega、Close(Near in closeを並べる)。Closeの下(BG32〜)に満期が近いオプションの一覧とITM/OTMの選択。国債先物は7Yの行に入れる。29行目に列ごとのPL、A32にPLのまとめ、A46に先物の表(限月ごとの枚数・銭・PL)、下段のM31:AAにマーケットの枠(PCAの差分×2・カレントのASW・Fwd)、M78〜に今日の取引の入力、右の折りたたみ(BV:HR)に計算用の表 |
+| Position | 管理の1枚(下の「Positionシート」)。左からMove、Current(Residual・Gamma x move・Trades・Near)、Gamma・Trades gamma・Carved out、Fixed(ASW・Custom 1/2・Fly・TIBOR DO)、Vega、Close(Near in closeを並べる)。Closeの下(BJ32〜)に満期が近いオプションの一覧とITM/OTMの選択。国債先物は7Yの行に入れる。29行目に列ごとのPL、A32にPLのまとめ、A46に先物の表(限月ごとの枚数・銭・PL)、下段のM31:AAにマーケットの枠(PCAの差分×2・カレントのASW・Fwd)、M78〜に今日の取引の入力(現物・スワップ、その下に先物・先物オプション・現物オプション・スワップション)、右の折りたたみ(BY:IS)に計算用の表 |
 | Report | 報告用の1枚(単位は千円)。ピラーを縦に、ボンドとスワップの表(引けのデルタ・今日の増減・今のデルタ・バケット・PL。満期が近いものを除く)、TIBOR DO、ベガ、PLのまとめ(Bond・Swap × Delta・Gamma・Vega・Theta・Near expiry + DO)、満期が近いオプションの一覧を並べる(下の「報告用シート」) |
 | Control | 取引日(B3)・`TradeDate`(B4)・`DbStamp`(B5)・`DataStatus`(B6)・`BaseDate`(B7)・Time decay(B8、`TimeDecay`) |
 | Setup | 満期が近いオプションを外す日数(H4:K4。I4が営業日数、J4が境目の日付 = 名前`ExpiryCutoff`)・現物・先物オプションのレポ(H7:K7。I7が上書き、空欄なら基準日のO/Nの引け。使う値はJ7、K7がどちらか)・HVの窓・`Raw_BondOption`の列名、`Raw_JGB`の列名(L10:N19)とInsTypeの値 → シートの表(T9:V15)、`Raw_Swaption`の列名(P10:R25)、会社のファイルの列名(黄色)と列番号、項目ごとの「生シートの合計」と「グリッドの合計」の差、ASW heldのdataset・列名と合計の比較(A23:F24)、TIBORのDO spreadのdatasetと合計の比較(H20:M24)、ピラーの表(A26:D60。カーブの採否・会社のテナーの表記・生シートの行番号)、ベガのバケットの表(G26:K43) |
@@ -145,17 +145,18 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
 | C `Swap move (bp)` | `=IF(上書き<>"", 上書き, (Live − Close) × 100)`。どちらかが空欄なら空欄(PLは0) |
 | D:K(折りたたみ) | D `Bond slide`(下)、E `Bond override`(黄色)、F `Swap live (%)`(フィードの`swap`)、G `Swap close (%)`(Marketの`PosCloseRates`)、H `Swap override`(黄色)、I:K `DO 1M/3M/6M` のMove(bp、ライブ`do_1m`等 − Marketの`PosCloseDoSpreads`。1年未満は空欄) |
 | M:N `Current` | Residual + Gamma x move + Trades + Near |
-| O:P `Residual` | Close(BH:BI)− Near in close(BL:BM)− Carved out(Z:AA) |
+| O:P `Residual` | Close(BK:BL)− Near in close(BO:BP)− Carved out(AC:AD) |
 | Q:R `Gamma x move` | Gamma(X:Y)× Move(Bond は Bond move、Swap は Swap move)。PLは出さない(下) |
-| S:T `Trades` | 今日の取引のデルタ(`PosIntradayGrid`、ライブのカーブ。入力の行はどれも約定済み)。PLは出さない(別の仕組みで作る予定) |
+| S:T `Trades` | 今日の取引のデルタ。現物・スワップ(`PosIntradayGrid`、ライブのカーブ)+ 今日のオプション(現物オプションは原資産のピラー、スワップションは`PosSwaptionTradeGrid`、先物・先物オプションは7Y。下の「今日の取引」)。入力の行はどれも約定済み。PLは出さない(PLのまとめのTradesの行) |
 | U:V `Near` | 満期が近いオプションの今のデルタ(使う判定がITMなら行使されたときのデルタ、OTMなら0。下の「満期が近いオプション」)。Bond = 現物・先物オプション、Swap = スワップション |
-| X:Y `Gamma` | Closeのガンマ(BJ:BK)− Near in closeのガンマ(BN:BO)。オプションだけ。今日の取引の分は無い |
-| Z:AA `Carved out` | Bond・SwapからFixedへ切り出した量 = ASWの切り出し(Sep. input。Bond +・Swap −)+ Custom 1 + Custom 2 + Fly |
-| AC:AD `Fixed total` | Bond = ASW held + Carved out、Swap = −ASW held + Carved out(ASWは正ならボンドが正・スワップが負) |
-| AE:AR(折りたたみ) | AE `ASW Held`(会社のASW held)、AF `Sep. input`(黄色、ボンド・スワップからASWとして切り出す量)、AG `ASW` = Held + Sep.、AH:AK Custom 1・2 の Bond・Swap(黄色、名前はAH2・AJ2)、AL:AO `Fly`(AL:AM 入力 Bond・Swap(黄色)、AN:AO それを翼に分けたデルタ。下の「Fly」)、AP:AR `TIBOR DO 1M/3M/6M`(会社のDO spreadのデルタ。Fixedの合計に入れない) |
-| AT:BE `Vega` | 下の「ベガとベガのPL」 |
-| BG:BS `Close` | ピラー名、Delta Bond・Swap(BH:BI)、Gamma Bond・Swap(BJ:BK)、`Near in close`(BL:BO。そのうち満期が近いオプションの分の Delta Bond・Swap、Gamma Bond・Swap。RiskのNearの列)、ASW held(BP)、TIBOR DO 1M・3M・6M(BQ:BS)。Riskの値そのまま(満期が近いものを含む、分解する前の合計)。BH30がCloseの各列のPLの合計。BG32〜に満期が近いオプションの一覧 |
-| BV:HR(折りたたみ) | 計算用: ライブのスワップ(BV、`LiveQuotes("swap")`、Fixedなら`LiveSnapshot`)、日中の取引のUDFに渡すカーブの範囲(CA:CC、34本)、ライブの現物のカレント(CE)とスライドの表(CK:CS)、ライブのDO(CU・CZ・DE)、ライブのvol(DJ)と暦日の掛け目(DP)、基準日からの営業日数(DR)、今日の取引のピラーごとの合計(DT)、マーケットの枠(DY:FK)、先物の限月の表(FN:FZ、下の「国債先物は7Yの行に入れる」)、PLに使うBondのMove(FV)、満期が近いオプションのピラーごとの行使されたときのデルタ(GD:HR) |
+| X:Y `Gamma` | Closeのガンマ(BM:BN)− Near in closeのガンマ(BQ:BR)。オプションだけ。今日の取引の分は入れない(Trades gamma) |
+| Z:AA `Trades gamma` | 今日約定したオプションのガンマ(現物オプション・先物オプションはBond、スワップションはSwap。2026-12-22、ユーザー指示)。Gamma x move・ガンマのPLには入れない(PLは`-`) |
+| AC:AD `Carved out` | Bond・SwapからFixedへ切り出した量 = ASWの切り出し(Sep. input。Bond +・Swap −)+ Custom 1 + Custom 2 + Fly |
+| AF:AG `Fixed total` | Bond = ASW held + Carved out、Swap = −ASW held + Carved out(ASWは正ならボンドが正・スワップが負) |
+| AH:AU(折りたたみ) | AH `ASW Held`(会社のASW held)、AI `Sep. input`(黄色、ボンド・スワップからASWとして切り出す量)、AJ `ASW` = Held + Sep.、AK:AN Custom 1・2 の Bond・Swap(黄色、名前はAK2・AM2)、AO:AR `Fly`(AO:AP 入力 Bond・Swap(黄色)、AQ:AR それを翼に分けたデルタ。下の「Fly」)、AS:AU `TIBOR DO 1M/3M/6M`(会社のDO spreadのデルタ。Fixedの合計に入れない) |
+| AW:BH `Vega` | 下の「ベガとベガのPL」 |
+| BJ:BV `Close` | ピラー名、Delta Bond・Swap(BK:BL)、Gamma Bond・Swap(BM:BN)、`Near in close`(BO:BR。そのうち満期が近いオプションの分の Delta Bond・Swap、Gamma Bond・Swap。RiskのNearの列)、ASW held(BS)、TIBOR DO 1M・3M・6M(BT:BV)。Riskの値そのまま(満期が近いものを含む、分解する前の合計)。BK30がCloseの各列のPLの合計。BJ32〜に満期が近いオプションの一覧 |
+| BY:IS(折りたたみ) | 計算用: ライブのスワップ(BY、`LiveQuotes("swap")`、Fixedなら`LiveSnapshot`)、日中の取引のUDFに渡すカーブの範囲(CD:CF、34本)、ライブの現物のカレント(CH)とスライドの表(CN:CV)、ライブのDO(CX・DC・DH)、ライブのvol(DM)と暦日の掛け目(DS)、基準日からの営業日数(DU)、今日の取引のピラーごとの合計(DW)、マーケットの枠(EB:FN)、先物の限月の表(FQ:GC、下の「国債先物は7Yの行に入れる」)、PLに使うBondのMove(FY)、満期が近いオプションのピラーごとの行使されたときのデルタ(GG:HU)、今日のオプションのピラーごとのデルタ・ガンマ(HW:IC)、今日のオプションのUDFの出力(IE148・IE173・IE198) |
 
 - **Bond slide(D列、2026-12-17、ユーザー指示)**: 常駐フィードの`"jgb"`(カレントの2・5・10・20・30・40年、単利のミッド)と、
   同じ銘柄コードの基準日の引けの単利(Marketの`PosJgbCurve`)の差(bp)をカレントのスライドとし、残存年数(同じく`PosJgbCurve`の
@@ -167,33 +168,35 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
 - **状態(A30)**: `Live: OK`(スワップのライブ。読めなければその理由)・Bond slide・先物(限月ごとの銭)・満期が近いオプションの状態(件数・手で選んだ件数・
   一覧に無い選択の件数)。正常でないものがあれば赤字。
 - **PL(29行目)**: どの列も「その列のリスク × そのMove」を行ごとに足した値。合計の列は中の項目のPLの和になる。
-  BondのMoveは折りたたみのFV列(= B列)を掛ける。7Yの行の先物の分だけは例外で、先物の表の 枚数 × 銭 で出す(下の「7Yの行のPL」)。
+  BondのMoveは折りたたみのFY列(= B列)を掛ける。7Yの行の先物の分だけは例外で、先物の表の 枚数 × 銭 で出す(下の「7Yの行のPL」)。
   - Residual: Σ Residual × Move。セータは入れない(2026-12-21からPLのまとめに置く。下)。
   - Gamma x move・Trades の列はPLを出さない(`-`)。Γ × Move のデルタに Move を掛けると ΓM² で、正しいガンマのPL ½ΓM² の2倍になるため。
     ガンマのPL(½ × Γ × Move²、満期が近いものを除く)はGammaの列の下だけに出す(2026-12-17、ユーザー指示)。
-    今日の取引のPLは計算の仕方が違うので、ここには書かず別の仕組みで作る(ユーザー指示)。
+    今日の取引のPLは計算の仕方が違うので、ここには書かずPLのまとめのTradesの行に出す(ユーザー指示)。Trades gamma も`-`。
   - Near: 一覧のPLの和(行使されたときのデルタ × ITMの側で動いた幅。下の「満期が近いオプション」)。
   - Current のPL = Residual + Near。
   - Fixed: ASW = Σ ASW ×(Bond move − Swap move)、Custom = Σ 入力 × Move(Bond は Bond move、Swap は Swap move)、Fly = Σ 翼に分けたデルタ × Move(同じ)、Fixed total = その和。
   - TIBOR DO: Σ DOのデルタ × DO move(1M・3M・6Mごと)。Fixedの合計には入れない。
   - Close: Delta = Σ デルタ × Move、Gamma = ½ × Σ ガンマ × Move²、ASW = Σ ASW held ×(Bond move − Swap move)、DO = Σ DO × DO move。
     満期が近いものも引けのグリークスのまま入る(Currentとは近似が違う)。セータ・ベガは入れない。
-- **PLのまとめ(A32:C44、2026-12-21、ユーザーと決定)**: Residual・Near・Theta(スワップション・現物オプション・先物オプション)・Gamma・Fixed・
-  TIBOR DO・Vega とその合計(B43。今日の取引は入れない)、参考にCloseの各列のPLの合計(B44)、基準日からの営業日数(B45)。
+- **PLのまとめ(A32:C45、2026-12-21、ユーザーと決定)**: Residual・Near・Theta(スワップション・現物オプション・先物オプション)・Gamma・Fixed・
+  TIBOR DO・Vega・Trades とその合計(B43)、参考にCloseの各列のPLの合計(B44)、基準日からの営業日数(B45)。
+  - Trades(B42、2026-12-22、ユーザー指示): 今日の取引のうち現物・スワップ(下段の表のAB列)と国債先物(先物の表のR144)の約定からのPL。
+    オプションのPLは入れない(C42に注記)。
   - Theta = 引けのセータの合計(RiskのU2:W6)× 基準日からの営業日数。満期が近いかどうかで分けず、Expired以外の全部のオプションの分。
     2026-12-21より前は、満期が近くないスワップションのセータがどこにも入っていなかった。
   - セータが計算できない行があると、C列にその件数を赤で出す。
-- **Fly(AL:AO、2026-12-20、ユーザーと決定)**: Custom 1・2に続く3つ目の取り除き。バタフライのリスクをResidualから抜く。
-  - AL:AM(黄色)に中心のピラーで抜く量(Bond・Swap)を入れる。AN:AO = 入力を中心に、両隣のピラー(翼)に逆の符号で分けたデルタ。
+- **Fly(AO:AR、2026-12-20、ユーザーと決定)**: Custom 1・2に続く3つ目の取り除き。バタフライのリスクをResidualから抜く。
+  - AO:AP(黄色)に中心のピラーで抜く量(Bond・Swap)を入れる。AQ:AR = 入力を中心に、両隣のピラー(翼)に逆の符号で分けたデルタ。
     Fixedの合計に入り、Residualから引く(Customと同じ向き)。例: 5Yに200 → Fixed 5Y +200・4Y −100・6Y −100、Residual 5Y −200・4Y +100・6Y +100。
   - 翼は`GridPillars`の隣のピラー、重みは傾き中立(左 = (x右 − x中心)/(x右 − x左)、右 = (x中心 − x左)/(x右 − x左)、xは`GridYears`)。
     デルタの合計も、年数で重みを付けた合計(傾き)も0。24M〜11Yは翼が±1年で½ずつ(年ギャップのフライ)。12Yは11Y ¾・15Y ¼、
     20Yは15Y・25Y ½ずつ、18Mは12M・24M ½ずつ。いくつ入れても足し合わせる。
   - 翼が片方しか無い1M・40Yに入れたら、その行のFlyを`#N/A`にする(黙って捨てない)。
-  - PL = Σ AN:AO × Move(BondはFV、SwapはC)。入力の列のPLは`-`。
+  - PL = Σ AQ:AR × Move(BondはFY、SwapはC)。入力の列のPLは`-`。
 - **国債先物は7Yの行に入れる(2026-12-22、ユーザー指示)**: 国債先物(Futシート)と国債先物オプション(FutOptシート)のリスク
-  (Riskの29行目)を、7YのCloseのBond(BH16・BJ16・BL16・BN16 = Riskの7Y + Riskの29行目)に足す。そこからResidual・Gamma・
-  Current等の7Yにも入る。A16・BG16(ReportのC16)は表示形式で`7Y + fut`と出す(値は`7Y`のまま。ピラー名で引く式を壊さない)。
+  (Riskの29行目)を、7YのCloseのBond(BK16・BM16・BO16・BQ16 = Riskの7Y + Riskの29行目)に足す。そこからResidual・Gamma・
+  Current等の7Yにも入る。A16・BJ16(ReportのC16)は表示形式で`7Y + fut`と出す(値は`7Y`のまま。ピラー名で引く式を壊さない)。
   - 理由: CTDは7年前後で、リスクを見るには7Yに入っていればよい(先物だけの行を置くと、銭とbpが同じ列に混ざる)。
     PLは先物の値動きから出したいので、下の表で 枚数 × 銭 を見せる。
 - **先物の表(A46:C64、2026-12-22、ユーザー指示)**: 限月ごと(B = 期近、C = 期先。`PosFutContracts`の2本)に縦に並べる。
@@ -213,20 +216,43 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
   | 63・64 `Lots (calc)`・`Delta (calc)` | 手元の計算用。枚数(黄色)を入れると百万円/bp。PositionのリスクとPLには足さない |
   - 限月ごとにその限月の銭で動かす。持っている限月にライブも上書きも無ければ
     Move 0で、A30に`no live price for 2703 (move = 0)`と赤で出す。
-  - 計算は折りたたみのFN:FZ(`PosFutContracts`の限月の表、`LiveQuotes("fut")`、限月ごとのライブ・銭・1枚あたりのデルタ)。
+  - 計算は折りたたみのFQ:GC(`PosFutContracts`の限月の表、`LiveQuotes("fut")`、限月ごとのライブ・銭・1枚あたりのデルタ)。
 - **7Yの行のPL(2026-12-22、ユーザー了承の例外)**: 7Yの行だけは、PLの式がRiskの29行目(7Yに足した先物の分)を読む。
   先物の分を7Yのbpから外し、先物の表のPLを足す:
   Residual = Σ Residual × Move −(先物のデルタ − 満期が近い分)× 7YのMove + Σ Delta PL、
   Gamma = ½ Σ Gamma × Move² − ½ × 先物オプションのガンマ × 7YのMove² + Σ Gamma PL、CloseのDelta・Gammaも同じ形(満期が近い分を含む)。
   7YのGamma x move(Q16)も、先物オプションの分は Gamma x move (lots) × 1枚あたりのデルタ。ReportのQ16・R16も同じ(Reportは満期が近い分を除く。下の「報告用シート」)。
-  - 満期が近い先物オプションの今のITM/OTMの判定・PL(Nearの一覧)は、その限月の銭を 1枚あたりのデルタ でbpに直して使う(折りたたみのFZ・GE29)。
+  - 満期が近い先物オプションの今のITM/OTMの判定・PL(Nearの一覧)は、その限月の銭を 1枚あたりのデルタ でbpに直して使う(折りたたみのGC・GH29)。
   - 限月が1本なら、以前の「デルタ × bpに直したMove」とPLは同じ(2026-12-22、見本データで機械精度まで一致を確認)。
 - **今日の取引(下段、M78:AB129)**: M:T が入力(黄色、Product・Start・Tenor/End・Code・Notional・Side・Rate・Note。50行)、
   U79に`PosIntradayRisk`(Rate・PV・DV01・Pillar・Trade move・Message)、AB列に行ごとのPL(OISはPV、現物はDV01 × m、
   m = 載せたピラーのBond move − Trade move)。入力の範囲は雛形で消す(`RECEIVE_AREAS`)。
   - 入れる行はどれも約定済みの取引(検討中の取引を分ける状態の列は持たない。2026-12-22、ユーザー指示。PCAでの試算は
     PcaRiskのManualの列でする)。
-- **折りたたみ**: D:K(Moveの内訳)、AE:AR(Fixedの各項目)、BV:HR(計算用)。合計の列は左。下段の枠は折りたたまない列(M:AD)に置く。
+- **今日の先物・オプションの入力欄(下段、2026-12-22、ユーザーと決定)**: 上の表は現物・スワップ(リニア)用で、その下に4つの表を置く。
+  入力(黄色)は雛形で消す(`RECEIVE_AREAS`)。今日約定したものは満期が近いオプションの扱い(ITM/OTM)をせず、どれも同じに扱う。
+  | 表 | 入力 | 結果 |
+  |---|---|---|
+  | 先物(M132:S144) | Contract(空欄 = 期近、B46:C46の`2706`の形)・Lots(+ 買い)・Price・Note | Live(先物の表の50行目)・PL = 枚数 ×(ライブ − 約定値)(1枚 = 額面1億円、百万円)・Delta = 枚数 × 1枚あたりのデルタ |
+  | 先物オプション(M147:AF169) | Code(`JBH7`か`2703`)・C/P・Strike・Lots・Premium (sen)・bp vol・Fut at trade・Note | Expiry・Price vol・bp vol・Delta (lots)・Delta・Gamma・Vega・Theta・Message |
+  | 現物オプション(M172:AG194) | Bond・C/P・Strike・Expiry・Settle(空欄 = 満期の翌営業日)・Face (mn)・Premium (sen)・bp vol・Slide (bp)・Note | Pillar・Price vol・bp vol・Delta・Gamma・Vega・Theta・Message |
+  | スワップション(M197:AF219) | Expiry(`1Y`か日付)・Tail(`10Y`か満期日)・Type(Payer/Receiver/Straddle)・Strike (%)・Notional (mn)・Premium (bp)・Vol (bp)・Fwd at trade (%)・Note | Fwd now・Normal vol・bp vol・Delta・Gamma・Vega・Theta・Message |
+  - ボラはプレミアムか、ボラ(先物・現物オプションは営業日ベースのbp vol(bp/日)、スワップションは営業日ベースのノーマルvol(bp/年))の
+    どちらか一方を入れる(両方・どちらも無い行はMessageに理由)。プレミアムから出すときは約定時の原資産が要る(先物オプションは
+    Fut at trade、現物オプションはSlide(約定時の単利 − 基準日の引け、空欄 = 0)、スワップションはFwd at trade)。
+  - T は取引日から満期までの営業日数(Time decayの数え方。約定の時刻は見ない)。日中にボラが動かないように、約定時の原資産と
+    プレミアムからボラを固定し、グリークスは**今の原資産**(先物のライブ、今のBond slide、ライブのカーブ)でそのボラで計算する。
+  - 換算はそれぞれのシートと同じ: 先物オプションはFutOpt(CTDのdP・CF。bp vol = 価格のvol × F × CF ÷ (|dP| × 100) ÷ √252)、
+    現物オプションはBondOpt(先渡はSetupのレポ、bp vol = 価格のvol × 100 ÷ (√252 × MD))、スワップションはBachelier
+    (価値 = 想定元本 × アニュイティ × 式、プレミアムはフォワードのプレミアム(想定元本のbp)、Payerの買いのデルタが+)。
+    デルタ・ガンマは金利1bpあたり。
+  - **リスクの載せ方**: デルタはPositionの`Trades`(S:T)、ガンマは`Trades gamma`(Z:AA)に足す。先物・先物オプションは7Yの行、
+    現物オプションは原資産の銘柄のピラー、スワップションは原資産のフォワードスワップのピラー別デルタの形で分ける(`PosSwaptionTradeGrid`)。
+    ベガ・セータは各表の合計の行だけ(ベガの格子(AW:BH)はベガのPLに使うので入れない)。
+  - **PL**: 現物・スワップ・先物だけ(PLのまとめのTrades)。オプションのPLは出さない(ユーザー指示。仕組みがややこしいため)。
+  - UDFの出力は折りたたみのIE148・IE173・IE198にスピルし、表には`CHOOSECOLS`で見せる列だけを並べる(W・AB・AEの細い列を避ける)。
+- **折りたたみ**: D:K(Moveの内訳)、AH:AU(Fixedの各項目)、BY:IS(計算用)。合計の列は左。下段の枠は折りたたまない列(M:AG)に置く。
+  W・AB・AEは細い区切りの列なので、下段の新しい表(先物オプション・現物オプション・スワップション)の結果はそこを避けて並べる。
 - **棒(データバー)**: 4〜27行目のリスクの列(Current・Residual・Gamma x move・Trades・Near・Gamma・Carved out・Fixedの各項目・
   Closeの各列)に、プラスは青・マイナスは赤の棒を値のセルにそのまま付ける(2026-12-18、ユーザー指示)。
 - **エラーは隠さない**: ライブ・引け値・日中のUDFがエラーなら、その列もエラーになる。フィードが止まっている間に計算したいときは
@@ -235,7 +261,7 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
 
 ### マーケットの枠(下段 M32:AA76、2026-12-18、ユーザーと決定)
 
-ポジションの下で、マーケットの今の値を見る枠。計算は折りたたみのDY:FK。
+ポジションの下で、マーケットの今の値を見る枠。計算は折りたたみのEB:FN。
 
 - **PCAの差分のグラフ ×2(M33:S61・U33:AA61、2026-12-18、ユーザー指示)**: 分析ブックのPCAシートの「Residual」のグラフと同じ形
   (差分 = 実績 − k本での復元(bp)の棒と、±1σの灰色の破線)。UDFと復元の数式もPCAシートと同じ(`PcaModel`・`PcaResidStd`・
@@ -245,19 +271,19 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
     26本(スワップ20本+国債の代表年限6本を年数の順、`PcaR_Labels`、dataset `"swap_jgb"`)を1回で回す。現物の差分は
     「スワップ・国債の共通の主成分で説明できない、国債側のずれ(ASWの動きを含む)」として読む。主成分を26本で作るので、
     同じWindowでもスワップの差分・σは`Swap`のときと変わる。国債の値が欠ける日はサンプルから外れる(PcaRiskと同じ)。
-  - 現物の今日の実績(FC15:FF22、2つの枠で共有): 代表年限のDBの基準日の引け(`PcaActual(…,"Level",BaseDate,,"swap_jgb")`)+
+  - 現物の今日の実績(FF15:FI22、2つの枠で共有): 代表年限のDBの基準日の引け(`PcaActual(…,"Level",BaseDate,,"swap_jgb")`)+
     同じ種類のカレントのスライド(bp)をそのまま足す(JGB10Y ← 10年カレント。年数での按分はしない、ユーザー指示)。スライドは
     カレントのASWの枠と同じ値で、手で直すときはその Slide override(P67:P72)に入れる(ASWの枠とPCAの両方に効く)。
     単利の差を複利の動きとして使う大体の値(Bond slideと同じ近似)。Changeモードでは現物の実績がスライドそのものになる。
     スライドが無い(ライブ・引けが無い)種類があると、`PcaActual`が「RealTimeに値がない銘柄」のエラーになる(P34に出る)。
   - 枠ごとに選ぶのは Tenors・Window(営業日、初期値 250 と 60)・Mode(Level/Change)・k だけ。標準化は No 固定、推定の最終日は
-    基準日、差分のσの日数は Window と同じ。実績は TradeDate(今日ならライブのスワップ`$BV$4#`と上の現物、過去の日ならDB)。
-  - 表は出さず、数値は折りたたみの DY:FD(テナー・推定・実績・復元・差分・±σ・窓の情報)。テナーの数が20本と26本で変わるので、
+    基準日、差分のσの日数は Window と同じ。実績は TradeDate(今日ならライブのスワップ`$BY$4#`と上の現物、過去の日ならDB)。
+  - 表は出さず、数値は折りたたみの EB:FG(テナー・推定・実績・復元・差分・±σ・窓の情報)。テナーの数が20本と26本で変わるので、
     グラフの系列は名前(`PcaM1_Tenor`・`PcaM1_Resid`・`PcaM1_SUp`・`PcaM1_SDn`、2つ目は`PcaM2_…`、スピルの`ANCHORARRAY`)で渡す。
     `PcaModel`はPC5まで(`TAKE(…,,9)`。kは1〜5)。グラフは非表示のセルも描く設定。
 - **カレントのASW(M64:U73)**: 2Y〜40Yの6行。銘柄コードはフィード(`"jgb"`)から自動で出す。現物は「何bp甘い・強い」で入れる
   (2026-12-18、ユーザー指示):
-  - Slide live = 単利のライブ − 基準日の引け(bp、+ = 甘い。Bond slideの表 CK:CP と同じ値)。Slide override(黄色)に入れればそちらを使う。
+  - Slide live = 単利のライブ − 基準日の引け(bp、+ = 甘い。Bond slideの表 CN:CS と同じ値)。Slide override(黄色)に入れればそちらを使う。
   - Bond simple = 基準日の引けの単利 + スライド。スワップはマーケットの値を正とするので上書きしない。
   - ASW = 現物の複利 − MMS(`PosAswRates`、定義は朝バッチの`asw_quotes`と同じ。MMSのPA/SAはN65で選ぶ)。
     Close = 基準日のDBの`asw_quotes`(`PosCloseAsw`)、Diff = 今 − Close(bp)。
@@ -267,7 +293,7 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
   (分析ブックの`FwdLive`と同じ取引)、Close = 同じ取引を基準日のカーブ(`CloseCurve`)で評価した値(`PosForwardRates`)。
   Diff = 今 − Close(bp)は1日分のロールダウンを含まない。
 
-### ベガとベガのPL(AT:BE、2026-11-09・11-10・11-13、ユーザーと決定)
+### ベガとベガのPL(AW:BH、2026-11-09・11-10・11-13、ユーザーと決定)
 
 - **格子**: 満期17本(1W・2W・1M・3M・6M・9M・1Y・2Y・3Y・4Y・5Y・7Y・10Y・15Y・20Y・25Y・30Y)× 原資産11本(6M・1Y・2Y・3Y・
   4Y・5Y・7Y・10Y・15Y・20Y・30Y)。**スワップション(会社の値)とボンド(現物オプション・国債先物オプション、こちらで計算)の
@@ -283,7 +309,7 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
 - **33〜49行目 Vol move (bp)**: `ライブのvol × 掛け目(今日) − 基準日の引けのvol × 掛け目(基準日)`。どちらのvolも
   TraditionのATMストラドルのプレミアムから`engine/common/option/swaption/convert.py`で換算した営業日ベースのノーマルvol(ライブはフィードの
   σ√T(`"vol_stdev"`)を`SwaptionVolRows`がTime decayの日数で割った値、引けはMarketの`PosCloseVols`)で、掛け目 √(営業日数/252) × √(365/暦日数)
-  (`PosVolCalendarFactor`。ライブはこのシートのDP、引けはMarketのS5)で**暦日ベース**に直してから差を取る。会社のベガが暦日の年率の
+  (`PosVolCalendarFactor`。ライブはこのシートのDS、引けはMarketのS5)で**暦日ベース**に直してから差を取る。会社のベガが暦日の年率の
   volで微分した値のため(2026-11-10、ユーザー指示)。1W・2Wの行は1Mの行の値を使う(市場のボラが無いので1Mを延ばす)。原資産6Mの列は
   同じ満期の1Yの値を使う(LSEGのどのブローカーにも原資産6Mのクオートが無い。2026-11-13に確認し、ユーザーと決定)。どちらかが空欄なら空欄、
   フィードが止まればエラー。上書きの列は作らない(セルごとの普通の数式なので、手で値に書き換えればPL・まとめたグリッドもその値で動く)。
@@ -317,7 +343,7 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
   (PLにはスワップションのvolの動きだけが入る)。
 - **置き場所**: BondOpt・FutOptの ED4 に`PosBondVegaGrid`(銘柄 = 原資産の銘柄・CTD、満期、ベガ。満期が近い行は空欄にして渡す。
   先物オプションの利回りのbp volのベガは FutOpt の AG 列)、RiskのAA33でその和をボンドのベガ、B33でスワップション(O33)との和を合計のベガにする。
-  Positionのベガの表(AT:BE、4〜20行目)は合計で、111行目〜にスワップション、131行目〜にボンドの内訳の格子(各19行目が合計)。
+  Positionのベガの表(AW:BH、4〜20行目)は合計で、111行目〜にスワップション、131行目〜にボンドの内訳の格子(各19行目が合計)。
 
 ### ASW held(2026-11-23、ユーザーと決定)
 
@@ -325,7 +351,7 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
   `delta_derivative_base`(B24)を百万円/bpで、テナー名でピラーに合わせる(IRシートのCH、RiskのK)。`rate_base`はASWの水準(小数、0.0016 = 16bp)で、使わない。
 - 符号はシートのデルタと同じで、正ならボンドが正・スワップが負のリスク(−7.77 = 現物を買ってスワップをPayするASWのロング)。
 - ボンド・スワップ・ASW heldの3つが引けで持っているリスク(ユーザー指示)。ASW heldはCloseのBond・Swapには入れず、
-  Close(BP)とFixedのASW(AE・AG)の別の列に置く。Fixedでは手入力の切り出し(AF)と合わせて、ボンドに+・スワップに−の脚として合計に入る。
+  Close(BS)とFixedのASW(AH・AJ)の別の列に置く。Fixedでは手入力の切り出し(AI)と合わせて、ボンドに+・スワップに−の脚として合計に入る。
   ガンマは入れない。
 - チェック: SetupのD24:F24で「生シートの合計」と「表の合計」の差(グリッドに無いテナーの行があると0にならない)。
 
@@ -334,7 +360,7 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
 - TIBORのポジションはOISとの差分(DTIBOR − TONAのベーシス、DO spread)で管理する(ユーザー指示)。会社のデルタは**DO spreadの1bp**
   (OISの分は含まない。2026-12-09、ユーザー確認)。Raw_IRのdataset `CURVE.JPY.DTIBOR.1M`・`.3M`・`.6M`(SetupのI22:I24、黄色)の、
   OISと同じリスクの列(SetupのB12 `delta_derivative_base`)を百万円/bpで、テナー名でピラーに合わせる(IRシートのCI:CK、RiskのL:N)。符号は会社のファイルのまま。
-- PositionではFixedの中(AP:AR)とClose(BQ:BS)に置く。Fixed・CloseのBond・Swapの合計には入れない(2026-12-17、ユーザー指示)。ガンマは入れない。
+- PositionではFixedの中(AS:AU)とClose(BT:BV)に置く。Fixed・CloseのBond・Swapの合計には入れない(2026-12-17、ユーザー指示)。ガンマは入れない。
 - **PL**: DOのデルタ × DO move。DO move = ライブ(フィードの`do_1m`・`do_3m`・`do_6m`、Traditionの`JPYSB{n}DTO{t}S=TRDT`のミッド)−
   基準日の引け(Marketの`PosCloseDoSpreads`、DBの`do_spreads`)。1年未満のテナーはMoveを補わない(空欄、PLは0。ユーザー指示)。
 - チェック: SetupのK22:M24で「生シートの合計」と「表の合計」の差(グリッドに無いテナーの行があると0にならない)。
@@ -403,11 +429,11 @@ AE デルタ・AF ガンマ(X + Z)のバケットごとの合計(区分はボン
 - **TIBOR DO(AK:AT)**: 1M・3M・6Mのデルタ・Move・PL。1年未満のMoveは空欄(PLは0)。
 - **ベガ(34行目〜)**: 左(C:N)に格子、右(V:AG)にバケットごとの合計。34行目〜 合計のベガ(スワップション + ボンド)、56行目〜 ベガのPL、
   78行目〜 引けから今までのvolの動き(2026-12-22、ユーザー指示で単位を2つ): 左(C:N)= 暦日ベースのnormal vol(会社のベガと同じ基準。
-  PositionのVol move)、右(V:AG)= 営業日ベース(252日)のbp vol(ライブ・引けとも換算した元の値。PositionのDJのライブ − Marketの
+  PositionのVol move)、右(V:AG)= 営業日ベース(252日)のbp vol(ライブ・引けとも換算した元の値。PositionのDMのライブ − Marketの
   `PosCloseVols`)。右の格子は行・列の位置(ROW()・COLUMN())でPositionの満期・原資産とMarketの格子を引くので、格子を動かすときは式も直す。
-  1W・2Wは1M、原資産6Mは1Yを使うのは左と同じ。元はPositionのAT:BE、バケットの区切りはSetupの表。
+  1W・2Wは1M、原資産6Mは1Yを使うのは左と同じ。元はPositionのAW:BH、バケットの区切りはSetupの表。
 - **PLのまとめ(AK34:AN45、2026-12-22、ユーザーと決定)**: 行 = Delta・Gamma・Vega・Theta (ex near)・Near expiry・TIBOR DO・Total、
-  列 = Bond・Swap・Total(DOはTotalだけ)。PositionのPLの合計(B42)を並べ、差(Difference)が0になることを見る。
+  列 = Bond・Swap・Total(DOはTotalだけ)。PositionのPLの合計から今日の取引(Trades)を除いた値(B43 − B42)を並べ、差(Difference)が0になることを見る。
   - Delta・Gamma: 上の表のQ・R、AH・AIの合計(満期が近いものを除く)。ASWは1行にせず、ボンドの脚はBond、スワップの脚はSwapのDeltaに入る。
   - Vega: ボンド = Riskのボンドのベガの格子(AA33)、スワップ = スワップションの格子(O33)に、PositionのVol move(AU33:BE49)を掛けた和。
     合計はPositionのベガのPL(合計の格子で計算)と同じ。
@@ -416,9 +442,9 @@ AE デルタ・AF ガンマ(X + Z)のバケットごとの合計(区分はボン
     満期が近いもののセータ = RiskのA54の表のTheta (day) × 基準日からの営業日数(Kindが`Swap`ならスワップ、それ以外はボンド)。
   - Delta・Gamma・Thetaの合計の分け方を変えただけなので、Totalは前と同じ(Positionの合計と一致する)。
   - 入っていないもの(AK45に注記): 現物・スワップのキャリー・ロールダウン、今日の取引。
-- **満期が近いオプションの一覧(AK46〜、2026-12-22、ユーザーと決定)**: PositionのBG33:BS74の一覧を1本1行で引く(40本まで、AK47に
+- **満期が近いオプションの一覧(AK46〜、2026-12-22、ユーザーと決定)**: PositionのBJ33:BV74の一覧を1本1行で引く(40本まで、AK47に
   Positionの状態の文)。列 = Option・Kind(Bond/Swap。先物オプションはBond)・Ex. delta・ITM close・ITM move・ITM now(bp)・
-  Used(ITM/OTM。選ぶのはPositionのBO列)・Delta(採用したデルタ)・PL (intrinsic)・Theta(RiskのA54の表のTheta (day) × 営業日数)・
+  Used(ITM/OTM。選ぶのはPositionのBR列)・Delta(採用したデルタ)・PL (intrinsic)・Theta(RiskのA54の表のTheta (day) × 営業日数)・
   PL total。89行目・90行目にBond・Swapの合計(ThetaはRiskの表の全行から。PLのまとめのNear expiry・Thetaが読む)。
 - **PCAのリスク(AV2:BB9)**: PcaRiskシートの表(D4:J9)。リスクだけ千円に直す。PcaRiskのManual(手で足したデルタ)は含まない。
 - ライブの読み込みはPositionにあるので、Positionで計算してから見る(Shift+F9は開いているシートしか計算しない。Reportを開いてF9)。
@@ -677,6 +703,9 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
 |---|---|
 | `PosIntradayRisk` | 行ごとの [Rate, PV, DV01, Pillar, Trade move, Message]。エラーの行はMessageに理由を出し、他の行は続ける |
 | `PosIntradayGrid` | ピラーごとの [Delta Swap, Delta Bond](全部の行の合計。エラーの行は足さない) |
+| `PosFutOptTradeRisk` | 今日の先物オプションの行ごとの [Underlying, Expiry, T, Price vol (%), bp vol, Delta (lots), Delta (mn/bp), Gamma (mn/bp2), Vega (mn/bp vol), Theta (mn/bd), Message](`engine/position/option_trades.py`) |
+| `PosBondOptTradeRisk` | 今日の現物オプションの行ごとの [Pillar, Close yield, Trade yield, Now yield, Fwd clean, Fwd MD, T, Price vol (%), bp vol, Delta, Gamma, Vega, Theta, Message] |
+| `PosSwaptionTradeRisk` / `PosSwaptionTradeGrid` | 今日のスワップションの行ごとの [Expiry date, Start, Fwd now (%), Days, Normal vol, bp vol, Delta, Gamma, Vega, Theta, Message] / ピラーごとの [Delta, Gamma] |
 | `PosForwardSpotDeltas` | Fwd nY1Yのリスクのピラーごとの [想定元本, スポット換算のデルタ](今のシートでは使っていない) |
 | `PosCloseRates` | DBのその日の引け値(ピラーの並びの縦1列) |
 | `PosCloseDoSpreads` | DBのその日のDO spread(行 = ピラー、列 = 1M・3M・6M。1年未満は空欄)。DO moveの基準 |
@@ -726,7 +755,7 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
 
 満期の直前のオプションは、ストライクをまたぐかどうかで結果がほぼ決まり(行使されれば額面分の現物・先物・スワップ、
 されなければ0)、デルタ・ガンマは段差のようになって意味がない。そこで満期が近いものは、Closeには引けのデルタ・ガンマのまま入れ
-(分解する前の合計)、その分を`Near in close`(BL:BO)に並べて見せる。Current・PLではその分を引き、代わりにPositionの`Near`(U:V)に、
+(分解する前の合計)、その分を`Near in close`(BO:BR)に並べて見せる。Current・PLではその分を引き、代わりにPositionの`Near`(U:V)に、
 ストライクをまたいだかどうかだけで決めたデルタを足す(2026-12-14・12-17・12-21、ユーザー指示)。
 
 - **範囲**: 満期(現物オプションは行使日、先物オプションは取引最終日)が取引日以後で、取引日の N 営業日後以前
@@ -742,30 +771,30 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
 - **計算シートが渡すもの**: 各計算シートのCI6の表(RiskのA54に縦に並ぶ。上の「裏の計算の層」): Kind(Bond/Swap)・ITM sign・
   Dist. close(ストライクまでの距離、bp)・Exercise delta(行使されたときのデルタ、百万円/bp)・Theta・Intrinsic close と、
   ピラーごとの行使されたときのデルタ。
-- **一覧(PositionのBG32:BS74、2026-12-21、ユーザーと決定)**: 満期が近い行を1本1行で、Closeの枠の下に並べる(40本まで。Riskの
+- **一覧(PositionのBJ32:BV74、2026-12-21、ユーザーと決定)**: 満期が近い行を1本1行で、Closeの枠の下に並べる(40本まで。Riskの
   A54の表の順)。グリークスは計算し直さず、各シートの値を引くだけ。
 
   | 列 | 中身 |
   |---|---|
-  | BG `Option` | 銘柄(スワップションはID)・C/P(スワップションはP/R)・ストライク・満期。先物オプションは名前のまま |
-  | BJ `Ex. delta` | 行使されたときのデルタ(百万円/bp、売買の符号込み) |
-  | BK `ITM close`・BL `ITM move`・BM `ITM now` | 引けでITMだった幅・ITMの側へ動いた幅・今ITMの幅(bp、+ = ITM)。BM = BK + BL |
-  | BN `Auto` | 今ITMの幅が正なら`ITM`、それ以外は`OTM`(ストライクちょうどはOTM) |
-  | BO `Choice`(黄色) | 手の選択。空欄 = 自動。プルダウンは`ITM <オプション名>`・`OTM <オプション名>` |
-  | BQ `Used` | 使う判定 = 選択があればそれ、無ければAuto |
-  | BR `Delta` | Usedが`ITM`なら Ex. delta、`OTM`なら0 |
-  | BS `PL (mn)` | Ex. delta ×(今ITMの幅の正の部分 − 引けでITMだった幅の正の部分)× 向き |
+  | BJ `Option` | 銘柄(スワップションはID)・C/P(スワップションはP/R)・ストライク・満期。先物オプションは名前のまま |
+  | BM `Ex. delta` | 行使されたときのデルタ(百万円/bp、売買の符号込み) |
+  | BN `ITM close`・BO `ITM move`・BP `ITM now` | 引けでITMだった幅・ITMの側へ動いた幅・今ITMの幅(bp、+ = ITM)。BM = BK + BL |
+  | BQ `Auto` | 今ITMの幅が正なら`ITM`、それ以外は`OTM`(ストライクちょうどはOTM) |
+  | BR `Choice`(黄色) | 手の選択。空欄 = 自動。プルダウンは`ITM <オプション名>`・`OTM <オプション名>` |
+  | BT `Used` | 使う判定 = 選択があればそれ、無ければAuto |
+  | BU `Delta` | Usedが`ITM`なら Ex. delta、`OTM`なら0 |
+  | BV `PL (mn)` | Ex. delta ×(今ITMの幅の正の部分 − 引けでITMだった幅の正の部分)× 向き |
 
   - Move = Σ ピラーごとの行使されたときのデルタ × そのピラーのMove ÷ Exercise delta(現物オプションは Bond move、先物オプションはその限月の銭を
-    1枚あたりのデルタでbpに直した値、スワップションは Swap move)。ピラーごとのデルタは折りたたみのGD:HR(列 = オプション)。
+    1枚あたりのデルタでbpに直した値、スワップションは Swap move)。ピラーごとのデルタは折りたたみのGG:HU(列 = オプション)。
   - 脚はどれもコールかプットの1本なので、ストラドル等は脚ごとに判定され、ITMの側の脚だけが残る。
   - **選択はオプション名で効く**: 文字列に名前が入っているので、ファイルの貼り直しで行がずれても別のオプションには効かない(選んだ行と
-    違う行にあってもよい)。名前の一致するオプションが一覧に無い選択は効かず、取り消し線と、状態(BG33・A30)の`choice(s) not in the list`で
+    違う行にあってもよい)。名前の一致するオプションが一覧に無い選択は効かず、取り消し線と、状態(BJ33・A30)の`choice(s) not in the list`で
     知らせる。同じ名前の行(同じ銘柄・ストライク・満期の買いと売り等)には、まとめて効く。同じオプションにITMとOTMの両方を選ぶと`#N/A`にする(黙って片方を使わない)。
   - 自動と違う判定を選んだ行は赤い背景。選択の欄はポジションの名前が入るので、雛形では消す(`RECEIVE_AREAS`)。
 - **選択が効くのはデルタだけ**(U:V → Current)。PLはいつも相場で決まり、選択では変わらない(ユーザー決定)。
 - **デルタ(U:V)**: Usedが`ITM`の行の、ピラーごとの行使されたときのデルタの和。ガンマは0。
-- **PL(U29:V29)**: 一覧のBSの和。行使されたときのデルタ × ITMの側で動いた幅だけで、引けのデルタ・ガンマは使わない(本源的価値の差と同じ。
+- **PL(U29:V29)**: 一覧のBVの和。行使されたときのデルタ × ITMの側で動いた幅だけで、引けのデルタ・ガンマは使わない(本源的価値の差と同じ。
   単価で計算し直さない線形の近似で、満期が近いので差は凸性の分だけ)。セータはPLのまとめのThetaに入る(ニアかどうかで分けない)。
   - セータは基準日の1営業日分 × 営業日数で追う。現物・先物オプションのセータは、満期まで1営業日以内なら残りの時間価値の全部
     (`pricer.py`)。会社の値を使うスワップションが満期直前にどう出るかは未確認(引けで微分した値なら、残り1営業日のATMで
