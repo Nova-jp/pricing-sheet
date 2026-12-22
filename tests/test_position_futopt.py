@@ -75,9 +75,9 @@ class FutOptTest(unittest.TestCase):
         self.assertEqual(r[COL["Contract"]], "2026-12")
         self.assertEqual(r[COL["Futures"]], FUT)
         self.assertAlmostEqual(r[COL["Premium"]], 0.723519, places=9)
-        self.assertTrue(0 < r[COL["Delta"]] < 1)
-        self.assertGreater(r[COL["Gamma"]], 0)
-        self.assertLess(r[COL["Theta"]], 0)
+        self.assertTrue(0 < r[COL["Price delta"]] < 1)
+        self.assertGreater(r[COL["Price gamma"]], 0)
+        self.assertLess(r[COL["Theta (1bd)"]], 0)
         self.assertIn(r[COL["CTD"]], ("JB375", "JB380"))
         self.assertEqual(rows[2][COL["CTD"]], r[COL["CTD"]])
         self.assertIn("Expired", rows[3][COL["Message"]])
@@ -88,10 +88,10 @@ class FutOptTest(unittest.TestCase):
         # シートのガンマ(価格のガンマだけ)× Move² = 枚数 × 価格のガンマ × 先物の動き²(百万円。二重に足すものが無い)
         lots, move_yen = 20, 0.5
         per_lot = r[COL["dP"]] / r[COL["CF"]]
-        gamma = lots * fo.LOT_FACE * r[COL["Gamma"]] / r[COL["CF"]] ** 2 * r[COL["dP"]] ** 2 / 100
-        self.assertAlmostEqual(gamma * (move_yen / per_lot) ** 2, lots * r[COL["Gamma"]] * move_yen ** 2)
+        gamma = lots * fo.LOT_FACE * r[COL["Price gamma"]] / r[COL["CF"]] ** 2 * r[COL["dP"]] ** 2 / 100
+        self.assertAlmostEqual(gamma * (move_yen / per_lot) ** 2, lots * r[COL["Price gamma"]] * move_yen ** 2)
         # シートの換算: コールのロングは金利が上がると損(デルタがマイナス)
-        e = 20 * fo.LOT_FACE * r[COL["Delta"]] / r[COL["CF"]]
+        e = 20 * fo.LOT_FACE * r[COL["Price delta"]] / r[COL["CF"]]
         self.assertLess(e * r[COL["dP"]] / 100, 0)
 
     def test_monthly_option_uses_the_quarterly_futures(self):
@@ -111,7 +111,7 @@ class FutOptTest(unittest.TestCase):
             cont = fo.risk_rows(self.store, ["債先2612C127.50"], [EXPIRY], [0.723519], BASE, REPO)[0]
             daily = fo.risk_rows(self.store, ["債先2612C127.50"], [EXPIRY], [0.723519], BASE, REPO, "Daily")[0]
         self.assertEqual(daily[COL["T"]], cont[COL["T"]])
-        self.assertEqual(daily[COL["Vol (%)"]], cont[COL["Vol (%)"]])
+        self.assertEqual(daily[COL["Price vol (%)"]], cont[COL["Price vol (%)"]])
 
     def test_missing_settle_and_repo(self):
         with self.store:
@@ -119,7 +119,7 @@ class FutOptTest(unittest.TestCase):
                                 [0.8, 0.723519], BASE, None)
         self.assertIn("清算値", rows[0][-1])
         self.assertIn("レポ", rows[1][-1])
-        self.assertNotEqual(rows[1][COL["Delta"]], "")  # グリークスまでは出す
+        self.assertNotEqual(rows[1][COL["Price delta"]], "")  # グリークスまでは出す
 
     def test_udf_header_and_row_count(self):
         with mock.patch.object(udf_common, "_historical_store", lambda: self.store), \

@@ -36,7 +36,7 @@ FutOpt!A1 : "JGB futures options (auto calc)"
 FutOpt!D1 : "Calculated"
 FutOpt!E1 = NOW()
 FutOpt!A2 : "Yellow = input. Option month: any date in the month (monthly; Jan/Feb options are on the Mar futures). Code = JB + month code (F G H J K M N Q U V X Z) + last digit of the year, C/P = call/put. Futures used = override (yellow) if entered, else the last trade (LSEG CF_LAST); purple = override. A Bid/Ask premium can be typed over its formula: the premium and its bp vol turn purple with a dotted box (restore: copy the formula from the row above, Ctrl+D). Center strike: blank = the previous settle rounded to 0.25 (fixed intraday: the strikes do not move with the futures), 15 strikes each side (0.25 steps). Quotes = LSEG RtGet (OSE), recalculated whenever a quote arrives (open in a separate Excel instance: auto calc). Each Bid/Ask set = quoted premium and its bp vol (from the inside: bp vol, premium, size) (bp/business day = Black price vol x Fwd clean / DD / sqrt(252)); bp vol columns are heat-mapped per column (red = high, blue = low: red bid = rich bid, blue ask = cheap offer). Last trade today (both ends, from the inside: Last, bp Last, Futures, Time) = today's last trade from LSEG tick history (since the previous night session; blank = no trade today, or Control Trade ticks = Off), the last futures trade at or before it and the bp vol at that futures price (read again only when the volume changes). CTD = net basis min on the previous close (fixed intraday), Fwd clean = futures x CF, DD = DD of the CTD from the risk start (expiry + 1 business day: the futures are treated as the CTD bond held from then, the same axis as the cash options), at the forward yield from the futures delivery date. Price vols, RICs, volume/OI and the trade lookups are grouped on the right. Trades (rows 5-7): code (e.g. JBH7), C/P, strike, Buy/Sell, lots; premium = override or the Mid; greeks at the implied price vol (the board's CTD/DD convention: CTD on the previous close, override by code; DD from expiry + 1 business day). Hedge (lots) = futures to trade to flatten the delta (+ = buy). Last trade = today's last trade from LSEG tick history (Control Trade ticks) and its bp vol at the last futures trade at or before that time. Option premiums (Bid/Ask, Last, trade premium and override) are in sen (yen x 100; LSEG quotes are in yen)."
-FutOpt!A3 : "Trades (greeks at entry, up to 3 rows. Premium in sen. Delta % per option; Hedge = futures lots; greeks x lots (1 lot = 100mn face), mn JPY; + = long risk)"
+FutOpt!A3 : "Trades (greeks at entry, up to 3 rows. Premium in sen. Hedge = futures lots; greeks x lots (1 lot = 100mn face), mn JPY; + = long risk)"
 FutOpt!FF3 : "Trade rows calc"
 FutOpt!A4 : "Code"
 FutOpt!B4 : "C/P"
@@ -46,7 +46,7 @@ FutOpt!E4 : "Lots"
 FutOpt!F4 : "Premium override (sen)"
 FutOpt!G4 : "Premium (sen)"
 FutOpt!H4 : "bp vol"
-FutOpt!I4 : "Delta (%)"
+FutOpt!I4 : "Price vol (%)"
 FutOpt!J4 : "Hedge (lots)"
 FutOpt!K4 : "Delta (mn JPY/bp)"
 FutOpt!L4 : "Gamma (mn JPY/bp^2)"
@@ -91,8 +91,8 @@ FutOpt!FZ4 : "Fwd yield (%)"
 FutOpt!GA4 : "DD"
 FutOpt!GB4 : "MD"
 FutOpt!GC4 : "Price vol (%)"
-FutOpt!GD4 : "Delta"
-FutOpt!GE4 : "Gamma"
+FutOpt!GD4 : "Price delta"
+FutOpt!GE4 : "Price gamma"
 FutOpt!GF4 : "Vega (price vol 1%)"
 FutOpt!GG4 : "Theta (1bd)"
 FutOpt!GH4 : "Bus days"
@@ -106,7 +106,7 @@ FutOpt!GP4 : "Trade message"
 FutOpt!GQ4 : "Signed lots"
 FutOpt!G5:G7 = IF($A5="","",IF(ISNUMBER($F5),$F5,FN5*100))
 FutOpt!H5:H7 = IF($A5="","",$AA5*$V5*$Y5/$Z5/SQRT(252))
-FutOpt!I5:I7 = IF($A5="","",GD5*100)
+FutOpt!I5:I7 = IF($A5="","",$AA5)
 FutOpt!J5:J7 = IF($A5="","",-GD5*GQ5)
 FutOpt!K5:K7 = IF($A5="","",-GD5*$Z5/$Y5*GQ5/100)
 FutOpt!L5:L7 = IF($A5="","",GE5*($Z5/$Y5/100)^2*GQ5)

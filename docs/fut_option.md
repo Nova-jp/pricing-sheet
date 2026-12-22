@@ -111,11 +111,13 @@ OTMなら0、ガンマ・ベガ・セータは0。Messageに`Expiry day`)、Bus 
   Notional(億円)と同じ数)。デルタ・ガンマは先物の価格について(Δ・Γ)、CTDの利回りへは DD / CF で直す(先物 = CTD / CF。
   CTDのコンベクシティは入れない)。
 - **グリークスは百万円単位のデルタ・ガンマ・ベガ・セータ、枚数はデルタ(Hedge)だけ**(ユーザー指示 2026-12-22。
-  Gamma (lots/bp)はやめた。オプション1枚あたりのDelta (%)は残す)。列は I Delta (%)・J Hedge・K〜N グリークス・P PV
-  (8行目が合計。Delta (%)は合計しない)。
+  Gamma (lots/bp)はやめた)。列は I Price vol (%)・J Hedge・K〜N グリークス・P PV(8行目が合計。Price volは合計しない)。
+  オプション1枚あたりのDelta (%)は、デルタは金利1bpあたりだけを見せる決まり(`docs/decisions.md`の「デルタ・グリークスは
+  金利1bpあたり」)でやめ、その場所に価格ボラ(AAと同じ値)を出す(2026-12-22、ユーザー指示)。計算用の表の単価あたりの値は
+  GD `Price delta`・GE `Price gamma`。
   | 列 | 式 |
   |---|---|
-  | Delta (%) | Δ × 100(オプション1枚あたり。符号はコール+・プット−) |
+  | Price vol (%) | 約定の価格から逆算した価格ボラ(AA列と同じ) |
   | Hedge (lots) | −Δ × n(デルタを消すのに売買する先物の枚数。+ = 買い) |
   | Delta (mn JPY/bp) | −Δ × DD / CF × n / 100(BondOptionの`OPT_DELTA_MN`のDDを DD / CF にしたもの) |
   | Gamma (mn JPY/bp^2) | Γ × (DD / CF / 100)² × n(`OPT_GAMMA_MN`と同じ形) |

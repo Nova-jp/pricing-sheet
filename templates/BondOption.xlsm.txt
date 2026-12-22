@@ -90,7 +90,7 @@ Option!R6 : "Forward"
 Option!T6 : "Strike"
 Option!W6 : "Vol (override -> used)"
 Option!AF6 : "Premium"
-Option!AK6 : "Greeks (Delta %: per option; others: x notional, mn JPY)"
+Option!AK6 : "Greeks (x notional, mn JPY; delta / gamma per spot bp)"
 Option!AP6 : "Details"
 Option!BL6 : "Calc (table UDFs)"
 Option!CO6 : "Live swaption (feed: Tradition ATM straddle premium -> business-day normal vol)"
@@ -130,11 +130,10 @@ Option!AG7 : "Premium (JPY)"
 Option!AH7 : "Strike + premium"
 Option!AI7 : "Quote text"
 Option!AJ7 : "Message"
-Option!AK7 : "Delta (%)"
-Option!AL7 : "Delta (mn JPY/spot bp)"
-Option!AM7 : "Gamma (mn JPY/spot bp^2)"
-Option!AN7 : "Vega (mn JPY/normal vol bp)"
-Option!AO7 : "Theta (mn JPY/bd)"
+Option!AK7 : "Delta (mn JPY/spot bp)"
+Option!AL7 : "Gamma (mn JPY/spot bp^2)"
+Option!AM7 : "Vega (mn JPY/normal vol bp)"
+Option!AN7 : "Theta (mn JPY/bd)"
 Option!AP7 : "Coupon (%)"
 Option!AQ7 : "Maturity"
 Option!AR7 : "Close yield (%)"
@@ -164,8 +163,8 @@ Option!BR7 : "ITMBW strike"
 Option!BS7 : "Message"
 Option!BT7 : "Premium (JPY/100)"
 Option!BU7 : "Message"
-Option!BV7 : "Delta"
-Option!BW7 : "Gamma"
+Option!BV7 : "Price delta"
+Option!BW7 : "Price gamma"
 Option!BX7 : "Vega (price vol 1%)"
 Option!BY7 : "Theta (1bd)"
 Option!BZ7 : "Message"
@@ -203,11 +202,10 @@ Option!AG8:AG107 = IF(OR($B8="",$F8=""),"",$AF8*$F8*10000)
 Option!AH8:AH107 = IF($B8="","",$U8+$AF8/100)
 Option!AI8:AI107 = IF($B8="","",IFERROR(TEXTJOIN(" ",TRUE,$C8,$B8,TEXT($D8,"yyyy-mm-dd"),TEXT(ROUND(N($G8),1),"+0.0;-0.0;0"),TEXT($AE8,"0.0")&"%",TEXT($AF8,"0.0")&"c"),""))
 Option!AJ8:AJ107 = IF($B8="","",TEXTJOIN(" / ",TRUE,IF(ISTEXT($K8),$K8,""),IF(LEFT($T8,5)="Error",$T8,""),$BP8,$BS8,$BU8,$CG8,$BZ8))
-Option!AK8:AK107 = IF($B8="","",IF($BV8="",NA(),$BV8*100))
-Option!AL8:AL107 = IF(OR($B8="",$F8=""),"",IF($BV8="",NA(),OPT_DELTA_MN($BV8,$BC8,$F8)))
-Option!AM8:AM107 = IF(OR($B8="",$F8=""),"",IF($BW8="",NA(),OPT_GAMMA_MN($BW8,$BC8,$F8)))
-Option!AN8:AN107 = IF(OR($B8="",$F8=""),"",IF($BX8="",NA(),OPT_VEGA_MN($BX8,$BD8,$F8)))
-Option!AO8:AO107 = IF(OR($B8="",$F8=""),"",IF($BY8="",NA(),$BY8*$F8))
+Option!AK8:AK107 = IF(OR($B8="",$F8=""),"",IF($BV8="",NA(),OPT_DELTA_MN($BV8,$BC8,$F8)))
+Option!AL8:AL107 = IF(OR($B8="",$F8=""),"",IF($BW8="",NA(),OPT_GAMMA_MN($BW8,$BC8,$F8)))
+Option!AM8:AM107 = IF(OR($B8="",$F8=""),"",IF($BX8="",NA(),OPT_VEGA_MN($BX8,$BD8,$F8)))
+Option!AN8:AN107 = IF(OR($B8="",$F8=""),"",IF($BY8="",NA(),$BY8*$F8))
 Option!AP8:AP107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,2)))
 Option!AQ8:AQ107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,3)))
 Option!AR8:AR107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,4)))
@@ -343,7 +341,7 @@ RangeFwd!Z6 : "Vol (override -> used)"
 RangeFwd!AC6 : "Call vol (override -> used)"
 RangeFwd!AI6 : "Put vol (override -> used)"
 RangeFwd!AO6 : "Premium"
-RangeFwd!AU6 : "Greeks of long put + short call (Delta %: per option; others: x notional, mn JPY)"
+RangeFwd!AU6 : "Greeks of long put + short call (x notional, mn JPY; delta / gamma per spot bp)"
 RangeFwd!AZ6 : "Details"
 RangeFwd!BV6 : "Calc (table UDFs)"
 RangeFwd!A7 : "Client"
@@ -392,11 +390,10 @@ RangeFwd!AQ7 : "Net received (sen, call - put)"
 RangeFwd!AR7 : "Net received (JPY)"
 RangeFwd!AS7 : "Quote text"
 RangeFwd!AT7 : "Message"
-RangeFwd!AU7 : "Delta (%)"
-RangeFwd!AV7 : "Delta (mn JPY/spot bp)"
-RangeFwd!AW7 : "Gamma (mn JPY/spot bp^2)"
-RangeFwd!AX7 : "Vega (mn JPY/normal vol bp)"
-RangeFwd!AY7 : "Theta (mn JPY/bd)"
+RangeFwd!AU7 : "Delta (mn JPY/spot bp)"
+RangeFwd!AV7 : "Gamma (mn JPY/spot bp^2)"
+RangeFwd!AW7 : "Vega (mn JPY/normal vol bp)"
+RangeFwd!AX7 : "Theta (mn JPY/bd)"
 RangeFwd!AZ7 : "Coupon (%)"
 RangeFwd!BA7 : "Maturity"
 RangeFwd!BB7 : "Close yield (%)"
@@ -428,13 +425,13 @@ RangeFwd!CD7 : "Call premium (JPY/100)"
 RangeFwd!CE7 : "Message"
 RangeFwd!CF7 : "Put premium (JPY/100)"
 RangeFwd!CG7 : "Message"
-RangeFwd!CH7 : "Call delta"
-RangeFwd!CI7 : "Call gamma"
+RangeFwd!CH7 : "Call price delta"
+RangeFwd!CI7 : "Call price gamma"
 RangeFwd!CJ7 : "Call vega (price vol 1%)"
 RangeFwd!CK7 : "Call theta (1bd)"
 RangeFwd!CL7 : "Message"
-RangeFwd!CM7 : "Put delta"
-RangeFwd!CN7 : "Put gamma"
+RangeFwd!CM7 : "Put price delta"
+RangeFwd!CN7 : "Put price gamma"
 RangeFwd!CO7 : "Put vega (price vol 1%)"
 RangeFwd!CP7 : "Put theta (1bd)"
 RangeFwd!CQ7 : "Message"
@@ -475,11 +472,10 @@ RangeFwd!AP8:AP107 = IF($B8="","",IF($CF8="",NA(),$CF8*100))
 RangeFwd!AQ8:AQ107 = IF($B8="","",$AO8-$AP8)
 RangeFwd!AR8:AR107 = IF(OR($B8="",$E8=""),"",$AQ8*$E8*10000)
 RangeFwd!AT8:AT107 = IF($B8="","",TEXTJOIN(" / ",TRUE,IF(ISTEXT($J8),$J8,""),IF(LEFT($U8,5)="Error",$U8,""),IF(AND(ISNUMBER($V8),ISNUMBER($X8)),IF($X8>=$V8,"Warning: put strike >= call strike",""),""),$BZ8,$CC8,$CE8,$CG8,$CX8,$CL8,$CQ8))
-RangeFwd!AU8:AU107 = IF($B8="","",IF(OR($CH8="",$CM8=""),NA(),($CM8-$CH8)*100))
-RangeFwd!AV8:AV107 = IF(OR($B8="",$E8=""),"",IF(OR($CH8="",$CM8=""),NA(),OPT_DELTA_MN($CM8-$CH8,$BL8,$E8)))
-RangeFwd!AW8:AW107 = IF(OR($B8="",$E8=""),"",IF(OR($CI8="",$CN8=""),NA(),OPT_GAMMA_MN($CN8-$CI8,$BL8,$E8)))
-RangeFwd!AX8:AX107 = IF(OR($B8="",$E8=""),"",IF(OR($CJ8="",$CO8=""),NA(),OPT_VEGA_MN($CO8-$CJ8,$BM8,$E8)))
-RangeFwd!AY8:AY107 = IF(OR($B8="",$E8=""),"",IF(OR($CK8="",$CP8=""),NA(),($CP8-$CK8)*$E8))
+RangeFwd!AU8:AU107 = IF(OR($B8="",$E8=""),"",IF(OR($CH8="",$CM8=""),NA(),OPT_DELTA_MN($CM8-$CH8,$BL8,$E8)))
+RangeFwd!AV8:AV107 = IF(OR($B8="",$E8=""),"",IF(OR($CI8="",$CN8=""),NA(),OPT_GAMMA_MN($CN8-$CI8,$BL8,$E8)))
+RangeFwd!AW8:AW107 = IF(OR($B8="",$E8=""),"",IF(OR($CJ8="",$CO8=""),NA(),OPT_VEGA_MN($CO8-$CJ8,$BM8,$E8)))
+RangeFwd!AX8:AX107 = IF(OR($B8="",$E8=""),"",IF(OR($CK8="",$CP8=""),NA(),($CP8-$CK8)*$E8))
 RangeFwd!AZ8:AZ107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,2)))
 RangeFwd!BA8:BA107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,3)))
 RangeFwd!BB8:BB107 = IF($B8="","",XLOOKUP($B8,INDEX(BondList,0,1),INDEX(BondList,0,4)))
