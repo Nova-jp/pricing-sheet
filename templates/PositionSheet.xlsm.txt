@@ -26,6 +26,14 @@ name CloseCurve = Market!$A$4:$C$37
 name ExpiryCutoff = Setup!$J$4
 name GridPillars = Setup!$T$27:$T$50
 name GridYears = Setup!$U$27:$U$50
+name PcaM1_Resid = ANCHORARRAY(Position!$EZ$6)
+name PcaM1_SDn = ANCHORARRAY(Position!$FB$6)
+name PcaM1_SUp = ANCHORARRAY(Position!$FA$6)
+name PcaM1_Tenor = ANCHORARRAY(Position!$DY$6)
+name PcaM2_Resid = ANCHORARRAY(Position!$EZ$36)
+name PcaM2_SDn = ANCHORARRAY(Position!$FB$36)
+name PcaM2_SUp = ANCHORARRAY(Position!$FA$36)
+name PcaM2_Tenor = ANCHORARRAY(Position!$DY$36)
 name PcaR_Delta = PcaRisk!$B$5
 name PcaR_FutYears = PcaRisk!$B$7
 name PcaR_Labels = PcaRisk!$M$4:$M$29
@@ -340,8 +348,8 @@ Position!BE5 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),2,11),IF(v="","",v))
 Position!CK5 = INDEX(ANCHORARRAY($CE$4),2,1)
 Position!CL5 = INDEX(ANCHORARRAY($CE$4),2,3)
 Position!CO5 = INDEX(ANCHORARRAY($CE$4),2,2)
-Position!DZ5 = PcaModel($DY$6:$DY$25,$N$35,"No",$N$34,BaseDate)
-Position!FC5 = PcaWindow($DY$6:$DY$25,$N$35,"No",$N$34,BaseDate)
+Position!DZ5 = TAKE(PcaModel(ANCHORARRAY($DY$6),$N$35,"No",$N$34,BaseDate,IF($Q$36="Swap + JGB","swap_jgb","swap")),,9)
+Position!FC5 = PcaWindow(ANCHORARRAY($DY$6),$N$35,"No",$N$34,BaseDate,IF($Q$36="Swap + JGB","swap_jgb","swap"))
 Position!AT6 = INDEX(Setup!$G$27:$G$43,3)
 Position!AU6 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),3,1),IF(v="","",v))
 Position!AV6 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),3,2),IF(v="","",v))
@@ -357,11 +365,11 @@ Position!BE6 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),3,11),IF(v="","",v))
 Position!CK6 = INDEX(ANCHORARRAY($CE$4),3,1)
 Position!CL6 = INDEX(ANCHORARRAY($CE$4),3,3)
 Position!CO6 = INDEX(ANCHORARRAY($CE$4),3,2)
-Position!DY6 : "6M"
-Position!EX6 = PcaActual($DY$6:$DY$25,$N$35,TradeDate,CHOOSECOLS(ANCHORARRAY($BV$4),1,2))
+Position!DY6 = IF($Q$36="Swap + JGB",PcaR_Labels,FILTER(PcaR_Labels,PcaR_Types="Swap"))
+Position!EX6 = PcaActual(ANCHORARRAY($DY$6),$N$35,TradeDate,VSTACK(CHOOSECOLS(ANCHORARRAY($BV$4),1,2),HSTACK($FC$17:$FC$22,ANCHORARRAY($FF$17))),IF($Q$36="Swap + JGB","swap_jgb","swap"))
 Position!EY6 = LET(md,ANCHORARRAY($DZ$5),mu,DROP(CHOOSECOLS(md,2),1),sc,DROP(CHOOSECOLS(md,3),1),xv,ANCHORARRAY($EX$6),V,TAKE(DROP(md,1,4),,$N$36),mu+sc*MMULT(V,MMULT(TRANSPOSE(V),(xv-mu)/sc)))
 Position!EZ6 = (ANCHORARRAY($EX$6)-ANCHORARRAY($EY$6))*100
-Position!FA6 = PcaResidStd($DY$6:$DY$25,$N$35,"No",$N$34,$N$36,BaseDate)
+Position!FA6 = PcaResidStd(ANCHORARRAY($DY$6),$N$35,"No",$N$34,$N$36,BaseDate,,IF($Q$36="Swap + JGB","swap_jgb","swap"))
 Position!FB6 = -ANCHORARRAY($FA$6)
 Position!AT7 = INDEX(Setup!$G$27:$G$43,4)
 Position!AU7 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),4,1),IF(v="","",v))
@@ -378,7 +386,6 @@ Position!BE7 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),4,11),IF(v="","",v))
 Position!CK7 = INDEX(ANCHORARRAY($CE$4),4,1)
 Position!CL7 = INDEX(ANCHORARRAY($CE$4),4,3)
 Position!CO7 = INDEX(ANCHORARRAY($CE$4),4,2)
-Position!DY7 : "12M"
 Position!FN7 : "Live futures (feed 'fut')"
 Position!AT8 = INDEX(Setup!$G$27:$G$43,5)
 Position!AU8 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),5,1),IF(v="","",v))
@@ -395,7 +402,6 @@ Position!BE8 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),5,11),IF(v="","",v))
 Position!CK8 = INDEX(ANCHORARRAY($CE$4),5,1)
 Position!CL8 = INDEX(ANCHORARRAY($CE$4),5,3)
 Position!CO8 = INDEX(ANCHORARRAY($CE$4),5,2)
-Position!DY8 : "18M"
 Position!FN8 = IF($B$1="Fixed",LiveSnapshot("fut"),LiveQuotes("fut"))
 Position!AT9 = INDEX(Setup!$G$27:$G$43,6)
 Position!AU9 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),6,1),IF(v="","",v))
@@ -412,7 +418,6 @@ Position!BE9 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),6,11),IF(v="","",v))
 Position!CK9 = INDEX(ANCHORARRAY($CE$4),6,1)
 Position!CL9 = INDEX(ANCHORARRAY($CE$4),6,3)
 Position!CO9 = INDEX(ANCHORARRAY($CE$4),6,2)
-Position!DY9 : "24M"
 Position!AT10 = INDEX(Setup!$G$27:$G$43,7)
 Position!AU10 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),7,1),IF(v="","",v))
 Position!AV10 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),7,2),IF(v="","",v))
@@ -425,7 +430,6 @@ Position!BB10 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),7,8),IF(v="","",v))
 Position!BC10 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),7,9),IF(v="","",v))
 Position!BD10 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),7,10),IF(v="","",v))
 Position!BE10 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),7,11),IF(v="","",v))
-Position!DY10 : "36M"
 Position!AT11 = INDEX(Setup!$G$27:$G$43,8)
 Position!AU11 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),8,1),IF(v="","",v))
 Position!AV11 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),8,2),IF(v="","",v))
@@ -438,8 +442,7 @@ Position!BB11 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),8,8),IF(v="","",v))
 Position!BC11 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),8,9),IF(v="","",v))
 Position!BD11 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),8,10),IF(v="","",v))
 Position!BE11 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),8,11),IF(v="","",v))
-Position!DY11 : "4Y"
-Position!FC11 = PcaActualInfo($DY$6:$DY$25,$N$35,TradeDate,CHOOSECOLS(ANCHORARRAY($BV$4),1,2))
+Position!FC11 = PcaActualInfo(ANCHORARRAY($DY$6),$N$35,TradeDate,VSTACK(CHOOSECOLS(ANCHORARRAY($BV$4),1,2),HSTACK($FC$17:$FC$22,ANCHORARRAY($FF$17))),IF($Q$36="Swap + JGB","swap_jgb","swap"))
 Position!AT12 = INDEX(Setup!$G$27:$G$43,9)
 Position!AU12 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),9,1),IF(v="","",v))
 Position!AV12 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),9,2),IF(v="","",v))
@@ -452,7 +455,6 @@ Position!BB12 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),9,8),IF(v="","",v))
 Position!BC12 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),9,9),IF(v="","",v))
 Position!BD12 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),9,10),IF(v="","",v))
 Position!BE12 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),9,11),IF(v="","",v))
-Position!DY12 : "5Y"
 Position!AT13 = INDEX(Setup!$G$27:$G$43,10)
 Position!AU13 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),10,1),IF(v="","",v))
 Position!AV13 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),10,2),IF(v="","",v))
@@ -465,7 +467,6 @@ Position!BB13 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),10,8),IF(v="","",v))
 Position!BC13 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),10,9),IF(v="","",v))
 Position!BD13 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),10,10),IF(v="","",v))
 Position!BE13 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),10,11),IF(v="","",v))
-Position!DY13 : "6Y"
 Position!AT14 = INDEX(Setup!$G$27:$G$43,11)
 Position!AU14 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),11,1),IF(v="","",v))
 Position!AV14 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),11,2),IF(v="","",v))
@@ -478,7 +479,6 @@ Position!BB14 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),11,8),IF(v="","",v))
 Position!BC14 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),11,9),IF(v="","",v))
 Position!BD14 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),11,10),IF(v="","",v))
 Position!BE14 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),11,11),IF(v="","",v))
-Position!DY14 : "7Y"
 Position!AT15 = INDEX(Setup!$G$27:$G$43,12)
 Position!AU15 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),12,1),IF(v="","",v))
 Position!AV15 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),12,2),IF(v="","",v))
@@ -491,7 +491,7 @@ Position!BB15 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),12,8),IF(v="","",v))
 Position!BC15 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),12,9),IF(v="","",v))
 Position!BD15 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),12,10),IF(v="","",v))
 Position!BE15 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),12,11),IF(v="","",v))
-Position!DY15 : "8Y"
+Position!FC15 : "Live JGB for PCA: base-date close of the tenor (DB) + slide of the current of the same kind (override: P67:P72)"
 Position!AT16 = INDEX(Setup!$G$27:$G$43,13)
 Position!AU16 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),13,1),IF(v="","",v))
 Position!AV16 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),13,2),IF(v="","",v))
@@ -504,7 +504,10 @@ Position!BB16 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),13,8),IF(v="","",v))
 Position!BC16 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),13,9),IF(v="","",v))
 Position!BD16 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),13,10),IF(v="","",v))
 Position!BE16 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),13,11),IF(v="","",v))
-Position!DY16 : "9Y"
+Position!FC16 : "Label"
+Position!FD16 : "Close (%)"
+Position!FE16 : "Slide (bp)"
+Position!FF16 : "Live (%)"
 Position!A17 : "JGB fut"
 Position!C17 = IF($GB$4="","","Fut "&SUBSTITUTE(MID($GB$4,3,5),"-",""))
 Position!D17 = XLOOKUP($GB$4,$FN$4:$FN$5,$FX$4:$FX$5,"")
@@ -541,7 +544,10 @@ Position!BP17 = N(Risk!$K$29)
 Position!BQ17 = N(Risk!$L$29)
 Position!BR17 = N(Risk!$M$29)
 Position!BS17 = N(Risk!$N$29)
-Position!DY17 : "10Y"
+Position!FC17:FC22 = "JGB"&$M67
+Position!FD17 = PcaActual($FC$17:$FC$22,"Level",BaseDate,,"swap_jgb")
+Position!FE17:FE22 = IF($P67<>"",$P67,$O67)
+Position!FF17 = ANCHORARRAY($FD$17)+$FE$17:$FE$22/100
 Position!FV17 = N(XLOOKUP($GB$4,$FN$4:$FN$5,$FZ$4:$FZ$5,0))
 Position!GE17:HR17 = IF(GE$3="",0,IF(INDEX(ANCHORARRAY(Risk!$A$54),GE$1,9)="Fut",INDEX(ANCHORARRAY(Risk!$A$54),GE$1,13),0))
 Position!A18:A28 = Setup!$T40
@@ -584,7 +590,6 @@ Position!BP18:BP28 = N(Risk!$K17)
 Position!BQ18:BQ28 = N(Risk!$L17)
 Position!BR18:BR28 = N(Risk!$M17)
 Position!BS18:BS28 = N(Risk!$N17)
-Position!DY18 : "11Y"
 Position!FV18:FV28 = IF(ISNUMBER($B18),$B18,0)
 Position!GE18:HR28 = IF(GE$3="",0,N(INDEX(ANCHORARRAY(Risk!$A$54),GE$1,17+XMATCH($A18,GridPillars))))
 Position!AT19 = INDEX(Setup!$G$27:$G$43,16)
@@ -599,7 +604,6 @@ Position!BB19 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),16,8),IF(v="","",v))
 Position!BC19 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),16,9),IF(v="","",v))
 Position!BD19 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),16,10),IF(v="","",v))
 Position!BE19 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),16,11),IF(v="","",v))
-Position!DY19 : "12Y"
 Position!AT20 = INDEX(Setup!$G$27:$G$43,17)
 Position!AU20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,1),IF(v="","",v))
 Position!AV20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,2),IF(v="","",v))
@@ -612,12 +616,6 @@ Position!BB20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,8),IF(v="","",v))
 Position!BC20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,9),IF(v="","",v))
 Position!BD20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,10),IF(v="","",v))
 Position!BE20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,11),IF(v="","",v))
-Position!DY20 : "15Y"
-Position!DY21 : "20Y"
-Position!DY22 : "25Y"
-Position!DY23 : "30Y"
-Position!DY24 : "35Y"
-Position!DY25 : "40Y"
 Position!AT28 : "Total"
 Position!AU28 = SUM(AU4:BE20)
 Position!A29 : "Total"
@@ -674,8 +672,8 @@ Position!M32 : "Market (now vs the base-date close)"
 Position!AT32 : "Expiry"
 Position!AU32:BE32 = AU$3
 Position!A33 : "PL summary (mn JPY, since the base-date close; today's trades not included)"
-Position!M33 : "PCA residual 1 (swap, actual - recon, bp; dashed = +-1 sigma)"
-Position!U33 : "PCA residual 2 (swap, actual - recon, bp; dashed = +-1 sigma)"
+Position!M33 = "PCA residual 1 ("&IF($Q$36="Swap + JGB","swap + JGB","swap")&", actual - recon, bp; dashed = +-1 sigma)"
+Position!U33 = "PCA residual 2 ("&IF($Y$36="Swap + JGB","swap + JGB","swap")&", actual - recon, bp; dashed = +-1 sigma)"
 Position!AT33:AT49 = $AT4
 Position!AU33:BE34 = IF(AU$35="","",AU$35)
 Position!BG33 : "Near-expiry options (expiry within Setup I4 business days). ITM close / move / now: bp, + = in the money. Choice: fix the delta to ITM or OTM (blank = auto); the PL always follows the market"
@@ -718,8 +716,8 @@ Position!BO35 : "Choice"
 Position!BQ35 : "Used"
 Position!BR35 : "Delta"
 Position!BS35 : "PL (mn)"
-Position!DZ35 = PcaModel($DY$36:$DY$55,$V$35,"No",$V$34,BaseDate)
-Position!FC35 = PcaWindow($DY$36:$DY$55,$V$35,"No",$V$34,BaseDate)
+Position!DZ35 = TAKE(PcaModel(ANCHORARRAY($DY$36),$V$35,"No",$V$34,BaseDate,IF($Y$36="Swap + JGB","swap_jgb","swap")),,9)
+Position!FC35 = PcaWindow(ANCHORARRAY($DY$36),$V$35,"No",$V$34,BaseDate,IF($Y$36="Swap + JGB","swap_jgb","swap"))
 Position!GD35 : "Side"
 Position!GE35 : "ITM if rates up = 1"
 Position!GF35:GG35 : "Choice list"
@@ -728,8 +726,12 @@ Position!B36 = Risk!$V$4*N($DR$4)
 Position!C36 = IF(Risk!$W$4=0,"",Risk!$W$4&" missing")
 Position!M36 : "k (components)"
 Position!N36 : 3
+Position!P36 : "Tenors"
+Position!Q36 : "Swap + JGB"
 Position!U36 : "k (components)"
 Position!V36 : 3
+Position!X36 : "Tenors"
+Position!Y36 : "Swap"
 Position!AV36 = LET(l,XLOOKUP($AT36&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),4,2),fl,INDEX(ANCHORARRAY($DP$4),4),fc,INDEX(ANCHORARRAY(Market!$S$5),4),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!AW36 = LET(l,XLOOKUP($AT36&"x"&AW$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),4,3),fl,INDEX(ANCHORARRAY($DP$4),4),fc,INDEX(ANCHORARRAY(Market!$S$5),4),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!AX36 = LET(l,XLOOKUP($AT36&"x"&AX$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),4,4),fl,INDEX(ANCHORARRAY($DP$4),4),fc,INDEX(ANCHORARRAY(Market!$S$5),4),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -749,11 +751,11 @@ Position!BN36:BN75 = IF($BG36="","",IF($BM36>0,"ITM","OTM"))
 Position!BQ36:BQ75 = IF($BG36="","",LET(i,SUM(--($BO$36:$BO$75=$GF36)),o,SUM(--($BO$36:$BO$75=$GG36)),IF(i*o>0,NA(),IF(i>0,"ITM",IF(o>0,"OTM",$BN36)))))
 Position!BR36:BR75 = IF($BG36="","",IF($BQ36="ITM",$BJ36,0))
 Position!BS36:BS75 = IF($BG36="","",$GE36*$BJ36*(MAX($BM36,0)-MAX($BK36,0)))
-Position!DY36 : "6M"
-Position!EX36 = PcaActual($DY$36:$DY$55,$V$35,TradeDate,CHOOSECOLS(ANCHORARRAY($BV$4),1,2))
+Position!DY36 = IF($Y$36="Swap + JGB",PcaR_Labels,FILTER(PcaR_Labels,PcaR_Types="Swap"))
+Position!EX36 = PcaActual(ANCHORARRAY($DY$36),$V$35,TradeDate,VSTACK(CHOOSECOLS(ANCHORARRAY($BV$4),1,2),HSTACK($FC$17:$FC$22,ANCHORARRAY($FF$17))),IF($Y$36="Swap + JGB","swap_jgb","swap"))
 Position!EY36 = LET(md,ANCHORARRAY($DZ$35),mu,DROP(CHOOSECOLS(md,2),1),sc,DROP(CHOOSECOLS(md,3),1),xv,ANCHORARRAY($EX$36),V,TAKE(DROP(md,1,4),,$V$36),mu+sc*MMULT(V,MMULT(TRANSPOSE(V),(xv-mu)/sc)))
 Position!EZ36 = (ANCHORARRAY($EX$36)-ANCHORARRAY($EY$36))*100
-Position!FA36 = PcaResidStd($DY$36:$DY$55,$V$35,"No",$V$34,$V$36,BaseDate)
+Position!FA36 = PcaResidStd(ANCHORARRAY($DY$36),$V$35,"No",$V$34,$V$36,BaseDate,,IF($Y$36="Swap + JGB","swap_jgb","swap"))
 Position!FB36 = -ANCHORARRAY($FA$36)
 Position!GD36:GD75 = IF($BG36="","",IF(INDEX(ANCHORARRAY(Risk!$A$54),ROW()-35,9)="Swap","Swap","Bond"))
 Position!GE36:GE75 = IF($BG36="","",-INDEX(ANCHORARRAY(Risk!$A$54),ROW()-35,11))
@@ -772,7 +774,6 @@ Position!BB37 = LET(l,XLOOKUP($AT37&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC37 = LET(l,XLOOKUP($AT37&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),5,9),fl,INDEX(ANCHORARRAY($DP$4),5),fc,INDEX(ANCHORARRAY(Market!$S$5),5),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD37 = LET(l,XLOOKUP($AT37&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),5,10),fl,INDEX(ANCHORARRAY($DP$4),5),fc,INDEX(ANCHORARRAY(Market!$S$5),5),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE37 = LET(l,XLOOKUP($AT37&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),5,11),fl,INDEX(ANCHORARRAY($DP$4),5),fc,INDEX(ANCHORARRAY(Market!$S$5),5),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY37 : "12M"
 Position!A38 : "Theta fut"
 Position!B38 = Risk!$V$6*N($DR$4)
 Position!C38 = IF(Risk!$W$6=0,"",Risk!$W$6&" missing")
@@ -786,7 +787,6 @@ Position!BB38 = LET(l,XLOOKUP($AT38&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC38 = LET(l,XLOOKUP($AT38&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),6,9),fl,INDEX(ANCHORARRAY($DP$4),6),fc,INDEX(ANCHORARRAY(Market!$S$5),6),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD38 = LET(l,XLOOKUP($AT38&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),6,10),fl,INDEX(ANCHORARRAY($DP$4),6),fc,INDEX(ANCHORARRAY(Market!$S$5),6),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE38 = LET(l,XLOOKUP($AT38&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),6,11),fl,INDEX(ANCHORARRAY($DP$4),6),fc,INDEX(ANCHORARRAY(Market!$S$5),6),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY38 : "18M"
 Position!A39 : "Gamma"
 Position!B39 = X30+Y30
 Position!AV39 = LET(l,XLOOKUP($AT39&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),7,2),fl,INDEX(ANCHORARRAY($DP$4),7),fc,INDEX(ANCHORARRAY(Market!$S$5),7),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -799,7 +799,6 @@ Position!BB39 = LET(l,XLOOKUP($AT39&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC39 = LET(l,XLOOKUP($AT39&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),7,9),fl,INDEX(ANCHORARRAY($DP$4),7),fc,INDEX(ANCHORARRAY(Market!$S$5),7),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD39 = LET(l,XLOOKUP($AT39&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),7,10),fl,INDEX(ANCHORARRAY($DP$4),7),fc,INDEX(ANCHORARRAY(Market!$S$5),7),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE39 = LET(l,XLOOKUP($AT39&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),7,11),fl,INDEX(ANCHORARRAY($DP$4),7),fc,INDEX(ANCHORARRAY(Market!$S$5),7),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY39 : "24M"
 Position!A40 : "Fixed"
 Position!B40 = AC30+AD30
 Position!AV40 = LET(l,XLOOKUP($AT40&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),8,2),fl,INDEX(ANCHORARRAY($DP$4),8),fc,INDEX(ANCHORARRAY(Market!$S$5),8),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -812,7 +811,6 @@ Position!BB40 = LET(l,XLOOKUP($AT40&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC40 = LET(l,XLOOKUP($AT40&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),8,9),fl,INDEX(ANCHORARRAY($DP$4),8),fc,INDEX(ANCHORARRAY(Market!$S$5),8),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD40 = LET(l,XLOOKUP($AT40&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),8,10),fl,INDEX(ANCHORARRAY($DP$4),8),fc,INDEX(ANCHORARRAY(Market!$S$5),8),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE40 = LET(l,XLOOKUP($AT40&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),8,11),fl,INDEX(ANCHORARRAY($DP$4),8),fc,INDEX(ANCHORARRAY(Market!$S$5),8),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY40 : "36M"
 Position!A41 : "TIBOR DO"
 Position!B41 = SUM(AP30:AR30)
 Position!AV41 = LET(l,XLOOKUP($AT41&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),9,2),fl,INDEX(ANCHORARRAY($DP$4),9),fc,INDEX(ANCHORARRAY(Market!$S$5),9),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -825,8 +823,7 @@ Position!BB41 = LET(l,XLOOKUP($AT41&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC41 = LET(l,XLOOKUP($AT41&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),9,9),fl,INDEX(ANCHORARRAY($DP$4),9),fc,INDEX(ANCHORARRAY(Market!$S$5),9),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD41 = LET(l,XLOOKUP($AT41&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),9,10),fl,INDEX(ANCHORARRAY($DP$4),9),fc,INDEX(ANCHORARRAY(Market!$S$5),9),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE41 = LET(l,XLOOKUP($AT41&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),9,11),fl,INDEX(ANCHORARRAY($DP$4),9),fc,INDEX(ANCHORARRAY(Market!$S$5),9),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY41 : "4Y"
-Position!FC41 = PcaActualInfo($DY$36:$DY$55,$V$35,TradeDate,CHOOSECOLS(ANCHORARRAY($BV$4),1,2))
+Position!FC41 = PcaActualInfo(ANCHORARRAY($DY$36),$V$35,TradeDate,VSTACK(CHOOSECOLS(ANCHORARRAY($BV$4),1,2),HSTACK($FC$17:$FC$22,ANCHORARRAY($FF$17))),IF($Y$36="Swap + JGB","swap_jgb","swap"))
 Position!A42 : "Vega"
 Position!B42 = AU29
 Position!AV42 = LET(l,XLOOKUP($AT42&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),10,2),fl,INDEX(ANCHORARRAY($DP$4),10),fc,INDEX(ANCHORARRAY(Market!$S$5),10),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -839,7 +836,6 @@ Position!BB42 = LET(l,XLOOKUP($AT42&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC42 = LET(l,XLOOKUP($AT42&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),10,9),fl,INDEX(ANCHORARRAY($DP$4),10),fc,INDEX(ANCHORARRAY(Market!$S$5),10),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD42 = LET(l,XLOOKUP($AT42&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),10,10),fl,INDEX(ANCHORARRAY($DP$4),10),fc,INDEX(ANCHORARRAY(Market!$S$5),10),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE42 = LET(l,XLOOKUP($AT42&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),10,11),fl,INDEX(ANCHORARRAY($DP$4),10),fc,INDEX(ANCHORARRAY(Market!$S$5),10),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY42 : "5Y"
 Position!A43 : "Total"
 Position!B43 = SUM(B34:B42)
 Position!AV43 = LET(l,XLOOKUP($AT43&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),11,2),fl,INDEX(ANCHORARRAY($DP$4),11),fc,INDEX(ANCHORARRAY(Market!$S$5),11),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -852,7 +848,6 @@ Position!BB43 = LET(l,XLOOKUP($AT43&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC43 = LET(l,XLOOKUP($AT43&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),11,9),fl,INDEX(ANCHORARRAY($DP$4),11),fc,INDEX(ANCHORARRAY(Market!$S$5),11),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD43 = LET(l,XLOOKUP($AT43&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),11,10),fl,INDEX(ANCHORARRAY($DP$4),11),fc,INDEX(ANCHORARRAY(Market!$S$5),11),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE43 = LET(l,XLOOKUP($AT43&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),11,11),fl,INDEX(ANCHORARRAY($DP$4),11),fc,INDEX(ANCHORARRAY(Market!$S$5),11),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY43 : "6Y"
 Position!A44 : "Close pos."
 Position!B44 = BH31
 Position!AV44 = LET(l,XLOOKUP($AT44&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),12,2),fl,INDEX(ANCHORARRAY($DP$4),12),fc,INDEX(ANCHORARRAY(Market!$S$5),12),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -865,7 +860,6 @@ Position!BB44 = LET(l,XLOOKUP($AT44&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC44 = LET(l,XLOOKUP($AT44&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),12,9),fl,INDEX(ANCHORARRAY($DP$4),12),fc,INDEX(ANCHORARRAY(Market!$S$5),12),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD44 = LET(l,XLOOKUP($AT44&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),12,10),fl,INDEX(ANCHORARRAY($DP$4),12),fc,INDEX(ANCHORARRAY(Market!$S$5),12),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE44 = LET(l,XLOOKUP($AT44&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),12,11),fl,INDEX(ANCHORARRAY($DP$4),12),fc,INDEX(ANCHORARRAY(Market!$S$5),12),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY44 : "7Y"
 Position!A45 : "Bd since base"
 Position!B45 = $DR$4
 Position!AV45 = LET(l,XLOOKUP($AT45&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),13,2),fl,INDEX(ANCHORARRAY($DP$4),13),fc,INDEX(ANCHORARRAY(Market!$S$5),13),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -878,7 +872,6 @@ Position!BB45 = LET(l,XLOOKUP($AT45&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC45 = LET(l,XLOOKUP($AT45&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),13,9),fl,INDEX(ANCHORARRAY($DP$4),13),fc,INDEX(ANCHORARRAY(Market!$S$5),13),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD45 = LET(l,XLOOKUP($AT45&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),13,10),fl,INDEX(ANCHORARRAY($DP$4),13),fc,INDEX(ANCHORARRAY(Market!$S$5),13),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE45 = LET(l,XLOOKUP($AT45&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),13,11),fl,INDEX(ANCHORARRAY($DP$4),13),fc,INDEX(ANCHORARRAY(Market!$S$5),13),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY45 : "8Y"
 Position!AV46 = LET(l,XLOOKUP($AT46&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),14,2),fl,INDEX(ANCHORARRAY($DP$4),14),fc,INDEX(ANCHORARRAY(Market!$S$5),14),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!AW46 = LET(l,XLOOKUP($AT46&"x"&AW$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),14,3),fl,INDEX(ANCHORARRAY($DP$4),14),fc,INDEX(ANCHORARRAY(Market!$S$5),14),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!AX46 = LET(l,XLOOKUP($AT46&"x"&AX$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),14,4),fl,INDEX(ANCHORARRAY($DP$4),14),fc,INDEX(ANCHORARRAY(Market!$S$5),14),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -889,7 +882,6 @@ Position!BB46 = LET(l,XLOOKUP($AT46&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC46 = LET(l,XLOOKUP($AT46&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),14,9),fl,INDEX(ANCHORARRAY($DP$4),14),fc,INDEX(ANCHORARRAY(Market!$S$5),14),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD46 = LET(l,XLOOKUP($AT46&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),14,10),fl,INDEX(ANCHORARRAY($DP$4),14),fc,INDEX(ANCHORARRAY(Market!$S$5),14),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE46 = LET(l,XLOOKUP($AT46&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),14,11),fl,INDEX(ANCHORARRAY($DP$4),14),fc,INDEX(ANCHORARRAY(Market!$S$5),14),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY46 : "9Y"
 Position!A47 : "Fut /lot"
 Position!B47 = INDEX(ANCHORARRAY($FN$3),2,6)/INDEX(ANCHORARRAY($FN$3),2,5)
 Position!C47 = SUBSTITUTE(MID(INDEX(ANCHORARRAY($FN$3),2,1),3,5),"-","")&" CTD "&INDEX(ANCHORARRAY($FN$3),2,4)
@@ -903,7 +895,6 @@ Position!BB47 = LET(l,XLOOKUP($AT47&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC47 = LET(l,XLOOKUP($AT47&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),15,9),fl,INDEX(ANCHORARRAY($DP$4),15),fc,INDEX(ANCHORARRAY(Market!$S$5),15),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD47 = LET(l,XLOOKUP($AT47&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),15,10),fl,INDEX(ANCHORARRAY($DP$4),15),fc,INDEX(ANCHORARRAY(Market!$S$5),15),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE47 = LET(l,XLOOKUP($AT47&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),15,11),fl,INDEX(ANCHORARRAY($DP$4),15),fc,INDEX(ANCHORARRAY(Market!$S$5),15),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY47 : "10Y"
 Position!A48 : "Fut lots"
 Position!AV48 = LET(l,XLOOKUP($AT48&"x"&AV$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),16,2),fl,INDEX(ANCHORARRAY($DP$4),16),fc,INDEX(ANCHORARRAY(Market!$S$5),16),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!AW48 = LET(l,XLOOKUP($AT48&"x"&AW$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),16,3),fl,INDEX(ANCHORARRAY($DP$4),16),fc,INDEX(ANCHORARRAY(Market!$S$5),16),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -915,7 +906,6 @@ Position!BB48 = LET(l,XLOOKUP($AT48&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC48 = LET(l,XLOOKUP($AT48&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),16,9),fl,INDEX(ANCHORARRAY($DP$4),16),fc,INDEX(ANCHORARRAY(Market!$S$5),16),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD48 = LET(l,XLOOKUP($AT48&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),16,10),fl,INDEX(ANCHORARRAY($DP$4),16),fc,INDEX(ANCHORARRAY(Market!$S$5),16),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE48 = LET(l,XLOOKUP($AT48&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),16,11),fl,INDEX(ANCHORARRAY($DP$4),16),fc,INDEX(ANCHORARRAY(Market!$S$5),16),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY48 : "11Y"
 Position!A49 : "Fut delta"
 Position!B49 = B47*B48
 Position!C49 : "mn/bp (B48: + long, - short)"
@@ -929,18 +919,11 @@ Position!BB49 = LET(l,XLOOKUP($AT49&"x"&BB$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX
 Position!BC49 = LET(l,XLOOKUP($AT49&"x"&BC$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),17,9),fl,INDEX(ANCHORARRAY($DP$4),17),fc,INDEX(ANCHORARRAY(Market!$S$5),17),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BD49 = LET(l,XLOOKUP($AT49&"x"&BD$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),17,10),fl,INDEX(ANCHORARRAY($DP$4),17),fc,INDEX(ANCHORARRAY(Market!$S$5),17),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BE49 = LET(l,XLOOKUP($AT49&"x"&BE$32,INDEX(ANCHORARRAY($DJ$4),,1),INDEX(ANCHORARRAY($DJ$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),17,11),fl,INDEX(ANCHORARRAY($DP$4),17),fc,INDEX(ANCHORARRAY(Market!$S$5),17),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!DY49 : "12Y"
-Position!DY50 : "15Y"
 Position!AT51 : "Vega PL (mn JPY, vega x vol move)"
-Position!DY51 : "20Y"
 Position!AT52 : "Expiry"
 Position!AU52:BE52 = AU$3
-Position!DY52 : "25Y"
 Position!AT53:AT69 = $AT4
 Position!AU53:BE69 = IF(OR(AU4="",AU33=""),"",AU4*AU33)
-Position!DY53 : "30Y"
-Position!DY54 : "35Y"
-Position!DY55 : "40Y"
 Position!M64 : "ASW of the current JGBs (bond compound - MMS, bp)"
 Position!W64 : "Forward N y 1 y (today's contract; close = same contract on the base-date curve)"
 Position!M65 : "MMS"
@@ -1457,6 +1440,7 @@ Position!N35 V35 validation list: "Level,Change"
 Position!N36 V36 validation list: "1,2,3,4,5"
 Position!N65 validation list: "PA,SA"
 Position!N81:N130 validation list: "OIS,Bond"
+Position!Q36 Y36 validation list: "Swap,Swap + JGB"
 Position!S81:S130 validation list: "Pay,Rec,Buy,Sell"
 Position!A31 format expression: OR(LEFT($A$31,8)<>"Live: OK",ISNUMBER(SEARCH("missing",$A$31)),ISNUMBER(SEARCH("no live",$A$31)),ISNUMBER(SEARCH("also holding",$A$31)),ISNUMBER(SEARCH("not in the list",$A$31)),ISNUMBER(SEARCH("only the first",$A$31)),ISNUMBER(SEARCH("Near: error",$A$31)))
 Position!AA4:AA28 format dataBar
@@ -1510,8 +1494,8 @@ Position!X4:X28 format dataBar
 Position!Y4:Y28 format dataBar
 Position!Z4:Z28 format dataBar
 Position!Z67:Z76 format dataBar
-Position chart "PCA residual 1 (bp)": Position!$DY$6:$DY$25 | Position!$EZ$6:$EZ$25 | Position!$DY$6:$DY$25 | Position!$FA$6:$FA$25 | Position!$DY$6:$DY$25 | Position!$FB$6:$FB$25
-Position chart "PCA residual 2 (bp)": Position!$DY$36:$DY$55 | Position!$EZ$36:$EZ$55 | Position!$DY$36:$DY$55 | Position!$FA$36:$FA$55 | Position!$DY$36:$DY$55 | Position!$FB$36:$FB$55
+Position chart "PCA residual 1 (bp)": [0]!PcaM1_Tenor | [0]!PcaM1_Resid | [0]!PcaM1_Tenor | [0]!PcaM1_SUp | [0]!PcaM1_Tenor | [0]!PcaM1_SDn
+Position chart "PCA residual 2 (bp)": [0]!PcaM2_Tenor | [0]!PcaM2_Resid | [0]!PcaM2_Tenor | [0]!PcaM2_SUp | [0]!PcaM2_Tenor | [0]!PcaM2_SDn
 # Report
 Report!C1 = "Report ("&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&" close / "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&" now)   Unit: thousand JPY (delta per bp, gamma per bp2, vega per bp vol). PL = since the base-date close, today's trades not included. Yellow = input"
 Report!C2 : "Bond"

@@ -6,7 +6,7 @@
           (fixings、フィキシング対象日=その日)。カーブは使わない(PCAの対象は市場の気配そのもの)。
   - vol : vol_quotes(スワップションATMノーマルvol、bp/年)。銘柄は「満期x原資産」(例 1Yx10Y)。
   - swap_jgb: swap に、国債の種類ごとの代表年限の複利(jgb_tenor_yields、%。銘柄名 JGB2Y〜JGB40Y、
-          engine/common/jgb_tenor.py)を加えたもの。PositionSheetのスワップ+国債のPCA(成分ごとのリスク)用。
+          engine/common/jgb_tenor.py)を加えたもの。PositionSheetのスワップ+国債のPCA(PcaRiskの成分ごとのリスク・下段のPCAの差分)用。
           スワップ(年1回複利のパー)と国債(半年複利)は複利の数え方が違うが、日次変化(bp)で比べるので換算しない。
   - どちらも日本の非営業日(ql.Japan)の行は使わない(カーブDBと同じ。祝日にもLSEGの値が
     一部入っているため)。
