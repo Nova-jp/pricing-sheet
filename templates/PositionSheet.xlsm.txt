@@ -26,14 +26,6 @@ name CloseCurve = Market!$A$4:$C$37
 name ExpiryCutoff = Setup!$J$4
 name GridPillars = Setup!$T$27:$T$50
 name GridYears = Setup!$U$27:$U$50
-name PcaM1_Resid = ANCHORARRAY(Position!$FC$6)
-name PcaM1_SDn = ANCHORARRAY(Position!$FE$6)
-name PcaM1_SUp = ANCHORARRAY(Position!$FD$6)
-name PcaM1_Tenor = ANCHORARRAY(Position!$EB$6)
-name PcaM2_Resid = ANCHORARRAY(Position!$FC$36)
-name PcaM2_SDn = ANCHORARRAY(Position!$FE$36)
-name PcaM2_SUp = ANCHORARRAY(Position!$FD$36)
-name PcaM2_Tenor = ANCHORARRAY(Position!$EB$36)
 name PcaR_Delta = PcaRisk!$B$5
 name PcaR_Labels = PcaRisk!$M$4:$M$29
 name PcaR_Lambda = DROP(INDEX(ANCHORARRAY(PcaRisk!$AV$3),,2),1)
@@ -361,6 +353,7 @@ Position!CN5 = INDEX(ANCHORARRAY($CH$4),2,1)
 Position!CO5 = INDEX(ANCHORARRAY($CH$4),2,3)
 Position!CR5 = INDEX(ANCHORARRAY($CH$4),2,2)
 Position!EC5 = TAKE(PcaModel(ANCHORARRAY($EB$6),$N$34,"No",$N$33,BaseDate,IF($Q$35="Swap + JGB","swap_jgb","swap")),,9)
+Position!EM5 : "PCA 1 chart: tenor (swap years) / swap resid / swap +sigma / swap -sigma / JGB resid / JGB +sigma / JGB -sigma (JGB at its nominal tenor)"
 Position!FF5 = PcaWindow(ANCHORARRAY($EB$6),$N$34,"No",$N$33,BaseDate,IF($Q$35="Swap + JGB","swap_jgb","swap"))
 Position!GC5 = IF($GB5="","",$C$52/100/$GB5)
 Position!IB5 : "Gamma"
@@ -381,6 +374,7 @@ Position!CN6 = INDEX(ANCHORARRAY($CH$4),3,1)
 Position!CO6 = INDEX(ANCHORARRAY($CH$4),3,3)
 Position!CR6 = INDEX(ANCHORARRAY($CH$4),3,2)
 Position!EB6 = IF($Q$35="Swap + JGB",PcaR_Labels,FILTER(PcaR_Labels,PcaR_Types="Swap"))
+Position!EM6 = LET(lab,ANCHORARRAY($EB$6),res,ANCHORARRAY($FC$6),sd,ANCHORARRAY($FD$6),sw,FILTER(PcaR_Labels,PcaR_Types="Swap"),y,FILTER(PcaR_Years,PcaR_Types="Swap"),jl,FILTER(PcaR_Labels,PcaR_Types="JGB"),jn,--SUBSTITUTE(SUBSTITUTE(jl,"JGB",""),"Y",""),jy,XLOOKUP(y,jn,jl,"-"),ss,XLOOKUP(sw,lab,sd),js,XLOOKUP(jy,lab,sd,NA()),HSTACK(IF(y<1,y*12&"M",y&"Y"),XLOOKUP(sw,lab,res),ss,-ss,XLOOKUP(jy,lab,res,NA()),js,-js))
 Position!FA6 = PcaActual(ANCHORARRAY($EB$6),$N$34,TradeDate,VSTACK(CHOOSECOLS(ANCHORARRAY($BY$4),1,2),HSTACK($FF$17:$FF$22,ANCHORARRAY($FI$17))),IF($Q$35="Swap + JGB","swap_jgb","swap"))
 Position!FB6 = LET(md,ANCHORARRAY($EC$5),mu,DROP(CHOOSECOLS(md,2),1),sc,DROP(CHOOSECOLS(md,3),1),xv,ANCHORARRAY($FA$6),V,TAKE(DROP(md,1,4),,$N$35),mu+sc*MMULT(V,MMULT(TRANSPOSE(V),(xv-mu)/sc)))
 Position!FC6 = (ANCHORARRAY($FA$6)-ANCHORARRAY($FB$6))*100
@@ -720,6 +714,7 @@ Position!BT35:BT74 = IF($BJ35="","",LET(i,SUM(--($BR$35:$BR$74=$GI35)),o,SUM(--(
 Position!BU35:BU74 = IF($BJ35="","",IF($BT35="ITM",$BM35,0))
 Position!BV35:BV74 = IF($BJ35="","",$GH35*$BM35*(MAX($BP35,0)-MAX($BN35,0)))
 Position!EC35 = TAKE(PcaModel(ANCHORARRAY($EB$36),$V$34,"No",$V$33,BaseDate,IF($Y$35="Swap + JGB","swap_jgb","swap")),,9)
+Position!EM35 : "PCA 2 chart: tenor (swap years) / swap resid / swap +sigma / swap -sigma / JGB resid / JGB +sigma / JGB -sigma (JGB at its nominal tenor)"
 Position!FF35 = PcaWindow(ANCHORARRAY($EB$36),$V$34,"No",$V$33,BaseDate,IF($Y$35="Swap + JGB","swap_jgb","swap"))
 Position!GG35:GG74 = IF($BJ35="","",IF(INDEX(ANCHORARRAY(Risk!$A$54),ROW()-34,9)="Swap","Swap","Bond"))
 Position!GH35:GH74 = IF($BJ35="","",-INDEX(ANCHORARRAY(Risk!$A$54),ROW()-34,11))
@@ -739,6 +734,7 @@ Position!BF36 = LET(l,XLOOKUP($AW36&"x"&BF$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX
 Position!BG36 = LET(l,XLOOKUP($AW36&"x"&BG$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX(ANCHORARRAY($DM$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),4,10),fl,INDEX(ANCHORARRAY($DS$4),4),fc,INDEX(ANCHORARRAY(Market!$S$5),4),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BH36 = LET(l,XLOOKUP($AW36&"x"&BH$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX(ANCHORARRAY($DM$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),4,11),fl,INDEX(ANCHORARRAY($DS$4),4),fc,INDEX(ANCHORARRAY(Market!$S$5),4),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!EB36 = IF($Y$35="Swap + JGB",PcaR_Labels,FILTER(PcaR_Labels,PcaR_Types="Swap"))
+Position!EM36 = LET(lab,ANCHORARRAY($EB$36),res,ANCHORARRAY($FC$36),sd,ANCHORARRAY($FD$36),sw,FILTER(PcaR_Labels,PcaR_Types="Swap"),y,FILTER(PcaR_Years,PcaR_Types="Swap"),jl,FILTER(PcaR_Labels,PcaR_Types="JGB"),jn,--SUBSTITUTE(SUBSTITUTE(jl,"JGB",""),"Y",""),jy,XLOOKUP(y,jn,jl,"-"),ss,XLOOKUP(sw,lab,sd),js,XLOOKUP(jy,lab,sd,NA()),HSTACK(IF(y<1,y*12&"M",y&"Y"),XLOOKUP(sw,lab,res),ss,-ss,XLOOKUP(jy,lab,res,NA()),js,-js))
 Position!FA36 = PcaActual(ANCHORARRAY($EB$36),$V$34,TradeDate,VSTACK(CHOOSECOLS(ANCHORARRAY($BY$4),1,2),HSTACK($FF$17:$FF$22,ANCHORARRAY($FI$17))),IF($Y$35="Swap + JGB","swap_jgb","swap"))
 Position!FB36 = LET(md,ANCHORARRAY($EC$35),mu,DROP(CHOOSECOLS(md,2),1),sc,DROP(CHOOSECOLS(md,3),1),xv,ANCHORARRAY($FA$36),V,TAKE(DROP(md,1,4),,$V$35),mu+sc*MMULT(V,MMULT(TRANSPOSE(V),(xv-mu)/sc)))
 Position!FC36 = (ANCHORARRAY($FA$36)-ANCHORARRAY($FB$36))*100
@@ -1631,8 +1627,8 @@ Position!X4:X27 format dataBar
 Position!Y4:Y27 format dataBar
 Position!Z4:Z27 format dataBar
 Position!Z66:Z75 format dataBar
-Position chart "PCA residual 1 (bp)": [0]!PcaM1_Tenor | [0]!PcaM1_Resid | [0]!PcaM1_Tenor | [0]!PcaM1_SUp | [0]!PcaM1_Tenor | [0]!PcaM1_SDn
-Position chart "PCA residual 2 (bp)": [0]!PcaM2_Tenor | [0]!PcaM2_Resid | [0]!PcaM2_Tenor | [0]!PcaM2_SUp | [0]!PcaM2_Tenor | [0]!PcaM2_SDn
+Position chart "PCA residual 1 (bp)": Position!$EM$6:$EM$25 | Position!$EN$6:$EN$25 | Position!$EM$6:$EM$25 | Position!$EQ$6:$EQ$25 | Position!$EM$6:$EM$25 | Position!$EO$6:$EO$25 | Position!$EM$6:$EM$25 | Position!$EP$6:$EP$25 | Position!$EM$6:$EM$25 | Position!$ER$6:$ER$25 | Position!$EM$6:$EM$25 | Position!$ES$6:$ES$25
+Position chart "PCA residual 2 (bp)": Position!$EM$36:$EM$55 | Position!$EN$36:$EN$55 | Position!$EM$36:$EM$55 | Position!$EQ$36:$EQ$55 | Position!$EM$36:$EM$55 | Position!$EO$36:$EO$55 | Position!$EM$36:$EM$55 | Position!$EP$36:$EP$55 | Position!$EM$36:$EM$55 | Position!$ER$36:$ER$55 | Position!$EM$36:$EM$55 | Position!$ES$36:$ES$55
 # Report
 Report!C1 = "Report ("&IF(ISERROR(BaseDate),"?",TEXT(BaseDate,"yyyy-mm-dd"))&" close / "&IF(ISERROR(TradeDate),"?",TEXT(TradeDate,"yyyy-mm-dd"))&" now)   Unit: thousand JPY (delta per bp, gamma per bp2, vega per bp vol). PL = since the base-date close, today's trades not included. Near-expiry options are left out of the pillar tables (list at AK46). Yellow = input"
 Report!C2 : "Bond"
