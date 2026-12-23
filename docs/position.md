@@ -181,6 +181,10 @@ ASW heldは会社のClose(Bond・Swap)には入っていない別のリスクな
     満期が近いものも引けのグリークスのまま入る(Currentとは近似が違う)。セータ・ベガは入れない。
 - **PLのまとめ(A32:C45、2026-12-21、ユーザーと決定)**: Residual・Near・Theta(スワップション・現物オプション・先物オプション)・Gamma・Fixed・
   TIBOR DO・Vega・Trades とその合計(B43)、参考にCloseの各列のPLの合計(B44)、基準日からの営業日数(B45)。
+  - Vega(B41、`Vega swptn`、2026-12-23、ユーザー指示): スワップションのベガのPLだけ(RiskのO33 × Vol move AX33:BH49)。
+    ボンドのベガ(現物・先物オプション)のPLは、こちらのvolのマーク次第で決まるので合計から外す。ベガの表(AW:BH)と29行目のAX29は
+    ボンドを含めた合計のまま(見るためのもの)。
+  - スワップ・現物(リニア)のセータ(キャリー・ロールダウン)はどこにも入れていない。Thetaはオプションだけ。
   - Trades(B42、2026-12-22、ユーザー指示): 今日の取引のうち現物・スワップ(下段の表のAB列)と国債先物(先物の表のR144)の約定からのPL。
     オプションのPLは入れない(C42に注記)。
   - Theta = 引けのセータの合計(RiskのU2:W6)× 基準日からの営業日数。満期が近いかどうかで分けず、Expired以外の全部のオプションの分。
@@ -444,13 +448,13 @@ AE デルタ・AF ガンマ(X + Z)のバケットごとの合計(区分はボン
 - **PLのまとめ(AK34:AN45、2026-12-22、ユーザーと決定)**: 行 = Delta・Gamma・Vega・Theta (ex near)・Near expiry・TIBOR DO・Total、
   列 = Bond・Swap・Total(DOはTotalだけ)。PositionのPLの合計から今日の取引(Trades)を除いた値(B43 − B42)を並べ、差(Difference)が0になることを見る。
   - Delta・Gamma: 上の表のQ・R、AH・AIの合計(満期が近いものを除く)。ASWは1行にせず、ボンドの脚はBond、スワップの脚はSwapのDeltaに入る。
-  - Vega: ボンド = Riskのボンドのベガの格子(AA33)、スワップ = スワップションの格子(O33)に、PositionのVol move(AU33:BE49)を掛けた和。
-    合計はPositionのベガのPL(合計の格子で計算)と同じ。
+  - Vega: スワップ = スワップションの格子(O33)に、PositionのVol move(AX33:BH49)を掛けた和(PositionのB41と同じ)。
+    ボンドは空欄(2026-12-23、ユーザー指示。ボンドのベガのPLはvolのマーク次第なので入れない。PositionのB41と同じ)。
   - Theta (ex near): Positionのセータ(ボンド = 現物 + 先物オプション、スワップ = スワップション)− 満期が近いもののセータ。
   - Near expiry: 満期が近いもののPL(PositionのU29・V29 = 行使されたときのデルタ × ITM側で動いた幅)+ そのセータ。
     満期が近いもののセータ = RiskのA54の表のTheta (day) × 基準日からの営業日数(Kindが`Swap`ならスワップ、それ以外はボンド)。
   - Delta・Gamma・Thetaの合計の分け方を変えただけなので、Totalは前と同じ(Positionの合計と一致する)。
-  - 入っていないもの(AK45に注記): 現物・スワップのキャリー・ロールダウン、今日の取引。
+  - 入っていないもの(AK45に注記): 現物・スワップのキャリー・ロールダウン、ボンドのベガ、今日の取引。
 - **満期が近いオプションの一覧(AK46〜、2026-12-22、ユーザーと決定)**: PositionのBJ33:BV74の一覧を1本1行で引く(40本まで、AK47に
   Positionの状態の文)。列 = Option・Kind(Bond/Swap。先物オプションはBond)・Ex. delta・ITM close・ITM move・ITM now(bp)・
   Used(ITM/OTM。選ぶのはPositionのBR列)・Delta(採用したデルタ)・PL (intrinsic)・Theta(RiskのA54の表のTheta (day) × 営業日数)・
@@ -631,6 +635,8 @@ SetupのT9:V15が値 → シートの表で、V列が行数。
   年数はスワップション = テール(`UnderlyingMaturity`、Swaption I列)、現物オプション = 取引日から銘柄の償還までの年数(÷365.25)、
   先物オプション = 7(Positionで先物を入れる7Yの行に合わせた定数)。計算の表のBZ・CG・CQ列に出る。3つの表・Total・Expiring gammaとも絞り込み後。
   Optionsシートは絞り込まない。
+- **0の縦線**: 3つの表とも0bp・中心のストライクの列(W)の左右に細い罫線(表の見出しから最後の行まで)。列の幅を変えたら罫線も動かす
+  (±30から±20に狭めたとき旧0の列AGに残っていた。2026-12-23に直した)。
 - **チェック**: 各表の右上(AT列)に、表に入らなかった行(フォワード・dPが出ない)の数が出る。
 - 計算の表は右(BP:CP。ガンマはBY・CF・CP、行使されたときのデルタはBW・CD・CI)。行は各シート(Swaption・BondOpt・FutOpt)の
   6〜205行目と同じ並び。生シートを貼り直したらF9。
