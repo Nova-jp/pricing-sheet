@@ -793,8 +793,9 @@ Position!BE40 = LET(l,XLOOKUP($AW40&"x"&BE$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX
 Position!BF40 = LET(l,XLOOKUP($AW40&"x"&BF$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX(ANCHORARRAY($DM$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),8,9),fl,INDEX(ANCHORARRAY($DS$4),8),fc,INDEX(ANCHORARRAY(Market!$S$5),8),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BG40 = LET(l,XLOOKUP($AW40&"x"&BG$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX(ANCHORARRAY($DM$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),8,10),fl,INDEX(ANCHORARRAY($DS$4),8),fc,INDEX(ANCHORARRAY(Market!$S$5),8),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BH40 = LET(l,XLOOKUP($AW40&"x"&BH$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX(ANCHORARRAY($DM$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),8,11),fl,INDEX(ANCHORARRAY($DS$4),8),fc,INDEX(ANCHORARRAY(Market!$S$5),8),IF(OR(l="",cl=""),"",l*fl-cl*fc))
-Position!A41 : "Vega"
-Position!B41 = AX29
+Position!A41 : "Vega swptn"
+Position!B41 = LET(v,ANCHORARRAY(Risk!$O$33),m,$AX$33:$BH$49,SUM(IF(ISNUMBER(v)*ISNUMBER(m),v*m,0)))
+Position!C41 : "bond vega left out (vol mark)"
 Position!AY41 = LET(l,XLOOKUP($AW41&"x"&AY$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX(ANCHORARRAY($DM$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),9,2),fl,INDEX(ANCHORARRAY($DS$4),9),fc,INDEX(ANCHORARRAY(Market!$S$5),9),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!AZ41 = LET(l,XLOOKUP($AW41&"x"&AZ$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX(ANCHORARRAY($DM$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),9,3),fl,INDEX(ANCHORARRAY($DS$4),9),fc,INDEX(ANCHORARRAY(Market!$S$5),9),IF(OR(l="",cl=""),"",l*fl-cl*fc))
 Position!BA41 = LET(l,XLOOKUP($AW41&"x"&BA$32,INDEX(ANCHORARRAY($DM$4),,1),INDEX(ANCHORARRAY($DM$4),,3),""),cl,INDEX(ANCHORARRAY(Market!$G$5),9,4),fl,INDEX(ANCHORARRAY($DS$4),9),fc,INDEX(ANCHORARRAY(Market!$S$5),9),IF(OR(l="",cl=""),"",l*fl-cl*fc))
@@ -1796,7 +1797,6 @@ Report!AK37 : "Gamma"
 Report!AL37 = R28
 Report!AM37 = AI28
 Report!AK38 : "Vega"
-Report!AL38 = LET(v,ANCHORARRAY(Risk!$AA$33),m,Position!$AX$33:$BH$49,SUM(IF(ISNUMBER(v)*ISNUMBER(m),v*m,0)))*1000
 Report!AM38 = LET(v,ANCHORARRAY(Risk!$O$33),m,Position!$AX$33:$BH$49,SUM(IF(ISNUMBER(v)*ISNUMBER(m),v*m,0)))*1000
 Report!AK39 : "Theta (ex near)"
 Report!AL39 = (Position!$B$36+Position!$B$37)*1000-AT89
@@ -1813,7 +1813,7 @@ Report!AK43 : "Position total (ex today's trades)"
 Report!AN43 = (Position!$B$43-Position!$B$42)*1000
 Report!AK44 : "Difference"
 Report!AN44 = AN42-AN43
-Report!AK45 : "Not included: carry / roll-down of bonds and swaps, today's trades. Near expiry = intrinsic change + theta of the options in the list below."
+Report!AK45 : "Not included: carry / roll-down of bonds and swaps, bond vega (depends on the vol mark), today's trades. Near expiry = intrinsic change + theta of the options in the list below."
 Report!AK46 : "Near-expiry options (left out of the tables above; expiry within Setup I4 business days). Thousand JPY, ITM in bp (+ = in the money). ITM/OTM choice is on the Position sheet."
 Report!AK47 = Position!$BJ$33
 Report!AK48 : "Option"
