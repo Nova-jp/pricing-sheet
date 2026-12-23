@@ -352,6 +352,15 @@ class CloseRatesTest(unittest.TestCase):
         out = udf.PosVegaGrid(["A", "A"], ["1M", "3D"], ["1Y", "1Y"], [2e6, 1e6], "A", ["1W", "2W", "1M"], ["1Y"])
         self.assertEqual(out, [[1e6], [""], [2e6]])
 
+    def test_company_vega_grid_tail_25y(self):
+        # Positionの格子の原資産(12本)。25Yはその列にそのまま入り、20Yと30Yの間は前後に分ける。合計は変わらない
+        tails = ["6M", "1Y", "2Y", "3Y", "4Y", "5Y", "7Y", "10Y", "15Y", "20Y", "25Y", "30Y"]
+        out = udf.PosVegaGrid(["A"] * 3, ["1Y"] * 3, ["25Y", "27.5Y", "40Y"], [4e6, 2e6, 1e6], "A", ["1Y"], tails)
+        row = out[0]
+        self.assertEqual(row[:10], [""] * 10)
+        self.assertAlmostEqual(row[10], 4e6 + 1e6)  # 25Y + 27.5Yの半分
+        self.assertAlmostEqual(row[11], 1e6 + 1e6)  # 27.5Yの半分 + 40Y(最も長い点に全部)
+
     def test_base_date_is_latest_db_date_before_today(self):
         class _Store:
             def __init__(self, dates):
