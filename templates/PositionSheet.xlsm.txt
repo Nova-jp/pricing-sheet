@@ -203,6 +203,7 @@ Position!BE3 = INDEX(Setup!$J$27:$J$37,8)
 Position!BF3 = INDEX(Setup!$J$27:$J$37,9)
 Position!BG3 = INDEX(Setup!$J$27:$J$37,10)
 Position!BH3 = INDEX(Setup!$J$27:$J$37,11)
+Position!BI3 : "Total"
 Position!BJ3 : "Pillar"
 Position!BK3 : "Bond"
 Position!BL3 : "Swap"
@@ -296,6 +297,7 @@ Position!BE4 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),1,8),IF(v="","",v))
 Position!BF4 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),1,9),IF(v="","",v))
 Position!BG4 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),1,10),IF(v="","",v))
 Position!BH4 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),1,11),IF(v="","",v))
+Position!BI4:BI20 = IF(COUNT(AX4:BH4)=0,"",SUM(AX4:BH4))
 Position!BJ4:BJ27 = $A4
 Position!BK4:BK15 = N(Risk!$B4)
 Position!BL4:BL27 = N(Risk!$G4)
@@ -589,6 +591,9 @@ Position!BE20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,8),IF(v="","",v))
 Position!BF20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,9),IF(v="","",v))
 Position!BG20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,10),IF(v="","",v))
 Position!BH20 = LET(v,INDEX(ANCHORARRAY(Risk!$B$33),17,11),IF(v="","",v))
+Position!AW21 : "Total"
+Position!AX21:BH21 = IF(COUNT(AX4:AX20)=0,"",SUM(AX4:AX20))
+Position!BI21 = IF(COUNT(AX4:BH20)=0,"",SUM(AX4:BH20))
 Position!A28 : "Total"
 Position!M28:V28 = SUM(M4:M27)
 Position!X28:AA28 = SUM(X4:X27)
@@ -912,11 +917,13 @@ Position!B52 = IF(B51<>"",B51,N($GA$4))
 Position!C52 = IF(C51<>"",C51,N($GA$5))
 Position!AW52 : "Expiry"
 Position!AX52:BH52 = AX$3
+Position!BI52 : "Total"
 Position!A53 : "Fut lots"
 Position!B53 = SUMPRODUCT((Fut!$F$6:$F$205=$FQ$4)*ISNUMBER(Fut!$Q$6:$Q$205),Fut!$C$6:$C$205)
 Position!C53 = SUMPRODUCT((Fut!$F$6:$F$205=$FQ$5)*ISNUMBER(Fut!$Q$6:$Q$205),Fut!$C$6:$C$205)
 Position!AW53:AW69 = $AW4
 Position!AX53:BH69 = IF(OR(AX4="",AX33=""),"",AX4*AX33)
+Position!BI53:BI69 = IF(COUNT(AX53:BH53)=0,"",SUM(AX53:BH53))
 Position!A54 : "Opt fut equiv. lots"
 Position!B54 = SUMIFS(FutOpt!$AH$6:$AH$205,FutOpt!$F$6:$F$205,$FQ$4,FutOpt!$AD$6:$AD$205,"")
 Position!C54 = SUMIFS(FutOpt!$AH$6:$AH$205,FutOpt!$F$6:$F$205,$FQ$5,FutOpt!$AD$6:$AD$205,"")
@@ -993,6 +1000,9 @@ Position!R70 = INDEX(ANCHORARRAY($FJ$3),6,2)
 Position!S70 = INDEX(ANCHORARRAY($FJ$3),6,3)
 Position!T70 = INDEX(ANCHORARRAY($FN$4),5)
 Position!W70 : "5y1y"
+Position!AW70 : "Total"
+Position!AX70:BH70 = IF(COUNT(AX53:AX69)=0,"",SUM(AX53:AX69))
+Position!BI70 = IF(COUNT(AX53:BH69)=0,"",SUM(AX53:BH69))
 Position!M71 : "40Y"
 Position!R71 = INDEX(ANCHORARRAY($FJ$3),7,2)
 Position!S71 = INDEX(ANCHORARRAY($FJ$3),7,3)
@@ -1003,6 +1013,7 @@ Position!M72 = LET(ms,TEXTJOIN(" / ",TRUE,DROP(INDEX(ANCHORARRAY($FJ$3),,4),1)),
 Position!W72 : "7y1y"
 Position!AW72 : "Expiry"
 Position!AX72:BH72 = AX$3
+Position!BI72 : "Total"
 Position!W73 : "8y1y"
 Position!AW73:AW89 = $AW4
 Position!AX73 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$27=Setup!$K$28),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$27)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
@@ -1016,6 +1027,7 @@ Position!BE73 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$34=Setup!$K$35),"",SUM((S
 Position!BF73 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$35=Setup!$K$36),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$35)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
 Position!BG73 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$36=Setup!$K$37),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$36)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
 Position!BH73 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$37=Setup!$K$38),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$37)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
+Position!BI73:BI89 = IF(COUNT(AX73:BH73)=0,"",SUM(AX73:BH73))
 Position!W74 : "9y1y"
 Position!AX74 = IF(OR(Setup!$H$28=Setup!$H$29,Setup!$K$27=Setup!$K$28),"",SUM((Setup!$H$27:$H$43=Setup!$H$28)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$27)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
 Position!AY74 = IF(OR(Setup!$H$28=Setup!$H$29,Setup!$K$28=Setup!$K$29),"",SUM((Setup!$H$27:$H$43=Setup!$H$28)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$28)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
@@ -1207,9 +1219,13 @@ Position!BE89 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$34=Setup!$K$35),"",SUM((S
 Position!BF89 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$35=Setup!$K$36),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$35)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
 Position!BG89 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$36=Setup!$K$37),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$36)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
 Position!BH89 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$37=Setup!$K$38),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$37)*IF($AX$4:$BH$20="",0,$AX$4:$BH$20)))
+Position!AW90 : "Total"
+Position!AX90:BH90 = IF(COUNT(AX73:AX89)=0,"",SUM(AX73:AX89))
+Position!BI90 = IF(COUNT(AX73:BH89)=0,"",SUM(AX73:BH89))
 Position!AW91 : "Bucketed vega PL (mn JPY, total at the bottom-right of each bucket)"
 Position!AW92 : "Expiry"
 Position!AX92:BH92 = AX$3
+Position!BI92 : "Total"
 Position!AW93:AW109 = $AW4
 Position!AX93 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$27=Setup!$K$28),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$27)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
 Position!AY93 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$28=Setup!$K$29),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$28)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
@@ -1222,6 +1238,7 @@ Position!BE93 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$34=Setup!$K$35),"",SUM((S
 Position!BF93 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$35=Setup!$K$36),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$35)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
 Position!BG93 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$36=Setup!$K$37),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$36)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
 Position!BH93 = IF(OR(Setup!$H$27=Setup!$H$28,Setup!$K$37=Setup!$K$38),"",SUM((Setup!$H$27:$H$43=Setup!$H$27)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$37)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
+Position!BI93:BI109 = IF(COUNT(AX93:BH93)=0,"",SUM(AX93:BH93))
 Position!AX94 = IF(OR(Setup!$H$28=Setup!$H$29,Setup!$K$27=Setup!$K$28),"",SUM((Setup!$H$27:$H$43=Setup!$H$28)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$27)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
 Position!AY94 = IF(OR(Setup!$H$28=Setup!$H$29,Setup!$K$28=Setup!$K$29),"",SUM((Setup!$H$27:$H$43=Setup!$H$28)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$28)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
 Position!AZ94 = IF(OR(Setup!$H$28=Setup!$H$29,Setup!$K$29=Setup!$K$30),"",SUM((Setup!$H$27:$H$43=Setup!$H$28)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$29)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
@@ -1398,18 +1415,25 @@ Position!BE109 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$34=Setup!$K$35),"",SUM((
 Position!BF109 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$35=Setup!$K$36),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$35)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
 Position!BG109 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$36=Setup!$K$37),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$36)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
 Position!BH109 = IF(OR(Setup!$H$43=Setup!$H$44,Setup!$K$37=Setup!$K$38),"",SUM((Setup!$H$27:$H$43=Setup!$H$43)*(TRANSPOSE(Setup!$K$27:$K$37)=Setup!$K$37)*IF($AX$53:$BH$69="",0,$AX$53:$BH$69)))
+Position!AW110 : "Total"
+Position!AX110:BH110 = IF(COUNT(AX93:AX109)=0,"",SUM(AX93:AX109))
+Position!BI110 = IF(COUNT(AX93:BH109)=0,"",SUM(AX93:BH109))
 Position!AW111 : "Swaption vega (mn JPY / bp vol)"
 Position!AW112 : "Expiry"
 Position!AX112:BH112 = AX$3
+Position!BI112 : "Total"
 Position!AW113:AW129 = $AW4
 Position!AX113 = LET(g,ANCHORARRAY(Risk!$O$33),IF(g="","",g))
+Position!BI113:BI129 = IF(COUNT(AX113:BH113)=0,"",SUM(AX113:BH113))
 Position!AW130 : "Total"
-Position!AX130 = SUM(IF(ISNUMBER(AX113:BH129),AX113:BH129,0))
+Position!AX130:BH130 = IF(COUNT(AX113:AX129)=0,"",SUM(AX113:AX129))
+Position!BI130 = IF(COUNT(AX113:BH129)=0,"",SUM(AX113:BH129))
 Position!AW131 : "Bond vega: bond options + JGB futures options (mn JPY / bp vol)"
 Position!M132 : "Futures (today)"
 Position!P132 : "Contract blank = front (B46), else the label in B46:C46 (e.g. 2706). Lots: + buy / - sell. PL = lots x (live - price) (1 lot = 100 mn face). Delta goes to the 7Y row."
 Position!AW132 : "Expiry"
 Position!AX132:BH132 = AX$3
+Position!BI132 : "Total"
 Position!M133 : "Contract"
 Position!N133 : "Lots"
 Position!O133 : "Price"
@@ -1419,6 +1443,7 @@ Position!R133 : "PL (mn)"
 Position!S133 : "Delta (mn/bp)"
 Position!AW133:AW149 = $AW4
 Position!AX133 = LET(g,ANCHORARRAY(Risk!$AA$33),IF(g="","",g))
+Position!BI133:BI149 = IF(COUNT(AX133:BH133)=0,"",SUM(AX133:BH133))
 Position!Q134:Q143 = IF($N134="","",LET(i,IF($M134="",1,IFERROR(XMATCH($M134&"",$B$46:$C$46),0)),IF(i=0,NA(),INDEX($B$50:$C$50,i))))
 Position!R134:R143 = IF(OR($N134="",$O134=""),"",IF(ISNUMBER($Q134),$N134*($Q134-$O134),""))
 Position!S134:S143 = IF($N134="","",LET(i,IF($M134="",1,IFERROR(XMATCH($M134&"",$B$46:$C$46),0)),IF(i=0,NA(),$N134*N(INDEX($B$48:$C$48,i)))))
@@ -1447,7 +1472,8 @@ Position!AD148 = CHOOSECOLS(ANCHORARRAY($IE$148),10)
 Position!AF148 = CHOOSECOLS(ANCHORARRAY($IE$148),11)
 Position!IE148 = PosFutOptTradeRisk($M$149:$M$168,$N$149:$N$168,$O$149:$O$168,$P$149:$P$168,$Q$149:$Q$168,$R$149:$R$168,$S$149:$S$168,$FQ$4:$FQ$5,$FU$4:$FU$5,$FV$4:$FV$5,$FZ$4:$FZ$5,TimeDecay,TradeDate)
 Position!AW150 : "Total"
-Position!AX150 = SUM(IF(ISNUMBER(AX133:BH149),AX133:BH149,0))
+Position!AX150:BH150 = IF(COUNT(AX133:AX149)=0,"",SUM(AX133:AX149))
+Position!BI150 = IF(COUNT(AX133:BH149)=0,"",SUM(AX133:BH149))
 Position!M169 : "Total"
 Position!Y169:AA169 = SUM(Y149:Y168)
 Position!AC169:AD169 = SUM(AC149:AC168)
@@ -1751,13 +1777,17 @@ Report!V34 : "Vega by bucket (total at the bottom-right of each bucket)"
 Report!AK34 : "PL summary (thousand JPY, since the base-date close)"
 Report!C35:C52 = Position!$AW3
 Report!D35:N35 = Position!AX3
+Report!O35 : "Total"
 Report!V35:V52 = Position!$AW72
 Report!W35:AG35 = Position!AX72
+Report!AH35 : "Total"
 Report!AL35 : "Bond"
 Report!AM35 : "Swap"
 Report!AN35 : "Total"
 Report!D36:N52 = IF(Position!AX4="","",Position!AX4*1000)
+Report!O36:O52 = IF(COUNT(D36:N36)=0,"",SUM(D36:N36))
 Report!W36:AG52 = IF(Position!AX73="","",Position!AX73*1000)
+Report!AH36:AH52 = IF(COUNT(W36:AG36)=0,"",SUM(W36:AG36))
 Report!AK36 : "Delta"
 Report!AL36 = Q28
 Report!AM36 = AH28
@@ -1809,21 +1839,29 @@ Report!AS49:AS88 = IF($AK49="","",Position!$BV35*1000)
 Report!AT49:AT88 = IF($AK49="","",N(INDEX(ANCHORARRAY(Risk!$A$54),ROW()-48,16))*N(Position!$DU$4)*1000)
 Report!AU49:AU88 = IF($AK49="","",AS49+AT49)
 Report!C53 : "Total"
-Report!D53 = Position!$AX$28*1000
+Report!D53:N53 = IF(COUNT(D36:D52)=0,"",SUM(D36:D52))
+Report!O53 = IF(COUNT(D36:N52)=0,"",SUM(D36:N52))
 Report!V53 : "Total"
-Report!W53 = SUM(W36:AG52)
+Report!W53:AG53 = IF(COUNT(W36:W52)=0,"",SUM(W36:W52))
+Report!AH53 = IF(COUNT(W36:AG52)=0,"",SUM(W36:AG52))
 Report!C56 : "Vega PL (thousand JPY, vega x vol change)"
 Report!V56 : "Vega PL by bucket (total at the bottom-right of each bucket)"
 Report!C57:C74 = Position!$AW52
 Report!D57:N57 = Position!AX52
+Report!O57 : "Total"
 Report!V57:V74 = Position!$AW92
 Report!W57:AG57 = Position!AX92
+Report!AH57 : "Total"
 Report!D58:N74 = IF(Position!AX53="","",Position!AX53*1000)
+Report!O58:O74 = IF(COUNT(D58:N58)=0,"",SUM(D58:N58))
 Report!W58:AG74 = IF(Position!AX93="","",Position!AX93*1000)
+Report!AH58:AH74 = IF(COUNT(W58:AG58)=0,"",SUM(W58:AG58))
 Report!C75 : "Total"
-Report!D75 = Position!$AX$29*1000
+Report!D75:N75 = IF(COUNT(D58:D74)=0,"",SUM(D58:D74))
+Report!O75 = IF(COUNT(D58:N74)=0,"",SUM(D58:N74))
 Report!V75 : "Total"
-Report!W75 = SUM(W58:AG74)
+Report!W75:AG75 = IF(COUNT(W58:W74)=0,"",SUM(W58:W74))
+Report!AH75 = IF(COUNT(W58:AG74)=0,"",SUM(W58:AG74))
 Report!C78 : "Vol change (normal vol, bp/yr, calendar-day basis = the basis of the vega; live - close; 1W/2W use 1M, tail 6M uses 1Y)"
 Report!V78 : "Vol change (bp vol, bp/yr, business-day basis (252 days) = as quoted; live - close; 1W/2W use 1M, tail 6M uses 1Y)"
 Report!C79:C96 = Position!$AW32
